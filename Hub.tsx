@@ -108,6 +108,24 @@ export default function Hub() {
     setOpenModules(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // SECTION REFS & SMOOTH SCROLL HELPER FOR FAMILY PULSE
+  const spotlightRef = useRef<HTMLDivElement>(null);
+  const milestonesRef = useRef<HTMLDivElement>(null);
+  const prayersRef = useRef<HTMLDivElement>(null);
+  const postsRef = useRef<HTMLDivElement>(null);
+
+  const scrollToSection = (
+    ref: React.RefObject<HTMLDivElement | null>,
+    moduleKey?: keyof typeof openModules
+  ) => {
+    if (moduleKey) {
+      setOpenModules(prev => ({ ...prev, [moduleKey]: true }));
+    }
+    setTimeout(() => {
+      ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
   // DIRECT MESSAGES STATE
   const [dmRecipient, setDmRecipient] = useState<any | null>(null);
   const [unreadDmSenders, setUnreadDmSenders] = useState<Record<string, number>>({});
@@ -1010,7 +1028,7 @@ export default function Hub() {
       progress: newPostsCount > 0 ? Math.min(100, newPostsCount * 20) : 0,
       footerLeft: nextMilestone ? `${nextMilestone.emoji} ${nextMilestone.title}` : 'Prayers Answered',
       footerRight: nextMilestone ? nextMilestone.label : `${answeredPrayersCount} ✨`,
-      onClick: undefined,
+      onClick: () => scrollToSection(postsRef),
     },
     ...(newestMember
       ? [
@@ -1038,7 +1056,7 @@ export default function Hub() {
             progress: Math.max(15, 100 - Math.min(100, nextMilestone.daysUntil * 2)),
             footerLeft: nextMilestone.category,
             footerRight: 'Tap to view',
-            onClick: () => setOpenModules(prev => ({ ...prev, milestones: true })),
+            onClick: () => scrollToSection(milestonesRef, 'milestones'),
           },
         ]
       : []),
@@ -1054,7 +1072,7 @@ export default function Hub() {
           : 0,
       footerLeft: 'Lift the family up',
       footerRight: 'Tap to open',
-      onClick: () => setOpenModules(prev => ({ ...prev, prayers: true })),
+      onClick: () => scrollToSection(prayersRef, 'prayers'),
     },
     ...(currentSpotlight
       ? [
@@ -1067,7 +1085,7 @@ export default function Hub() {
             progress: 100,
             footerLeft: currentSpotlight.category,
             footerRight: 'Tap to read',
-            onClick: () => setOpenModules(prev => ({ ...prev, spotlight: true })),
+            onClick: () => scrollToSection(spotlightRef, 'spotlight'),
           },
         ]
       : []),
@@ -1902,7 +1920,7 @@ export default function Hub() {
                   </div>
 
                   {/* 2. WEEKLY FAMILY SPOTLIGHT (Collapsible, expands full-width when open) */}
-                  <div className={`bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] sm:rounded-[28px] overflow-hidden transition-all ${openModules.spotlight ? 'col-span-2' : ''}`}>
+                  <div ref={spotlightRef} className={`scroll-mt-4 bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] sm:rounded-[28px] overflow-hidden transition-all ${openModules.spotlight ? 'col-span-2' : ''}`}>
                     <button
                       type="button"
                       onClick={() => toggleModule('spotlight')}
@@ -2086,7 +2104,7 @@ export default function Hub() {
                   </div>
 
                   {/* 3. UPCOMING MILESTONES (Collapsible, expands full-width when open) */}
-                  <div className={`bg-white/85 backdrop-blur-2xl border border-white rounded-[24px] sm:rounded-[28px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden transition-all ${openModules.milestones ? 'col-span-2' : ''}`}>
+                  <div ref={milestonesRef} className={`scroll-mt-4 bg-white/85 backdrop-blur-2xl border border-white rounded-[24px] sm:rounded-[28px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden transition-all ${openModules.milestones ? 'col-span-2' : ''}`}>
                     <button
                       type="button"
                       onClick={() => toggleModule('milestones')}
@@ -2228,7 +2246,7 @@ export default function Hub() {
                   </div>
                   
                   {/* 4. PRAYERS (Collapsible, expands full-width when open) */}
-                  <div className={`bg-white/85 backdrop-blur-2xl border border-white rounded-[24px] sm:rounded-[28px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden transition-all ${openModules.prayers ? 'col-span-2' : ''}`}>
+                  <div ref={prayersRef} className={`scroll-mt-4 bg-white/85 backdrop-blur-2xl border border-white rounded-[24px] sm:rounded-[28px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden transition-all ${openModules.prayers ? 'col-span-2' : ''}`}>
                     <button
                       type="button"
                       onClick={() => toggleModule('prayers')}
@@ -2410,7 +2428,7 @@ export default function Hub() {
                 </div>
 
                 {/* ALWAYS-OPEN FAMILY POSTS / TIMELINE SECTION (Clean & Integrated) */}
-                <div className="pt-4">
+                <div ref={postsRef} className="pt-4 scroll-mt-4">
                   {/* Minimal Section Header */}
                   <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 px-1">
                     <h2 className="text-slate-900 font-black uppercase tracking-wider text-xs sm:text-sm flex items-center gap-2">
