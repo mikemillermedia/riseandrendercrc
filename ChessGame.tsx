@@ -33,24 +33,24 @@ interface ChessGameProps {
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const PIECE_VALUES: Record<string, number> = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
 
-// Shared materials so mobile GPU memory never leaks
+// Hand-carved marble materials (shared so mobile GPU memory never leaks)
 const WHITE_MAT = new THREE.MeshStandardMaterial({
-  color: 0xf5efe2,
-  roughness: 0.28,
-  metalness: 0.12,
+  color: 0xf4eee1,
+  roughness: 0.22,
+  metalness: 0.06,
 });
 const BLACK_MAT = new THREE.MeshStandardMaterial({
-  color: 0x1a1a22,
-  roughness: 0.22,
-  metalness: 0.35,
+  color: 0x1c1e24,
+  roughness: 0.18,
+  metalness: 0.22,
 });
-const GOLD_MAT = new THREE.MeshStandardMaterial({
-  color: 0xd4af37,
-  roughness: 0.25,
-  metalness: 0.85,
+const TRIM_MAT = new THREE.MeshStandardMaterial({
+  color: 0xc9a86a,
+  roughness: 0.3,
+  metalness: 0.7,
 });
 const SELECT_MAT = new THREE.MeshBasicMaterial({
-  color: 0xd4af37,
+  color: 0xc9a86a,
   transparent: true,
   opacity: 0.55,
 });
@@ -63,6 +63,38 @@ const MOVE_DOT_MAT = new THREE.MeshBasicMaterial({
   color: 0x22c55e,
   side: THREE.DoubleSide,
 });
+
+// Subtle classical estate watermark (columns, crown, checkered marble)
+const EstatePatternOverlay = () => (
+  <svg
+    className="absolute inset-0 w-full h-full opacity-[0.09] pointer-events-none select-none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <defs>
+      <pattern id="estate-chess-pattern" width="140" height="140" patternUnits="userSpaceOnUse">
+        <path
+          d="M22 24 h24 M25 28 v36 M31 28 v36 M37 28 v36 M43 28 v36 M22 68 h24"
+          fill="none"
+          stroke="#C9A86A"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M90 48 l4 -18 l10 10 l10 -14 l10 14 l10 -10 l4 18 z M90 52 h48"
+          fill="none"
+          stroke="#C9A86A"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <rect x="26" y="96" width="10" height="10" fill="#C9A86A" />
+        <rect x="36" y="106" width="10" height="10" fill="#C9A86A" />
+        <rect x="26" y="106" width="10" height="10" fill="none" stroke="#C9A86A" strokeWidth="1.2" />
+        <rect x="36" y="96" width="10" height="10" fill="none" stroke="#C9A86A" strokeWidth="1.2" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#estate-chess-pattern)" />
+  </svg>
+);
 
 function disposeGroupGeometries(group: THREE.Group) {
   group.traverse((obj) => {
@@ -125,15 +157,16 @@ function pickSmartBotMove(chess: Chess) {
   return bestMove;
 }
 
-function createStoneFloorTexture() {
+// Sunlit travertine terrace stone floor
+function createTerraceFloorTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#3b2e25';
+  ctx.fillStyle = '#bfb29e';
   ctx.fillRect(0, 0, 512, 512);
 
-  const rows = 8;
+  const rows = 4;
   const cols = 4;
   const tileW = 512 / cols;
   const tileH = 512 / rows;
@@ -141,8 +174,8 @@ function createStoneFloorTexture() {
   for (let r = 0; r < rows; r++) {
     const offset = (r % 2) * (tileW / 2);
     for (let c = -1; c <= cols; c++) {
-      const shade = 48 + Math.floor(Math.random() * 24);
-      ctx.fillStyle = `rgb(${shade + 16}, ${shade + 5}, ${shade - 4})`;
+      const shade = 202 + Math.floor(Math.random() * 18);
+      ctx.fillStyle = `rgb(${shade + 10}, ${shade + 2}, ${shade - 12})`;
       ctx.fillRect(c * tileW + offset + 3, r * tileH + 3, tileW - 6, tileH - 6);
     }
   }
@@ -150,32 +183,65 @@ function createStoneFloorTexture() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6, 6);
+  tex.repeat.set(8, 8);
   return tex;
 }
 
-function createRuneBorderTexture() {
+// Cream-veined marble patio tabletop texture
+function createMarbleTableTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0d0d11';
+  ctx.fillStyle = '#e5dccb';
   ctx.fillRect(0, 0, 512, 512);
 
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 24; i++) {
+  // Subtle travertine marble veins
+  for (let i = 0; i < 36; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(176, 158, 134, 0.28)' : 'rgba(255, 252, 245, 0.45)';
+    ctx.lineWidth = 1 + Math.random() * 3;
+    ctx.beginPath();
+    const startY = Math.random() * 512;
+    ctx.moveTo(0, startY);
+    ctx.bezierCurveTo(
+      170,
+      startY + (Math.random() - 0.5) * 90,
+      340,
+      startY + (Math.random() - 0.5) * 90,
+      512,
+      startY + (Math.random() - 0.5) * 60
+    );
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#c8baa4';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 502, 502);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+// Hand-carved obsidian/slate marble board frame texture
+function createDarkMarbleFrameTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#25272d';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 28; i++) {
+    ctx.strokeStyle = 'rgba(210, 214, 224, 0.1)';
+    ctx.lineWidth = 1 + Math.random() * 2;
     ctx.beginPath();
     ctx.moveTo(Math.random() * 512, Math.random() * 512);
     ctx.lineTo(Math.random() * 512, Math.random() * 512);
     ctx.stroke();
   }
 
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(18, 18, 476, 476);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(32, 32, 448, 448);
+  ctx.strokeStyle = 'rgba(201, 168, 106, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(14, 14, 484, 484);
 
   return new THREE.CanvasTexture(canvas);
 }
@@ -187,7 +253,7 @@ function buildPieceMesh(type: string, color: 'w' | 'b') {
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.37, 0.14, 16), bodyMat);
   base.position.y = 0.07;
-  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.025, 8, 16), GOLD_MAT);
+  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 16), TRIM_MAT);
   baseRing.rotation.x = Math.PI / 2;
   baseRing.position.y = 0.14;
   group.add(base, baseRing);
@@ -195,7 +261,7 @@ function buildPieceMesh(type: string, color: 'w' | 'b') {
   if (type === 'p') {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.25, 0.44, 14), bodyMat);
     body.position.y = 0.36;
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 14), GOLD_MAT);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 8, 14), bodyMat);
     collar.rotation.x = Math.PI / 2;
     collar.position.y = 0.56;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), bodyMat);
@@ -206,7 +272,7 @@ function buildPieceMesh(type: string, color: 'w' | 'b') {
     body.position.y = 0.46;
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.2, 12), bodyMat);
     top.position.y = 0.84;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.028, 8, 14), GOLD_MAT);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.022, 8, 14), bodyMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.94;
     group.add(body, top, rim);
@@ -218,38 +284,38 @@ function buildPieceMesh(type: string, color: 'w' | 'b') {
     neck.rotation.x = isWhite ? -0.25 : 0.25;
     const snout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.34), bodyMat);
     snout.position.set(0, 0.86, isWhite ? -0.18 : 0.18);
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.1), GOLD_MAT);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.1), bodyMat);
     crest.position.set(0, 0.84, isWhite ? 0.11 : -0.11);
     group.add(body, neck, snout, crest);
   } else if (type === 'b') {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 0.7, 14), bodyMat);
     body.position.y = 0.49;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 14), GOLD_MAT);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 14), bodyMat);
     band.rotation.x = Math.PI / 2;
     band.position.y = 0.82;
     const mitre = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), bodyMat);
     mitre.scale.set(1, 1.38, 1);
     mitre.position.y = 0.94;
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), GOLD_MAT);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), bodyMat);
     tip.position.y = 1.22;
     group.add(body, band, mitre, tip);
   } else if (type === 'q') {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.29, 0.88, 16), bodyMat);
     body.position.y = 0.58;
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.05, 8, 16), GOLD_MAT);
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 8, 16), TRIM_MAT);
     crown.rotation.x = Math.PI / 2;
     crown.position.y = 1.06;
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), GOLD_MAT);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), bodyMat);
     orb.position.y = 1.2;
     group.add(body, crown, orb);
   } else if (type === 'k') {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.31, 0.98, 16), bodyMat);
     body.position.y = 0.63;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.19, 0.12, 14), GOLD_MAT);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.19, 0.12, 14), TRIM_MAT);
     collar.position.y = 1.13;
-    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), GOLD_MAT);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), TRIM_MAT);
     crossV.position.y = 1.32;
-    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), GOLD_MAT);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), TRIM_MAT);
     crossH.position.y = 1.36;
     group.add(body, collar, crossV, crossH);
   }
@@ -684,7 +750,7 @@ export default function ChessGame({
     }
   };
 
-  // Initialize Grand Hall 3D Scene + OrbitControls
+  // Initialize Sunlit Villa Terrace 3D Scene + OrbitControls
   useEffect(() => {
     if (!activeGame || !mountRef.current) return;
     const container = mountRef.current;
@@ -706,9 +772,10 @@ export default function ChessGame({
     const initWidth = Math.max(container.clientWidth, 300);
     const initHeight = Math.max(container.clientHeight, 420);
 
+    // Bright sunlit outdoor estate atmosphere
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x16120f);
-    scene.fog = new THREE.FogExp2(0x16120f, 0.022);
+    scene.background = new THREE.Color(0xdce6d9);
+    scene.fog = new THREE.FogExp2(0xdce6d9, 0.015);
 
     const camera = new THREE.PerspectiveCamera(42, initWidth / initHeight, 0.1, 100);
     cameraRef.current = camera;
@@ -740,66 +807,87 @@ export default function ChessGame({
     controls.update();
     controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xfff1dc, 0.85));
-    const mainLight = new THREE.DirectionalLight(0xffe8c2, 1.25);
-    mainLight.position.set(7, 15, 7);
-    scene.add(mainLight);
+    // Natural daylight sky + garden bounce lighting
+    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0x7d9270, 1.15);
+    scene.add(hemiLight);
 
-    const torchLeft = new THREE.PointLight(0xff8c32, 1.4, 28);
-    torchLeft.position.set(-9, 6, -8);
-    scene.add(torchLeft);
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.35);
+    sunLight.position.set(10, 18, 9);
+    scene.add(sunLight);
 
-    const torchRight = new THREE.PointLight(0xffaa44, 1.2, 28);
-    torchRight.position.set(9, 6, 8);
-    scene.add(torchRight);
+    const fillLight = new THREE.DirectionalLight(0xeef5ff, 0.45);
+    fillLight.position.set(-10, 10, -8);
+    scene.add(fillLight);
 
-    const floorTex = createStoneFloorTexture();
+    // Sunlit travertine patio floor
+    const floorTex = createTerraceFloorTexture();
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(46, 46),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.05 })
+      new THREE.PlaneGeometry(54, 54),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.02 })
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -2.2;
+    floor.position.y = -2.4;
     scene.add(floor);
 
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x5c4d3e, roughness: 0.8 });
+    // Warm limestone villa columns around the patio
+    const columnMat = new THREE.MeshStandardMaterial({ color: 0xd6c7b2, roughness: 0.72 });
     [
-      [-11, -11],
-      [11, -11],
-      [-11, 11],
-      [11, 11],
-      [-14, 0],
-      [14, 0],
+      [-12, -12],
+      [12, -12],
+      [-12, 12],
+      [12, 12],
+      [-15, 0],
+      [15, 0],
     ].forEach(([px, pz]) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 14, 12), pillarMat);
-      pillar.position.set(px, 4.8, pz);
-      const pBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.2), pillarMat);
-      pBase.position.set(px, -1.75, pz);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 14, 16), columnMat);
+      pillar.position.set(px, 4.6, pz);
+      const pBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.2), columnMat);
+      pBase.position.set(px, -1.95, pz);
       scene.add(pillar, pBase);
     });
 
-    const runeTex = createRuneBorderTexture();
-    const tableTop = new THREE.Mesh(
-      new THREE.BoxGeometry(10.6, 0.55, 10.6),
-      new THREE.MeshStandardMaterial({ map: runeTex, roughness: 0.3, metalness: 0.35 })
+    // Manicured garden hedges framing the background
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x355834, roughness: 0.92 });
+    [
+      [0, -17, 36, 3.2, 2.5],
+      [0, 17, 36, 3.2, 2.5],
+      [-18, 0, 2.5, 3.2, 34],
+      [18, 0, 2.5, 3.2, 34],
+    ].forEach(([hx, hz, w, h, d]) => {
+      const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hedgeMat);
+      hedge.position.set(hx, -0.8, hz);
+      scene.add(hedge);
+    });
+
+    // Wide cream-veined travertine marble patio coffee table
+    const tableTex = createMarbleTableTexture();
+    const patioTableTop = new THREE.Mesh(
+      new THREE.BoxGeometry(14.2, 0.42, 14.2),
+      new THREE.MeshStandardMaterial({ map: tableTex, roughness: 0.28, metalness: 0.08 })
     );
-    tableTop.position.y = -0.32;
-    scene.add(tableTop);
+    patioTableTop.position.y = -0.68;
+    scene.add(patioTableTop);
 
-    const goldFrame = new THREE.Mesh(new THREE.BoxGeometry(8.35, 0.16, 8.35), GOLD_MAT);
-    goldFrame.position.y = -0.05;
-    scene.add(goldFrame);
-
-    const pedestal = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 1.6, 6.8),
-      new THREE.MeshStandardMaterial({ color: 0x0f0f14, roughness: 0.4, metalness: 0.3 })
+    const tablePedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 1.6, 8.2),
+      new THREE.MeshStandardMaterial({ color: 0xc2b29c, roughness: 0.7 })
     );
-    pedestal.position.y = -1.4;
-    scene.add(pedestal);
+    tablePedestal.position.y = -1.65;
+    scene.add(tablePedestal);
 
+    // Hand-carved dark slate marble chessboard frame sitting on the patio table
+    const frameTex = createDarkMarbleFrameTexture();
+    const boardFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(9.2, 0.44, 9.2),
+      new THREE.MeshStandardMaterial({ map: frameTex, roughness: 0.25, metalness: 0.2 })
+    );
+    boardFrame.position.y = -0.25;
+    scene.add(boardFrame);
+
+    // Polished Carrara ivory & dark onyx squares
     const squareMeshes: THREE.Mesh[] = [];
-    const lightMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.35, metalness: 0.05 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.3, metalness: 0.2 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.26, metalness: 0.04 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2128, roughness: 0.22, metalness: 0.18 });
 
     for (let rank = 0; rank < 8; rank++) {
       for (let file = 0; file < 8; file++) {
@@ -882,7 +970,8 @@ export default function ChessGame({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       floorTex.dispose();
-      runeTex.dispose();
+      tableTex.dispose();
+      frameTex.dispose();
       renderer.dispose();
     };
   }, [activeGame?.id]);
@@ -948,58 +1037,121 @@ export default function ChessGame({
     });
   }, [selectedSquare, validMoves, activeGame?.fen, activeGame?.id]);
 
-  // LOBBY VIEW
+  // ==================== GRAND ESTATE LOBBY VIEW ====================
   if (!activeGame) {
+    const activeCount = games.filter((g) => g.status === 'active' || g.status === 'waiting').length;
+    const myWins = games.filter((g) => g.winner_id === userId).length;
+
     return (
-      <div className="space-y-5">
-        <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Crown size={20} className="text-[#ff4d00]" /> 3D Chess
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Play solo vs. AI, challenge a family member, or text an invite link.
-          </p>
+      <div className="bg-[#141210] text-[#F6F3EC] rounded-[32px] p-4 sm:p-7 border border-[#C9A86A]/35 shadow-2xl space-y-6">
+        {/* GRAND ESTATE HERO BANNER */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+          {/* Obsidian & Brushed Gold Estate Plaque */}
+          <div className="md:col-span-7 bg-[#1C1916] text-[#F6F3EC] rounded-[24px] p-6 sm:p-8 border border-[#C9A86A]/40 relative overflow-hidden shadow-xl flex flex-col justify-between min-h-[200px]">
+            <EstatePatternOverlay />
+            <div className="absolute -right-12 -top-12 w-48 h-48 bg-[#C9A86A]/15 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.22em] text-[#C9A86A] border border-[#C9A86A]/35 bg-[#C9A86A]/10 px-3 py-1 rounded-full">
+                <Crown size={11} /> Grand Estate
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A8175]">
+                3D Marble Set
+              </span>
+            </div>
+
+            <div className="relative z-10 my-5">
+              <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-wide text-[#F6F3EC] leading-tight">
+                Millerites <span className="text-[#C9A86A]">Chess</span>
+              </h2>
+              <p className="text-xs text-[#F6F3EC]/65 mt-1.5 max-w-md leading-relaxed">
+                Hand-carved obsidian &amp; ivory 3D board. Challenge the family live, play the AI, or send an SMS invite.
+              </p>
+            </div>
+
+            <div className="relative z-10 flex items-center gap-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#C9A86A]/85 pt-3 border-t border-[#C9A86A]/20">
+              <span>Est. Family Arcade</span>
+              <span className="text-[#FFFFFF]/25">•</span>
+              <span>Classic Rules</span>
+            </div>
+          </div>
+
+          {/* Carrara Ivory Marble Stats Card */}
+          <div className="md:col-span-5 bg-[#F6F3EC] text-[#141210] rounded-[24px] p-6 border border-[#C9A86A]/40 shadow-xl flex flex-col justify-between min-h-[200px]">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#8A8175]">
+                Terrace Standing
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-[#233329] text-[#F6F3EC] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {activeCount} Live
+              </span>
+            </div>
+
+            <div className="my-4">
+              <p className="font-serif text-4xl font-bold text-[#141210]">{myWins}</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#8A8175] mt-0.5">
+                Recent {myWins === 1 ? 'Victory' : 'Victories'}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-[#141210]/10">
+              <div className="flex gap-0.5">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <span
+                    key={i}
+                    className={`w-2.5 h-2.5 ${i % 2 === 0 ? 'bg-[#141210]' : 'bg-[#C9A86A]/60'}`}
+                  />
+                ))}
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#141210]">
+                Your Move
+              </span>
+            </div>
+          </div>
         </div>
 
+        {/* QUICK LAUNCH ACTIONS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
             onClick={handleStartBotGame}
-            className="p-4 rounded-2xl bg-[#1C1C2E] hover:bg-slate-800 text-white text-left flex items-center gap-3.5 transition-all shadow-md"
+            className="p-4 rounded-2xl bg-[#1C1916] hover:bg-[#25211D] border border-[#C9A86A]/35 text-[#F6F3EC] text-left flex items-center gap-3.5 transition-all shadow-md"
           >
-            <span className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-400/25 flex items-center justify-center text-amber-400 shrink-0">
+            <span className="w-11 h-11 rounded-2xl bg-[#C9A86A]/15 border border-[#C9A86A]/35 flex items-center justify-center text-[#C9A86A] shrink-0">
               <Bot size={20} />
             </span>
             <div>
-              <p className="text-sm font-black">Play vs. AI Bot</p>
-              <p className="text-[11px] text-white/65">Instant solo 3D match</p>
+              <p className="text-sm font-black text-[#F6F3EC]">Play vs. AI Bot</p>
+              <p className="text-[11px] text-[#F6F3EC]/60">Instant solo 3D marble match</p>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleCreateLiveGame(true)}
-            className="p-4 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-left flex items-center gap-3.5 transition-all shadow-md shadow-orange-500/20"
+            className="p-4 rounded-2xl bg-[#C9A86A] hover:bg-[#b89658] text-[#141210] text-left flex items-center gap-3.5 transition-all shadow-md"
           >
-            <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-white shrink-0">
+            <span className="w-11 h-11 rounded-2xl bg-[#141210]/15 flex items-center justify-center text-[#141210] shrink-0">
               <MessageSquareShare size={20} />
             </span>
             <div>
-              <p className="text-sm font-black">Text an Invite Link</p>
-              <p className="text-[11px] text-white/85">Creates a live board & opens SMS</p>
+              <p className="text-sm font-black text-[#141210]">Text an Invite Link</p>
+              <p className="text-[11px] text-[#141210]/75 font-semibold">Creates a live board &amp; opens SMS</p>
             </div>
           </button>
         </div>
 
-        <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-2.5">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Users size={12} className="text-[#ff4d00]" /> Challenge a Family Member
+        {/* CHALLENGE FAMILY MEMBER */}
+        <div className="p-4 bg-[#1C1916] border border-[#C9A86A]/25 rounded-2xl space-y-2.5">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#C9A86A] flex items-center gap-1.5">
+            <Users size={12} /> Challenge a Family Member
           </p>
           <div className="flex flex-col sm:flex-row gap-2">
             <select
               value={inviteeId}
               onChange={(e) => setInviteeId(e.target.value)}
-              className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400"
+              className="flex-1 bg-[#F6F3EC] border border-[#C9A86A]/35 rounded-xl px-3 py-2.5 text-xs font-bold text-[#141210] focus:outline-none"
             >
               <option value="">Open Lobby (Anyone can join)</option>
               {otherMembers.map((m) => (
@@ -1011,20 +1163,21 @@ export default function ChessGame({
             <button
               type="button"
               onClick={() => handleCreateLiveGame(false)}
-              className="bg-[#1C1C2E] hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shrink-0 transition-all"
+              className="bg-[#C9A86A] hover:bg-[#b89658] text-[#141210] text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shrink-0 transition-all"
             >
               <Plus size={14} /> Start Live Match
             </button>
           </div>
         </div>
 
+        {/* LIVE & RECENT MATCHES */}
         <div className="space-y-2.5">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
-            Live & Recent Family Matches
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#8A8175] px-1">
+            Live &amp; Recent Family Matches
           </p>
           {games.length === 0 ? (
-            <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200/70">
-              <p className="text-xs text-slate-400 font-medium">No live matches yet.</p>
+            <div className="p-6 text-center bg-[#1C1916] rounded-2xl border border-[#FFFFFF]/10">
+              <p className="text-xs text-[#8A8175] font-medium">No live matches yet.</p>
             </div>
           ) : (
             games.map((g) => {
@@ -1032,13 +1185,13 @@ export default function ChessGame({
               return (
                 <div
                   key={g.id}
-                  className="p-3.5 bg-white border border-slate-200/80 rounded-2xl flex items-center justify-between gap-2"
+                  className="p-3.5 bg-[#F6F3EC] text-[#141210] border border-[#C9A86A]/30 rounded-2xl flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">
+                    <p className="text-xs font-extrabold text-[#141210] truncate">
                       ⚪ {getMemberName(g.white_player_id)} vs ⚫ {getMemberName(g.black_player_id)}
                     </p>
-                    <p className="text-[10px] font-semibold text-slate-400 mt-0.5 uppercase tracking-wider">
+                    <p className="text-[10px] font-bold text-[#8A8175] mt-0.5 uppercase tracking-wider">
                       {g.status === 'waiting'
                         ? 'Waiting for opponent'
                         : g.status === 'finished'
@@ -1051,7 +1204,7 @@ export default function ChessGame({
                       <button
                         type="button"
                         onClick={() => sendSmsInvite(g.id)}
-                        className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"
+                        className="p-2 rounded-full bg-[#141210]/10 hover:bg-[#141210]/20 text-[#141210]"
                         title="Text invite link"
                       >
                         <MessageSquareShare size={13} />
@@ -1060,10 +1213,10 @@ export default function ChessGame({
                     <button
                       type="button"
                       onClick={() => handleJoinGame(g)}
-                      className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all ${
+                      className={`text-xs font-black px-3.5 py-1.5 rounded-full transition-all ${
                         g.status === 'waiting' && !isParticipant
-                          ? 'bg-[#ff4d00] text-white'
-                          : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                          ? 'bg-[#C9A86A] text-[#141210]'
+                          : 'bg-[#141210] text-[#F6F3EC] hover:bg-[#25211D]'
                       }`}
                     >
                       {isParticipant ? 'Resume' : g.status === 'waiting' ? 'Join' : 'Watch'}
@@ -1072,7 +1225,7 @@ export default function ChessGame({
                       <button
                         type="button"
                         onClick={() => handleDeleteGame(g.id)}
-                        className="p-2 rounded-full bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors"
+                        className="p-2 rounded-full bg-[#141210]/10 hover:bg-red-500/20 text-[#141210]/60 hover:text-red-600 transition-colors"
                         title="Cancel / Delete match"
                       >
                         <Trash2 size={13} />
@@ -1088,6 +1241,7 @@ export default function ChessGame({
     );
   }
 
+  // ==================== GRAND ESTATE 3D ARENA VIEW ====================
   const chessInstance = new Chess(activeGame.fen);
   const myColor =
     activeGame.white_player_id === userId ? 'w' : activeGame.black_player_id === userId ? 'b' : null;
@@ -1114,7 +1268,8 @@ export default function ChessGame({
     : 'Draw';
 
   return (
-    <div className="space-y-3">
+    <div className="bg-[#141210] text-[#F6F3EC] rounded-[32px] p-4 sm:p-6 border border-[#C9A86A]/35 shadow-2xl space-y-4">
+      {/* Top Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -1125,12 +1280,12 @@ export default function ChessGame({
             setShowIntro(false);
             setIsChatOpen(false);
           }}
-          className="text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1"
+          className="text-xs font-bold uppercase tracking-widest text-[#F6F3EC]/85 bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/15 px-3.5 py-2 rounded-full flex items-center gap-1.5 transition-colors"
         >
           <ArrowLeft size={13} /> Lobby
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {!activeGame.isBotGame && (
             <>
               <button
@@ -1138,13 +1293,13 @@ export default function ChessGame({
                 onClick={() => setIsChatOpen((o) => !o)}
                 className={`relative text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1 transition-all ${
                   isChatOpen
-                    ? 'bg-[#1C1C2E] text-white'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    ? 'bg-[#C9A86A] text-[#141210]'
+                    : 'bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/15 text-[#F6F3EC]'
                 }`}
               >
                 <MessageCircle size={12} /> Chat
                 {unreadChat > 0 && !isChatOpen && (
-                  <span className="ml-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#ff4d00] text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="ml-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C9A86A] text-[#141210] text-[9px] font-black flex items-center justify-center">
                     {unreadChat}
                   </span>
                 )}
@@ -1153,17 +1308,17 @@ export default function ChessGame({
               <button
                 type="button"
                 onClick={() => sendSmsInvite(activeGame.id)}
-                className="text-[11px] font-bold text-[#ff4d00] bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-3 py-1.5 rounded-full flex items-center gap-1"
+                className="text-[11px] font-bold text-[#C9A86A] bg-[#C9A86A]/15 hover:bg-[#C9A86A]/25 border border-[#C9A86A]/35 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
               >
                 <MessageSquareShare size={12} /> Text Invite
               </button>
               <button
                 type="button"
                 onClick={() => copyInviteLink(activeGame.id)}
-                className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"
+                className="p-2 rounded-full bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/15 text-[#F6F3EC]/80 transition-colors"
                 title="Copy invite link"
               >
-                {copiedId === activeGame.id ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                {copiedId === activeGame.id ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
               </button>
             </>
           )}
@@ -1172,7 +1327,7 @@ export default function ChessGame({
             <button
               type="button"
               onClick={handleResign}
-              className="p-1.5 rounded-full bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-500"
+              className="p-2 rounded-full bg-[#FFFFFF]/10 hover:bg-red-500/20 text-[#F6F3EC]/75 hover:text-red-300 transition-colors"
               title="Resign Match"
             >
               <Flag size={13} />
@@ -1182,15 +1337,15 @@ export default function ChessGame({
           <button
             type="button"
             onClick={() => setShowControlsHint((s) => !s)}
-            className="text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1"
+            className="text-[11px] font-bold text-[#F6F3EC]/85 bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/15 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
           >
-            <Hand size={12} /> Controls
+            <Hand size={12} className="text-[#C9A86A]" /> Controls
           </button>
 
           <button
             type="button"
             onClick={resetCameraView}
-            className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700"
+            className="p-2 rounded-full bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/15 text-[#C9A86A] transition-colors"
             title="Reset 3D Camera View"
           >
             <RotateCw size={14} />
@@ -1198,20 +1353,20 @@ export default function ChessGame({
         </div>
       </div>
 
-      {/* 3D Grand Hall Arena Container */}
-      <div className="relative w-full h-[460px] sm:h-[540px] rounded-[28px] overflow-hidden bg-[#16120f] border border-amber-500/25 shadow-2xl">
-        <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
-          <span className="bg-black/65 backdrop-blur-md border border-amber-400/35 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full">
+      {/* 3D Sunlit Villa Terrace Arena Container */}
+      <div className="relative w-full h-[460px] sm:h-[540px] rounded-[24px] overflow-hidden bg-[#dce6d9] border border-[#C9A86A]/55 shadow-2xl">
+        <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <span className="bg-[#141210]/85 backdrop-blur-md border border-[#C9A86A]/50 text-[#C9A86A] font-serif text-xs font-bold uppercase tracking-[0.2em] px-4 py-1.5 rounded-full shadow-lg">
             Millerites Chess
           </span>
 
           <span
-            className={`backdrop-blur-md border text-[11px] font-extrabold px-3.5 py-1.5 rounded-full ${
+            className={`backdrop-blur-md border text-[11px] font-black uppercase tracking-wider px-4 py-1.5 rounded-full shadow-lg ${
               isFinished
-                ? 'bg-amber-500/90 border-amber-300 text-black'
+                ? 'bg-[#C9A86A] border-[#C9A86A] text-[#141210]'
                 : isMyTurn
-                ? 'bg-[#ff4d00]/90 border-orange-300 text-white'
-                : 'bg-black/65 border-white/15 text-white'
+                ? 'bg-[#C9A86A] border-[#F6F3EC]/40 text-[#141210]'
+                : 'bg-[#141210]/85 border-[#FFFFFF]/20 text-[#F6F3EC]'
             }`}
           >
             {isFinished
@@ -1225,22 +1380,22 @@ export default function ChessGame({
         </div>
 
         {showControlsHint && (
-          <div className="absolute top-14 right-3 z-20 bg-black/85 backdrop-blur-md border border-amber-400/30 text-white rounded-2xl p-3.5 text-[11px] space-y-1.5 max-w-[210px] shadow-xl">
-            <p className="font-black text-amber-300 uppercase tracking-wider text-[10px]">3D Camera Controls</p>
-            <p>• <strong>1-Finger Swipe:</strong> Orbit & Tilt</p>
+          <div className="absolute top-14 right-3.5 z-20 bg-[#141210]/92 backdrop-blur-md border border-[#C9A86A]/40 text-[#F6F3EC] rounded-2xl p-3.5 text-[11px] space-y-1.5 max-w-[210px] shadow-xl">
+            <p className="font-black text-[#C9A86A] uppercase tracking-wider text-[10px]">3D Camera Controls</p>
+            <p>• <strong>1-Finger Swipe:</strong> Orbit &amp; Tilt</p>
             <p>• <strong>2-Finger Drag:</strong> Pan Board</p>
-            <p>• <strong>Pinch / Scroll:</strong> Zoom In & Out</p>
-            <p>• <strong>Tap Piece:</strong> Select & Move</p>
+            <p>• <strong>Pinch / Scroll:</strong> Zoom In &amp; Out</p>
+            <p>• <strong>Tap Piece:</strong> Select &amp; Move</p>
           </div>
         )}
 
         {webglError ? (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white/80 text-xs font-semibold gap-3">
+          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#141210] text-xs font-semibold gap-3">
             <p>{webglError}</p>
             <button
               type="button"
               onClick={() => setWebglError(null)}
-              className="bg-[#ff4d00] text-white px-4 py-2 rounded-full text-xs font-bold"
+              className="bg-[#141210] text-[#F6F3EC] px-5 py-2 rounded-full text-xs font-black uppercase tracking-wider"
             >
               Reload 3D Board
             </button>
@@ -1251,15 +1406,15 @@ export default function ChessGame({
 
         {/* LIVE IN-GAME CHAT DRAWER (Multiplayer Only) */}
         {isChatOpen && !activeGame.isBotGame && (
-          <div className="absolute inset-x-3 bottom-3 z-20 h-[270px] bg-[#121216]/90 backdrop-blur-xl border border-amber-400/30 rounded-2xl flex flex-col overflow-hidden shadow-2xl animate-in fade-in duration-200">
-            <div className="px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between shrink-0">
-              <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+          <div className="absolute inset-x-3 bottom-3 z-20 h-[270px] bg-[#141210]/92 backdrop-blur-xl border border-[#C9A86A]/40 rounded-2xl flex flex-col overflow-hidden shadow-2xl animate-in fade-in duration-200">
+            <div className="px-3.5 py-2.5 border-b border-[#FFFFFF]/10 flex items-center justify-between shrink-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[#C9A86A] flex items-center gap-1.5">
                 <MessageCircle size={13} /> Match Chat
               </span>
               <button
                 type="button"
                 onClick={() => setIsChatOpen(false)}
-                className="text-white/50 hover:text-white p-1 rounded-full"
+                className="text-[#F6F3EC]/50 hover:text-[#F6F3EC] p-1 rounded-full"
               >
                 <X size={14} />
               </button>
@@ -1267,7 +1422,7 @@ export default function ChessGame({
 
             <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scrollbar">
               {chatMessages.length === 0 ? (
-                <p className="text-[11px] text-white/40 text-center mt-8">
+                <p className="text-[11px] text-[#F6F3EC]/45 text-center mt-8">
                   No messages yet. Say good luck!
                 </p>
               ) : (
@@ -1278,14 +1433,14 @@ export default function ChessGame({
                       key={msg.id}
                       className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                     >
-                      <span className="text-[9px] text-white/45 font-semibold px-1 mb-0.5">
+                      <span className="text-[9px] text-[#F6F3EC]/45 font-semibold px-1 mb-0.5">
                         {isMine ? 'You' : getMemberName(msg.sender_id)}
                       </span>
                       <div
                         className={`max-w-[82%] px-3 py-1.5 rounded-2xl text-xs leading-snug ${
                           isMine
-                            ? 'bg-[#ff4d00] text-white rounded-br-sm'
-                            : 'bg-white/10 text-white/90 rounded-bl-sm'
+                            ? 'bg-[#C9A86A] text-[#141210] font-semibold rounded-br-sm'
+                            : 'bg-[#FFFFFF]/10 text-[#F6F3EC]/90 rounded-bl-sm'
                         }`}
                       >
                         {msg.content}
@@ -1297,20 +1452,20 @@ export default function ChessGame({
               <div ref={chatEndRef} />
             </div>
 
-            <div className="p-2 border-t border-white/10 flex items-center gap-2 shrink-0">
+            <div className="p-2 border-t border-[#FFFFFF]/10 flex items-center gap-2 shrink-0">
               <input
                 type="text"
                 placeholder="Type a message..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendChat()}
-                className="flex-1 bg-white/10 border border-white/10 rounded-full px-3.5 py-1.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/50"
+                className="flex-1 bg-[#FFFFFF]/10 border border-[#FFFFFF]/15 rounded-full px-3.5 py-1.5 text-xs text-[#F6F3EC] placeholder:text-[#F6F3EC]/40 focus:outline-none focus:border-[#C9A86A]/60"
               />
               <button
                 type="button"
                 onClick={handleSendChat}
                 disabled={!chatInput.trim()}
-                className="bg-[#ff4d00] hover:bg-orange-600 text-white p-2 rounded-full transition-colors disabled:opacity-40 shrink-0"
+                className="bg-[#C9A86A] hover:bg-[#b89658] text-[#141210] p-2 rounded-full transition-colors disabled:opacity-40 shrink-0"
               >
                 <Send size={13} />
               </button>
@@ -1320,50 +1475,53 @@ export default function ChessGame({
 
         {/* CINEMATIC MATCH INTRO OVERLAY */}
         {showIntro && !isFinished && (
-          <div className="absolute inset-0 z-30 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300">
-            <span className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3.5 py-1 rounded-full mb-3">
-              <Sparkles size={12} /> Grand Hall Arena
-            </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-4">
-              {getMemberName(activeGame.white_player_id)}{' '}
-              <span className="text-amber-400">vs</span>{' '}
-              {getMemberName(activeGame.black_player_id)}
-            </h3>
-            <p className="text-xs text-white/70 max-w-xs mb-6 leading-relaxed">
-              Swipe to orbit & tilt the 3D board, use two fingers to pan, and tap any piece to make your move.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowIntro(false)}
-              className="bg-gradient-to-r from-amber-400 to-[#ff4d00] hover:brightness-110 text-black font-black uppercase tracking-widest text-xs px-8 py-3.5 rounded-full shadow-lg shadow-orange-500/30 transition-all active:scale-95"
-            >
-              Begin Match
-            </button>
+          <div className="absolute inset-0 z-30 bg-[#141210]/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300">
+            <EstatePatternOverlay />
+            <div className="relative z-10 flex flex-col items-center">
+              <span className="inline-flex items-center gap-1.5 bg-[#C9A86A]/15 border border-[#C9A86A]/45 text-[#C9A86A] text-[10px] font-black uppercase tracking-[0.22em] px-3.5 py-1 rounded-full mb-3">
+                <Sparkles size={12} /> Grand Estate Terrace
+              </span>
+              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#F6F3EC] tracking-wide mb-4">
+                {getMemberName(activeGame.white_player_id)}{' '}
+                <span className="text-[#C9A86A]">vs</span>{' '}
+                {getMemberName(activeGame.black_player_id)}
+              </h3>
+              <p className="text-xs text-[#F6F3EC]/70 max-w-xs mb-6 leading-relaxed">
+                Swipe to orbit &amp; tilt the 3D marble board, use two fingers to pan, and tap any piece to make your move.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowIntro(false)}
+                className="bg-[#C9A86A] hover:bg-[#b89658] text-[#141210] font-black uppercase tracking-[0.18em] text-xs px-8 py-3.5 rounded-full shadow-lg transition-all active:scale-95"
+              >
+                Begin Match
+              </button>
+            </div>
           </div>
         )}
 
         {/* VICTORY / OUTRO OVERLAY */}
         {isFinished && (
-          <div className="absolute inset-0 z-30 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300">
-            <div className="w-16 h-16 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 mb-4 shadow-lg shadow-amber-500/20">
+          <div className="absolute inset-0 z-30 bg-[#141210]/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300">
+            <div className="w-16 h-16 rounded-full bg-[#C9A86A]/20 border-2 border-[#C9A86A] flex items-center justify-center text-[#C9A86A] mb-4 shadow-lg">
               <Trophy size={30} />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 mb-1">
+            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-[#C9A86A] mb-1">
               {endReason}
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-white mb-2">
+            <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#F6F3EC] mb-2">
               {resolvedWinnerId
                 ? `${getMemberName(resolvedWinnerId)} Wins!`
                 : 'Match Ended in a Draw'}
             </h3>
-            <p className="text-xs text-white/65 mb-6">
+            <p className="text-xs text-[#F6F3EC]/65 mb-6">
               ⚪ {getMemberName(activeGame.white_player_id)} vs ⚫ {getMemberName(activeGame.black_player_id)}
             </p>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => (activeGame.isBotGame ? handleStartBotGame() : handleCreateLiveGame(false))}
-                className="bg-[#ff4d00] hover:bg-orange-600 text-white font-black uppercase tracking-wider text-xs px-6 py-3 rounded-full shadow-lg transition-all"
+                className="bg-[#C9A86A] hover:bg-[#b89658] text-[#141210] font-black uppercase tracking-wider text-xs px-6 py-3 rounded-full shadow-lg transition-all"
               >
                 Play Again
               </button>
@@ -1374,7 +1532,7 @@ export default function ChessGame({
                   setSelectedSquare(null);
                   setValidMoves([]);
                 }}
-                className="bg-white/10 hover:bg-white/20 text-white font-bold uppercase tracking-wider text-xs px-5 py-3 rounded-full transition-all"
+                className="bg-[#FFFFFF]/10 hover:bg-[#FFFFFF]/20 text-[#F6F3EC] font-bold uppercase tracking-wider text-xs px-5 py-3 rounded-full transition-all"
               >
                 Lobby
               </button>
@@ -1383,12 +1541,26 @@ export default function ChessGame({
         )}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 px-1">
-        <span>⚪ {getMemberName(activeGame.white_player_id)}</span>
-        <span className="flex items-center gap-1 text-[#ff4d00] font-bold">
-          <Swords size={12} /> {chessInstance.inCheck() ? 'CHECK! Protect your King' : 'Swipe to orbit • Tap to move'}
+      {/* Bottom Carrara Ivory Player Plaque Bar */}
+      <div className="bg-[#F6F3EC] text-[#141210] rounded-2xl px-4 py-3 border border-[#C9A86A]/35 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+        <div className="flex items-center gap-2">
+          <span className="w-3.5 h-3.5 rounded-full bg-[#FFFFFF] border-2 border-[#C9A86A] shadow-sm" />
+          <span>{getMemberName(activeGame.white_player_id)}</span>
+        </div>
+
+        <span
+          className={`flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.16em] ${
+            chessInstance.inCheck() ? 'text-red-600' : 'text-[#8A8175]'
+          }`}
+        >
+          <Swords size={12} className="text-[#C9A86A]" />
+          {chessInstance.inCheck() ? 'CHECK! Protect your King' : 'Swipe to orbit • Tap to move'}
         </span>
-        <span>⚫ {getMemberName(activeGame.black_player_id)}</span>
+
+        <div className="flex items-center gap-2">
+          <span>{getMemberName(activeGame.black_player_id)}</span>
+          <span className="w-3.5 h-3.5 rounded-full bg-[#141210] border-2 border-[#C9A86A] shadow-sm" />
+        </div>
       </div>
     </div>
   );
