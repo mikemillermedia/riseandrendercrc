@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Sparkles, User, Smile, MessageSquareHeart, Award,
-  CalendarHeart, BellRing, X, ArrowRight, ArrowLeft, Check
+  CalendarHeart, Gamepad2, BellRing, X, ArrowRight, ArrowLeft, Check
 } from 'lucide-react';
 
 interface WelcomeTourModalProps {
@@ -21,7 +21,7 @@ const TOUR_STEPS = [
     accent: 'from-amber-400 to-[#ff4d00]'
   },
   {
-    badge: 'Step 1 of 6',
+    badge: 'Step 1 of 7',
     title: 'Update Your Profile 📸',
     description:
       'Head over to the Profile tab to upload a profile picture, add a short bio, and share your favorite Bible verse so the whole family can recognize you.',
@@ -30,7 +30,7 @@ const TOUR_STEPS = [
     accent: 'from-slate-700 to-[#1C1C2E]'
   },
   {
-    badge: 'Step 2 of 6',
+    badge: 'Step 2 of 7',
     title: 'Share Your Daily Vibe 👋🏾',
     description:
       'Open the Vibe Check box to see what everyone is up to. Tap your own photo to pick an emoji and drop a quick status like "Coffee run" or "At the kids\' game."',
@@ -39,7 +39,7 @@ const TOUR_STEPS = [
     accent: 'from-orange-400 to-amber-500'
   },
   {
-    badge: 'Step 3 of 6',
+    badge: 'Step 3 of 7',
     title: 'Post, React & @Tag Family 💬',
     description:
       'Share life updates, photos, and videos on the Family Posts timeline. React with multiple emojis (❤️ 😂 🙌🏾 🙏🏾 🔥), and tap the reaction summary to see who reacted.',
@@ -48,7 +48,7 @@ const TOUR_STEPS = [
     accent: 'from-rose-400 to-[#ff4d00]'
   },
   {
-    badge: 'Step 4 of 6',
+    badge: 'Step 4 of 7',
     title: 'Family Spotlight & Prayer Wall 🏆',
     description:
       'Celebrate a family member each week in the Family Spotlight for accomplishments, accolades, milestones, or generosity. Drop prayer requests on the Prayer Wall anytime—family can tap "Pray" and you can mark prayers as Answered.',
@@ -57,16 +57,25 @@ const TOUR_STEPS = [
     accent: 'from-amber-500 to-orange-600'
   },
   {
-    badge: 'Step 5 of 6',
+    badge: 'Step 5 of 7',
     title: 'Never Miss a Milestone 🎂',
     description:
       'Log birthdays, anniversaries, and family trips in Milestones. Birthdays and anniversaries automatically count down every year.',
-    tip: 'The dark navy Family Pulse card at the top always shows your next big date and how many new posts happened since your last visit.',
+    tip: 'Tap the dark navy Family Pulse card at the top to jump straight to new updates, milestones, prayers, or live games.',
     icon: CalendarHeart,
     accent: 'from-indigo-500 to-slate-800'
   },
   {
-    badge: 'Step 6 of 6',
+    badge: 'Step 6 of 7',
+    title: 'Play in the Millerites Arcade 🎮',
+    description:
+      'Challenge the family to 10 live games—including 3D Chess, Black Card Revoked, Spades, Dominoes, 3D Connect 4, and Wordle. Play solo or jump into live multiplayer rooms together.',
+    tip: 'Look for the pulsing 🎮 badge on family avatars or the Family Pulse card to see who is playing live and jump right in.',
+    icon: Gamepad2,
+    accent: 'from-emerald-500 to-[#1C1C2E]'
+  },
+  {
+    badge: 'Step 7 of 7',
     title: 'Get the App & Turn On Alerts 🔔',
     description:
       'Add Millerites to your phone’s Home Screen using the banner at the top so it works like a real app. Then tap "🔔 Enable Alerts" to get instant lock-screen notifications for posts, @tags, and private DMs.',
