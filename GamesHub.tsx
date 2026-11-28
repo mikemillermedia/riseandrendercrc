@@ -60,7 +60,7 @@ const ARCADE_CATALOG: {
   desc: string;
   dark?: boolean;
 }[] = [
-  { key: 'chess', title: '3D Chess', emoji: '👑', tag: 'Live 3D', desc: 'Grand Hall 3D chess vs. AI, family, or SMS invite.', dark: true },
+  { key: 'chess', title: '3D Chess', emoji: '👑', tag: 'Live 3D', desc: 'Hand-carved marble terrace chess vs. AI, family, or SMS invite.', dark: true },
   { key: 'black_card', title: 'Black Card Revoked', emoji: '🃏', tag: 'Party', desc: 'Correct Answer & Majority Rules culture cards. Hit 0 and get REVOKED.', dark: true },
   { key: 'connect4', title: '3D Connect 4', emoji: '🔴', tag: 'Live 3D', desc: 'Drop discs in 3D to connect 4 in a row.' },
   { key: 'checkers', title: '3D Checkers', emoji: '⚫', tag: 'Live 3D', desc: 'Jump opponent pieces and crown your Kings.' },
@@ -234,6 +234,32 @@ export default function GamesHub({
     );
   }
 
+  // 3D Chess renders its own Grand Estate marble container directly
+  if (selectedGame === 'chess') {
+    return (
+      <div className="animate-in fade-in duration-300 max-w-4xl mx-auto relative z-10 space-y-4">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedGame(null);
+            setLaunchGameId(null);
+            onClearInitialGame?.();
+          }}
+          className="text-xs text-slate-500 hover:text-slate-900 uppercase font-bold tracking-widest flex items-center gap-2 bg-white/80 backdrop-blur-md border border-slate-200/80 px-4 py-2 rounded-full shadow-sm"
+        >
+          <ArrowLeft size={13} /> All Games
+        </button>
+
+        <ChessGame
+          supabase={supabase}
+          userId={userId}
+          familyMembers={familyMembers}
+          initialGameId={launchGameId}
+        />
+      </div>
+    );
+  }
+
   if (selectedGame) {
     return (
       <div className="animate-in fade-in duration-300 max-w-4xl mx-auto relative z-10 space-y-4">
@@ -250,9 +276,6 @@ export default function GamesHub({
         </button>
 
         <div className="bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[32px] p-5 sm:p-7">
-          {selectedGame === 'chess' && (
-            <ChessGame supabase={supabase} userId={userId} familyMembers={familyMembers} initialGameId={launchGameId} />
-          )}
           {selectedGame === 'connect4' && (
             <Connect4Game supabase={supabase} userId={userId} familyMembers={familyMembers} />
           )}
@@ -415,6 +438,155 @@ export default function GamesHub({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {ARCADE_CATALOG.map((g) => {
           const wins = getMyWins(g.key);
+
+          // 1. BRANDED 3D CHESS CARD (Grand Estate Edition)
+          if (g.key === 'chess') {
+            return (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => {
+                  setLaunchGameId(null);
+                  setSelectedGame('chess');
+                }}
+                className="text-left group bg-[#141210] hover:bg-[#1b1815] text-[#F6F3EC] rounded-[28px] p-5 border border-[#C9A86A]/45 shadow-xl relative overflow-hidden hover:scale-[1.01] transition-all flex flex-col justify-between"
+              >
+                <svg
+                  className="absolute inset-0 w-full h-full opacity-[0.09] pointer-events-none select-none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <defs>
+                    <pattern id="hub-estate-chess" width="120" height="120" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M18 20 h20 M21 24 v30 M26 24 v30 M31 24 v30 M35 24 v30 M18 56 h20"
+                        fill="none"
+                        stroke="#C9A86A"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                      <rect x="78" y="76" width="9" height="9" fill="#C9A86A" />
+                      <rect x="87" y="85" width="9" height="9" fill="#C9A86A" />
+                      <rect x="78" y="85" width="9" height="9" fill="none" stroke="#C9A86A" strokeWidth="1.1" />
+                      <rect x="87" y="76" width="9" height="9" fill="none" stroke="#C9A86A" strokeWidth="1.1" />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#hub-estate-chess)" />
+                </svg>
+                <div className="absolute -right-10 -top-10 w-36 h-36 bg-[#C9A86A]/15 rounded-full blur-3xl pointer-events-none" />
+
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <span className="w-10 h-10 rounded-2xl bg-[#C9A86A]/15 border border-[#C9A86A]/40 flex items-center justify-center text-lg shadow-inner">
+                      👑
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {wins > 0 && (
+                        <span className="text-[9px] font-extrabold uppercase tracking-wider bg-[#C9A86A]/20 text-[#C9A86A] px-2 py-0.5 rounded-full">
+                          🏆 {wins}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 bg-[#233329] border border-[#C9A86A]/30 text-[#F6F3EC] text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        {g.tag}
+                      </span>
+                    </div>
+                  </div>
+                  <h2 className="font-serif text-xl font-bold tracking-wide text-[#F6F3EC] mb-1">
+                    3D <span className="text-[#C9A86A]">Chess</span>
+                  </h2>
+                  <p className="text-xs leading-relaxed text-[#F6F3EC]/65 mb-4">{g.desc}</p>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between pt-3 border-t border-[#C9A86A]/20">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#C9A86A] group-hover:translate-x-1 transition-transform">
+                    Play Now →
+                  </span>
+                  <div className="flex gap-0.5">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        className={`w-2 h-2 ${i % 2 === 0 ? 'bg-[#F6F3EC]' : 'bg-[#C9A86A]/70'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </button>
+            );
+          }
+
+          // 2. BRANDED BLACK CARD REVOKED CARD (Fourth Edition)
+          if (g.key === 'black_card') {
+            return (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => {
+                  setLaunchGameId(null);
+                  setSelectedGame('black_card');
+                }}
+                className="text-left group bg-[#42D4D4] hover:bg-[#38c7c7] text-[#111111] rounded-[28px] p-5 border border-[#111111]/15 shadow-xl relative overflow-hidden hover:scale-[1.01] transition-all flex flex-col justify-between"
+              >
+                <svg
+                  className="absolute inset-0 w-full h-full opacity-[0.16] pointer-events-none select-none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <defs>
+                    <pattern id="hub-bcr-doodles" width="120" height="120" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M22 14 v18 M26 14 v18 M30 14 v18 M34 14 v18 M20 32 h16 v7 c0 3 -3 5 -8 5 s-8 -2 -8 -5 z"
+                        fill="none"
+                        stroke="#083344"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                      />
+                      <rect x="74" y="18" width="28" height="20" rx="4" fill="none" stroke="#083344" strokeWidth="2.2" />
+                      <path
+                        d="M68 74 h30 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-16 l-8 8 v-8 h-6 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6 z"
+                        fill="none"
+                        stroke="#083344"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#hub-bcr-doodles)" />
+                </svg>
+
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#111111]/75">
+                      Original flavor.
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {wins > 0 && (
+                        <span className="text-[9px] font-extrabold uppercase tracking-wider bg-[#111111]/15 text-[#111111] px-2 py-0.5 rounded-full">
+                          🏆 {wins}
+                        </span>
+                      )}
+                      <span className="bg-[#111111] text-[#FFFFFF] text-[9px] font-bold px-2.5 py-0.5 tracking-wide lowercase">
+                        {g.tag}
+                      </span>
+                    </div>
+                  </div>
+                  <h2 className="text-xl font-black tracking-tight text-[#111111] leading-tight mb-1">
+                    {g.title}
+                  </h2>
+                  <p className="text-xs font-semibold leading-relaxed text-[#111111]/80 mb-4">
+                    {g.desc}
+                  </p>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between pt-3 border-t border-[#111111]/15">
+                  <span className="inline-flex items-center gap-1 bg-[#111111] text-[#FFFFFF] text-[11px] font-black uppercase tracking-wider px-3.5 py-1 rounded-full group-hover:translate-x-1 transition-transform">
+                    Play Now →
+                  </span>
+                  <span className="text-base font-black text-[#111111]">⚡</span>
+                </div>
+              </button>
+            );
+          }
+
+          // 3. STANDARD ARCADE CARDS
           return (
             <button
               key={g.key}
@@ -423,21 +595,11 @@ export default function GamesHub({
                 setLaunchGameId(null);
                 setSelectedGame(g.key);
               }}
-              className={`text-left group rounded-[28px] p-5 relative overflow-hidden hover:scale-[1.01] transition-all flex flex-col justify-between ${
-                g.dark
-                  ? 'bg-gradient-to-br from-[#1C1C2E] to-slate-900 text-white shadow-[0_12px_35px_rgba(28,28,46,0.18)]'
-                  : 'bg-white/85 backdrop-blur-2xl border border-white text-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-              }`}
+              className="text-left group rounded-[28px] p-5 relative overflow-hidden hover:scale-[1.01] transition-all flex flex-col justify-between bg-white/85 backdrop-blur-2xl border border-white text-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3.5">
-                  <span
-                    className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg ${
-                      g.dark
-                        ? 'bg-[#ff4d00]/20 border border-[#ff4d00]/30'
-                        : 'bg-slate-100 border border-slate-200/70'
-                    }`}
-                  >
+                  <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg bg-slate-100 border border-slate-200/70">
                     {g.emoji}
                   </span>
                   <div className="flex items-center gap-1">
@@ -446,23 +608,17 @@ export default function GamesHub({
                         🏆 {wins}
                       </span>
                     )}
-                    <span
-                      className={`text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                        g.dark
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
+                    <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
                       {g.tag}
                     </span>
                   </div>
                 </div>
                 <h2 className="text-lg font-black tracking-tight mb-1">{g.title}</h2>
-                <p className={`text-xs leading-relaxed mb-4 ${g.dark ? 'text-white/65' : 'text-slate-500'}`}>
+                <p className="text-xs leading-relaxed mb-4 text-slate-500">
                   {g.desc}
                 </p>
               </div>
-              <span className={`inline-flex items-center gap-1 text-xs font-bold group-hover:translate-x-1 transition-transform ${g.dark ? 'text-amber-400' : 'text-[#ff4d00]'}`}>
+              <span className="inline-flex items-center gap-1 text-xs font-bold group-hover:translate-x-1 transition-transform text-[#ff4d00]">
                 Play Now →
               </span>
             </button>
