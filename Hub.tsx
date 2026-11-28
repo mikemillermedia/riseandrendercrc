@@ -195,9 +195,9 @@ export default function Hub() {
     tab: 'likes' | 'reposts';
   } | null>(null);
 
-  // TRACK LIVE PLAYERS IN THE GAME HUB (Presence + Chess + Black Card Revoked)
+  // TRACK LIVE PLAYERS IN THE GAME HUB (Paused while GamesHub owns the presence channel)
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || activeTab === 'games') return;
 
     let presenceIds: string[] = [];
 
@@ -255,7 +255,7 @@ export default function Hub() {
       supabase.removeChannel(presenceChannel);
       supabase.removeChannel(gamesSub);
     };
-  }, []);
+  }, [activeTab]);
 
   // APPLE LIGHT / DARK THEME TOGGLE FOR MILLERITES, DMS, GAMES & PROFILE
   const isHubThemeable =
