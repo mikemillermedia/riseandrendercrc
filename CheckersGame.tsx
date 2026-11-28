@@ -542,67 +542,62 @@ export default function CheckersGame({ supabase, userId, familyMembers }: Checke
   }
 
   const players: string[] = activeGame.players || [];
-  const myNum = players[0] === userId ? 1 : players[1] === userId ? 2 : 0;
-  const isMyTurn = myNum !== 0 && activeGame.state.turn === myNum && activeGame.status !== 'finished';
+  const turnPlayerId = activeGame.state.turn === 1 ? players[0] : players[1];
+  const isMyTurn = turnPlayerId === userId && activeGame.status !== 'finished';
+
+  const flipCamera = () => {
+    if (!cameraRef.current || !controlsRef.current) return;
+    const cam = cameraRef.current;
+    cam.position.set(-cam.position.x, cam.position.y, -cam.position.z);
+    controlsRef.current.update();
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => setActiveGame(null)}
-          className="text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1"
+          onClick={() => {
+            setActiveGame(null);
+            setSelected(null);
+          }}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-3.5 py-2 rounded-full"
         >
-          <ArrowLeft size={13} /> Lobby
+          <ArrowLeft size={13} /> Checkers Lobby
         </button>
-        <div className="flex items-center gap-1.5">
-          <span className={`text-[11px] font-extrabold px-3.5 py-1.5 rounded-full ${activeGame.status === 'finished' ? 'bg-amber-500 text-black' : isMyTurn ? 'bg-[#ff4d00] text-white' : 'bg-slate-100 text-slate-600'}`}>
-            {activeGame.status === 'finished'
-              ? `🏆 ${getName(activeGame.winner_id)} Wins!`
-              : isMyTurn
-              ? '● Your Turn'
-              : activeGame.isBotGame
-              ? 'AI Thinking...'
-              : `${getName(players[activeGame.state.turn - 1])}'s Turn`}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              if (cameraRef.current && controlsRef.current) {
-                cameraRef.current.position.set(0, 9.5, players[1] === userId ? -11 : 11);
-                controlsRef.current.target.set(0, 0, 0);
-                controlsRef.current.update();
-              }
-            }}
-            className="p-1.5 rounded-full bg-slate-100 text-slate-700"
-          >
-            <RotateCw size={14} />
-          </button>
-        </div>
+
+        <button
+          type="button"
+          onClick={flipCamera}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-3.5 py-2 rounded-full"
+        >
+          <RotateCw size={13} /> Flip View
+        </button>
       </div>
 
-      <div className="relative w-full h-[400px] sm:h-[460px] rounded-[28px] overflow-hidden bg-[#16120f] shadow-xl">
-        <div ref={mountRef} className="w-full h-full touch-none" />
-        {activeGame.status === 'finished' && (
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <Trophy size={36} className="text-amber-400 mb-2" />
-            <h3 className="text-2xl font-black text-white mb-4">{getName(activeGame.winner_id)} Wins!</h3>
-            <button
-              type="button"
-              onClick={() => (activeGame.isBotGame ? startBotGame() : setActiveGame(null))}
-              className="bg-[#ff4d00] text-white text-xs font-black uppercase px-6 py-2.5 rounded-full"
-            >
-              Play Again
-            </button>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3">
+        <div className="text-xs font-bold text-slate-800">
+          🔴 {getName(players[0])} vs ⚫ {getName(players[1])}
+        </div>
+        {activeGame.status === 'finished' ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-700 bg-amber-500/15 px-3 py-1 rounded-full">
+            <Trophy size={13} /> Winner: {getName(activeGame.winner_id)}
+          </span>
+        ) : (
+          <span
+            className={`text-xs font-black px-3 py-1 rounded-full ${
+              isMyTurn ? 'bg-[#ff4d00] text-white' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {isMyTurn ? 'Your Turn' : `${getName(turnPlayerId)}'s Turn`}
+          </span>
         )}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 px-1">
-        <span>🔴 {getName(players[0])}</span>
-        <span>Swipe to orbit • Tap piece → Tap green ring</span>
-        <span>⚫ {getName(players[1])}</span>
-      </div>
+      <div
+        ref={mountRef}
+        className="w-full h-[420px] sm:h-[480px] rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-[#16120f]"
+      />
     </div>
   );
 }
