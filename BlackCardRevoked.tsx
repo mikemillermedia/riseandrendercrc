@@ -877,7 +877,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
                 type="button"
                 onClick={() => handleJoinRoom()}
                 disabled={joinCode.trim().length < 4}
-                className="bg-white hover:bg-neutral-200 text-[#111111] font-black px-5 py-2 rounded-xl text-xs disabled:opacity-35 transition-colors"
+                className="bg-[#FFFFFF] hover:bg-neutral-200 text-[#111111] font-black px-5 py-2 rounded-xl text-xs disabled:opacity-35 transition-colors"
               >
                 Join
               </button>
@@ -923,7 +923,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
               <button
                 type="button"
                 onClick={startSoloGame}
-                className="w-full bg-white hover:bg-neutral-200 text-[#111111] font-black py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
+                className="w-full bg-[#FFFFFF] hover:bg-neutral-200 text-[#111111] font-black py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
               >
                 <Flame size={14} /> Play Solo (5 Cards)
               </button>
@@ -1017,7 +1017,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
             placeholder="e.g. Who is most likely to show up late to Thanksgiving dinner?"
             value={newQuestion}
             onChange={(e) => setNewQuestion(e.target.value)}
-            className="w-full bg-white border border-neutral-300 rounded-xl px-4 py-3 text-sm font-medium text-black focus:outline-none focus:border-black"
+            className="w-full bg-[#FFFFFF] border border-neutral-300 rounded-xl px-4 py-3 text-sm font-medium text-[#111111] focus:outline-none focus:border-black"
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1043,7 +1043,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
                     copy[idx] = e.target.value;
                     setNewOptions(copy);
                   }}
-                  className="flex-1 bg-white border border-neutral-300 rounded-xl px-3 py-2 text-xs font-semibold text-black focus:outline-none focus:border-black"
+                  className="flex-1 bg-[#FFFFFF] border border-neutral-300 rounded-xl px-3 py-2 text-xs font-semibold text-[#111111] focus:outline-none focus:border-black"
                 />
               </div>
             ))}
@@ -1154,7 +1154,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
                 {card.options.map((opt, idx) => {
                   const isSelected = soloPicked === idx;
                   const isRight = idx === card.correct_index;
-                  let style = 'bg-white hover:bg-[#42D4D4]/20 border-neutral-200 text-neutral-800';
+                  let style = 'bg-[#FFFFFF] hover:bg-[#42D4D4]/20 border-neutral-200 text-[#111111]';
                   if (soloPicked !== null) {
                     if (isRight) style = 'bg-emerald-500/20 border-emerald-600 text-emerald-950';
                     else if (isSelected) style = 'bg-red-500/20 border-red-500 text-red-950';
@@ -1168,7 +1168,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
                       onClick={() => handleSoloPick(idx)}
                       className={`w-full text-left px-4 py-3 rounded-xl border font-semibold text-sm flex items-center gap-3 transition-all ${style}`}
                     >
-                      <span className="font-black text-black">{LETTERS[idx]}.</span>
+                      <span className="font-black text-[#111111]">{LETTERS[idx]}.</span>
                       <span className="flex-1">{opt}</span>
                     </button>
                   );
@@ -1331,12 +1331,12 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
               const voteCount = result?.counts?.[idx] || 0;
               const voters = players.filter(p => room.answers?.[p.id] === idx);
 
-              let btnStyle = 'bg-white hover:bg-[#42D4D4]/20 border-neutral-200 text-neutral-900';
+              let btnStyle = 'bg-[#FFFFFF] hover:bg-[#42D4D4]/20 border-neutral-200 text-[#111111]';
               if (room.status === 'playing' && isMyPick) {
-                btnStyle = 'bg-[#42D4D4]/30 border-[#111111] text-black ring-2 ring-[#42D4D4]';
+                btnStyle = 'bg-[#42D4D4]/30 border-[#111111] text-[#111111] ring-2 ring-[#42D4D4]';
               } else if (room.status === 'tiebreaker') {
                 btnStyle = isTiedChoice
-                  ? 'bg-[#42D4D4]/30 border-black text-black hover:bg-[#42D4D4]/50'
+                  ? 'bg-[#42D4D4]/30 border-black text-[#111111] hover:bg-[#42D4D4]/50'
                   : 'bg-neutral-100 border-neutral-200 text-neutral-400';
               } else if (room.status === 'reveal') {
                 btnStyle = isWinner
@@ -1364,7 +1364,7 @@ export default function BlackCardRevoked({ supabase, userId, familyMembers, onBa
                   className={`text-left p-4 rounded-xl border transition-all flex flex-col gap-2 ${btnStyle}`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="font-black text-sm text-black shrink-0">{LETTERS[idx]}.</span>
+                    <span className="font-black text-sm text-[#111111] shrink-0">{LETTERS[idx]}.</span>
                     <span className="font-semibold text-sm flex-1">{opt}</span>
                     {room.status === 'reveal' && isWinner && (
                       <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
