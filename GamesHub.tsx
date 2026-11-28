@@ -158,6 +158,9 @@ export default function GamesHub({
 
   const getMember = (id?: string | null) => familyMembers.find((m) => m.id === id);
 
+  const getArcadeAvatar = (member?: any) =>
+    member?.arcade_avatar_url || member?.avatar_url || null;
+
   const getMyWins = (gameType: string) =>
     scores.find((s) => s.user_id === userId && s.game_type === gameType)?.wins || 0;
 
@@ -337,6 +340,7 @@ export default function GamesHub({
             const activeMatch = getMemberActiveMatch(member.id);
             const isOnline = onlineUserIds.includes(member.id);
             const isChamp = topWinnerId === member.id;
+            const avatarSrc = getArcadeAvatar(member);
 
             const opponentId = activeMatch
               ? activeMatch.white_player_id === member.id
@@ -369,8 +373,12 @@ export default function GamesHub({
                         : 'ring-2 ring-slate-200'
                     } bg-slate-200 text-slate-700`}
                   >
-                    {member.avatar_url ? (
-                      <img src={member.avatar_url} className="w-full h-full object-cover" />
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={member.first_name || 'Family'}
+                        className="w-full h-full object-cover object-top"
+                      />
                     ) : (
                       member.first_name?.[0] || 'M'
                     )}
@@ -661,14 +669,19 @@ export default function GamesHub({
           <div className="divide-y divide-slate-200/75">
             {leaderboard.map((entry, idx) => {
               const member = getMember(entry.user_id);
+              const avatarSrc = getArcadeAvatar(member);
               const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
               return (
                 <div key={entry.user_id} className="py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-7 text-center text-sm font-black text-slate-500 shrink-0">{medal}</span>
                     <div className="w-9 h-9 rounded-full bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-xs font-black text-slate-700 ring-2 ring-slate-200/80">
-                      {member?.avatar_url ? (
-                        <img src={member.avatar_url} className="w-full h-full object-cover" />
+                      {avatarSrc ? (
+                        <img
+                          src={avatarSrc}
+                          alt={member?.first_name || 'Family'}
+                          className="w-full h-full object-cover object-top"
+                        />
                       ) : (
                         member?.first_name?.[0] || 'M'
                       )}
