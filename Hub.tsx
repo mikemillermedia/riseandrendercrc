@@ -455,9 +455,19 @@ export default function Hub() {
     const initApp = async () => {
       try {
         if (!supabase) { setIsLoading(false); return; }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const redirectTarget = window.location.pathname + window.location.search;
+        const isFamilyNotification = Boolean(
+          urlParams.get('chess') ||
+          urlParams.get('postId') ||
+          ['millerites', 'dms', 'games'].includes(urlParams.get('tab') || '')
+        );
+        const authPath = isFamilyNotification ? '/family' : '/login';
+
         const { data: { session } } = await supabase.auth.getSession();
 
-        // Enforce temporary session if user unchecked "Stay logged in"
+        // Enforce temporary session if user unchecked "Keep me signed in"
         if (
           session &&
           localStorage.getItem('millerites_temp_session') === 'true' &&
@@ -465,11 +475,15 @@ export default function Hub() {
         ) {
           localStorage.removeItem('millerites_temp_session');
           await supabase.auth.signOut();
-          navigate('/login');
+          navigate(`${authPath}?redirect=${encodeURIComponent(redirectTarget)}`, { replace: true });
           return;
         }
 
-        if (!session) { navigate('/login'); return; }
+        if (!session) {
+          navigate(`${authPath}?redirect=${encodeURIComponent(redirectTarget)}`, { replace: true });
+          return;
+        }
+
         setUserId(session.user.id);
 
         const { data: bpData } = await supabase.from('blueprints').select('*').eq('user_id', session.user.id).single(); 
@@ -499,10 +513,18 @@ export default function Hub() {
           setStatusEmojiInput(cleanEmoji);
           setStatusTextInput(profileData.status_text || '');
 
-          if (new URLSearchParams(window.location.search).get('chess') && profileData.is_millerite) {
+          // Route directly to the notification target
+          const tabParam = urlParams.get('tab');
+          const postIdParam = urlParams.get('postId');
+
+          if (urlParams.get('chess') && profileData.is_millerite) {
             setActiveTab('games');
+          } else if (tabParam && profileData.is_millerite) {
+            setActiveTab(tabParam);
+            if (postIdParam) setSelectedPostId(postIdParam);
           } else if (isFamilyOnly) {
             setActiveTab('millerites');
+            if (postIdParam) setSelectedPostId(postIdParam);
           }
         }
         await fetchCommunityData();
