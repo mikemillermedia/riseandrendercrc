@@ -58,6 +58,9 @@ export default function Hub() {
   // LIVE GAME HUB PLAYERS STATE
   const [liveGamePlayers, setLiveGamePlayers] = useState<Record<string, { game: string; roomId?: string }>>({});
 
+  // GLOBAL ONLINE PRESENCE STATE
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+
   // USER & PROFILE STATE
   const [userId, setUserId] = useState<string | null>(null);
   const [lastSeenAt, setLastSeenAt] = useState<string | null>(null);
@@ -256,6 +259,29 @@ export default function Hub() {
       supabase.removeChannel(gamesSub);
     };
   }, [activeTab]);
+
+  // TRACK WHO IS ONLINE ANYWHERE IN THE APP
+  useEffect(() => {
+    if (!supabase || !userId) return;
+
+    const appPresenceChannel = supabase.channel('millerites-app-presence', {
+      config: { presence: { key: userId } },
+    });
+
+    appPresenceChannel
+      .on('presence', { event: 'sync' }, () => {
+        setOnlineUserIds(Object.keys(appPresenceChannel.presenceState()));
+      })
+      .subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await appPresenceChannel.track({ online_at: new Date().toISOString() });
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(appPresenceChannel);
+    };
+  }, [userId]);
 
   // APPLE LIGHT / DARK THEME TOGGLE FOR MILLERITES, DMS, GAMES & PROFILE
   const isHubThemeable =
@@ -501,7 +527,7 @@ export default function Hub() {
       const { data: milestonesData } = await supabase.from('family_milestones').select('*');
       const { data: milleritesData } = await supabase
         .from('profiles')
-        .select('id, first_name, last_name, avatar_url, bio, bible_verse, is_millerite, status_emoji, status_text, status_updated_at, created_at')
+        .select('id, first_name, last_name, avatar_url, arcade_avatar_url, bio, bible_verse, is_millerite, status_emoji, status_text, status_updated_at, created_at')
         .eq('is_millerite', true);
 
       if (pError) console.error("Posts Error:", pError.message);
@@ -538,7 +564,7 @@ export default function Hub() {
 
       const { data: profData } = await supabase
         .from('profiles')
-        .select('id, first_name, last_name, avatar_url, bio, bible_verse, status_emoji, status_text')
+        .select('id, first_name, last_name, avatar_url, arcade_avatar_url, bio, bible_verse, status_emoji, status_text')
         .in('id', Array.from(userIds));
 
       const profileMap = (profData || []).reduce((acc: any, curr: any) => {
@@ -1156,6 +1182,24 @@ export default function Hub() {
     );
   };
 
+  // Subtle Online Glow Ring Helper
+  const getOnlineRingClass = (
+    memberId: string,
+    options?: { isSelected?: boolean; isLiveGame?: boolean }
+  ) => {
+    const isOnline = onlineUserIds.includes(memberId);
+    if (options?.isSelected) {
+      return 'ring-2 ring-[#ff4d00] scale-105 shadow-[0_0_14px_rgba(255,77,0,0.45)]';
+    }
+    if (options?.isLiveGame) {
+      return 'ring-2 ring-[#ff4d00] ring-offset-2 ring-offset-white shadow-[0_0_16px_rgba(255,77,0,0.55)]';
+    }
+    if (isOnline) {
+      return 'ring-2 ring-[#10B981] ring-offset-2 ring-offset-white shadow-[0_0_14px_rgba(16,185,129,0.55)]';
+    }
+    return 'ring-2 ring-slate-200/80 group-hover:ring-amber-400';
+  };
+
   // Reusable Horizontal Member Circle Bar
   const renderMemberCircleBar = () => {
     if (familyMembers.length === 0) return null;
@@ -1165,6 +1209,7 @@ export default function Hub() {
           const isSelected = viewingMember?.id === member.id && activeTab === 'member_view';
           const unreadCount = unreadDmSenders[member.id] || 0;
           const liveGame = liveGamePlayers[member.id];
+          const isOnline = onlineUserIds.includes(member.id);
           return (
             <button
               key={member.id}
@@ -1173,19 +1218,18 @@ export default function Hub() {
               title={
                 liveGame
                   ? `${member.first_name || 'Family'} — Playing ${liveGame.game}`
+                  : isOnline
+                  ? `${member.first_name || 'Family'} — Online now`
                   : `${member.first_name || 'Family'} ${member.last_name || ''}`.trim()
               }
               className="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none w-14"
             >
               <div className="relative">
                 <div
-                  className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center text-xs font-black transition-all shadow-sm ${
-                    isSelected
-                      ? 'ring-2 ring-[#ff4d00] scale-105'
-                      : liveGame
-                      ? 'ring-2 ring-[#ff4d00] ring-offset-2 ring-offset-white'
-                      : 'ring-2 ring-slate-200/80 group-hover:ring-amber-400 group-hover:scale-105'
-                  } bg-slate-100 text-slate-700`}
+                  className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center text-xs font-black transition-all duration-300 bg-slate-100 text-slate-700 ${getOnlineRingClass(
+                    member.id,
+                    { isSelected, isLiveGame: Boolean(liveGame) }
+                  )}`}
                 >
                   {member.avatar_url ? (
                     <img src={member.avatar_url} className="w-full h-full object-cover" />
@@ -1900,7 +1944,12 @@ export default function Hub() {
                                 <span>{member.status_emoji || '👋🏾'}</span>{' '}
                                 <span>{member.status_text || 'Checking in'}</span>
                               </div>
-                              <div className="w-14 h-14 rounded-2xl bg-slate-100 p-0.5 ring-2 ring-slate-200/80 group-hover:ring-amber-400 overflow-hidden shadow-sm group-hover:scale-105 transition-all">
+                              <div
+                                className={`w-14 h-14 rounded-2xl bg-slate-100 p-0.5 overflow-hidden group-hover:scale-105 transition-all duration-300 ${getOnlineRingClass(
+                                  member.id,
+                                  { isLiveGame: Boolean(liveGamePlayers[member.id]) }
+                                )}`}
+                              >
                                 {member.avatar_url ? (
                                   <img src={member.avatar_url} className="w-full h-full object-cover rounded-[14px]" />
                                 ) : (
@@ -2826,7 +2875,12 @@ export default function Hub() {
                 </button>
                 
                 <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[32px] p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col md:flex-row items-center md:items-start gap-8 mb-8">
-                  <div className="w-28 h-28 md:w-36 md:h-36 rounded-full border-2 border-amber-400/50 overflow-hidden shrink-0 shadow-md bg-slate-100">
+                  <div
+                    className={`w-28 h-28 md:w-36 md:h-36 rounded-full overflow-hidden shrink-0 bg-slate-100 transition-all duration-300 ${getOnlineRingClass(
+                      viewingMember.id,
+                      { isLiveGame: Boolean(liveGamePlayers[viewingMember.id]) }
+                    )}`}
+                  >
                     {viewingMember.avatar_url ? (
                       <img src={viewingMember.avatar_url} className="w-full h-full object-cover" />
                     ) : (
@@ -2967,7 +3021,12 @@ export default function Hub() {
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div className="relative shrink-0">
-                                <div className="w-12 h-12 rounded-full bg-slate-100 ring-2 ring-slate-200/80 overflow-hidden flex items-center justify-center text-sm font-black text-slate-700">
+                                <div
+                                  className={`w-12 h-12 rounded-full bg-slate-100 overflow-hidden flex items-center justify-center text-sm font-black text-slate-700 transition-all duration-300 ${getOnlineRingClass(
+                                    member.id,
+                                    { isLiveGame: Boolean(liveGamePlayers[member.id]) }
+                                  )}`}
+                                >
                                   {member.avatar_url ? (
                                     <img src={member.avatar_url} className="w-full h-full object-cover" />
                                   ) : (
