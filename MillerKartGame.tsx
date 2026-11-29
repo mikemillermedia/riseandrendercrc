@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import {
   Flag,
   Users,
@@ -87,6 +89,56 @@ function generateRoomCode() {
   return code;
 }
 
+// Shared GLB + Draco loader
+const gltfLoader = new GLTFLoader();
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+gltfLoader.setDRACOLoader(dracoLoader);
+
+// Loads a .glb from /models/, auto-scales it to targetSize, and rests it flat on y = 0
+function loadNormalizedGLB(
+  url: string,
+  targetSize: number,
+  onLoad: (model: THREE.Group) => void
+) {
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      const root = gltf.scene;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale = targetSize / maxDim;
+      root.scale.setScalar(scale);
+
+      root.position.set(
+        -center.x * scale,
+        -box.min.y * scale,
+        -center.z * scale
+      );
+
+      root.traverse((child: any) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+
+      const wrapper = new THREE.Group();
+      wrapper.add(root);
+      onLoad(wrapper);
+    },
+    undefined,
+    () => {
+      // File not present in public/models/ — silently keep built-in fallback mesh
+    }
+  );
+}
+
 // Procedural Cobblestone Texture for Roman Streets
 function createCobblestoneTexture() {
   const c = document.createElement('canvas');
@@ -127,13 +179,11 @@ function createBuildingTexture() {
   ctx.fillStyle = '#a68562';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle horizontal stone bands
   ctx.fillStyle = '#8c6d4d';
   for (let y = 0; y < 256; y += 32) {
     ctx.fillRect(0, y, 256, 3);
   }
 
-  // Warm glowing arched Roman windows
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 4; col++) {
       const wx = 18 + col * 60;
@@ -269,7 +319,7 @@ function build3DKartMesh(racer: Racer) {
   torso.castShadow = true;
   group.add(torso);
 
-  // Driver Head with Family Avatar Sprite/Billboard on Back & Front
+  // Driver Head + Floating Family Avatar Badge
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 2.35, -0.15);
 
@@ -280,7 +330,6 @@ function build3DKartMesh(racer: Racer) {
   headSphere.castShadow = true;
   headGroup.add(headSphere);
 
-  // Matching Racing Cap
   const cap = new THREE.Mesh(
     new THREE.SphereGeometry(0.58, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
     paintMat
@@ -288,7 +337,6 @@ function build3DKartMesh(racer: Racer) {
   cap.position.y = 0.05;
   headGroup.add(cap);
 
-  // Floating Family Avatar Badge above/on Driver so you recognize everyone instantly
   const badgeCanvas = document.createElement('canvas');
   badgeCanvas.width = 128;
   badgeCanvas.height = 128;
@@ -494,7 +542,6 @@ export default function MillerKartGame({
       botIdx++;
     }
 
-    // Start on the top straight (z = -MID_RZ, heading +X -> angle = 0)
     return roster.map((p, idx): Racer => {
       const row = Math.floor(idx / 2);
       const col = idx % 2;
@@ -694,7 +741,7 @@ export default function MillerKartGame({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Lighting (Warm Roman Twilight + Moonlight)
+    // Lighting
     const hemiLight = new THREE.HemisphereLight('#60a5fa', '#78350f', 0.85);
     scene.add(hemiLight);
 
@@ -723,7 +770,7 @@ export default function MillerKartGame({
     plaza.receiveShadow = true;
     scene.add(plaza);
 
-    // 3D Cobblestone Road Ring (Custom Extruded Elliptical Track)
+    // 3D Cobblestone Road Ring
     const cobbleTex = createCobblestoneTexture();
     const roadShape = new THREE.Shape();
     roadShape.absellipse(0, 0, OUTER_RX, OUTER_RZ, 0, Math.PI * 2, false, 0);
@@ -740,7 +787,7 @@ export default function MillerKartGame({
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
 
-    // Red/White Curbs around Outer & Inner Track Edges
+    // Red/White Curbs around Track Edges
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
       const curbMat = new THREE.MeshStandardMaterial({
@@ -758,7 +805,7 @@ export default function MillerKartGame({
       scene.add(inCurb);
     }
 
-    // Checkered Start / Finish Line & Roman Archway
+    // Start / Finish Roman Archway
     const archGroup = new THREE.Group();
     archGroup.position.set(0, 0, -MID_RZ);
     const pillarMat = new THREE.MeshStandardMaterial({ color: '#d6bfa0', roughness: 0.7 });
@@ -774,7 +821,7 @@ export default function MillerKartGame({
     archGroup.add(leftPillar, rightPillar, crossBeam);
     scene.add(archGroup);
 
-    // Center Roman Colosseum Amphitheater
+    // Center Roman Colosseum Fallback
     const buildingTex = createBuildingTexture();
     const colosseum = new THREE.Mesh(
       new THREE.CylinderGeometry(24, 26, 22, 28, 1, true),
@@ -787,12 +834,12 @@ export default function MillerKartGame({
     colosseum.position.set(0, 11, 0);
     scene.add(colosseum);
 
-    // Warm Inner Glow inside Colosseum
     const colLight = new THREE.PointLight('#fb923c', 60, 70);
     colLight.position.set(0, 14, 0);
     scene.add(colLight);
 
-    // Historic Roman Buildings & Warm Streetlamps Lining the Outer Avenue
+    // Fallback Procedural Buildings + Streetlamps
+    const proceduralBuildingsGroup = new THREE.Group();
     const buildingMat = new THREE.MeshStandardMaterial({ map: buildingTex, roughness: 0.8 });
     const lampPostMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.7 });
     const lampBulbMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
@@ -805,9 +852,8 @@ export default function MillerKartGame({
       const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), buildingMat);
       bldg.position.set(Math.cos(a) * (OUTER_RX + 14), bh / 2, Math.sin(a) * (OUTER_RZ + 14));
       bldg.rotation.y = -a;
-      scene.add(bldg);
+      proceduralBuildingsGroup.add(bldg);
 
-      // Streetlamp every other building
       if (i % 2 === 0) {
         const lx = Math.cos(a) * (OUTER_RX + 3.5);
         const lz = Math.sin(a) * (OUTER_RZ + 3.5);
@@ -818,17 +864,20 @@ export default function MillerKartGame({
         scene.add(post, bulb);
       }
     }
+    scene.add(proceduralBuildingsGroup);
 
-    // Italian Cypress Trees around Inner Plaza
+    // Fallback Procedural Cypress Trees
+    const proceduralTreesGroup = new THREE.Group();
     const cypressMat = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.9 });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
       const tree = new THREE.Mesh(new THREE.ConeGeometry(2.1, 12, 8), cypressMat);
       tree.position.set(Math.cos(a) * (INNER_RX - 8), 6, Math.sin(a) * (INNER_RZ - 6));
-      scene.add(tree);
+      proceduralTreesGroup.add(tree);
     }
+    scene.add(proceduralTreesGroup);
 
-    // Glowing Red Holographic Turn Chevrons (>>>) on Corners
+    // Glowing Red Turn Chevrons
     const chevronTex = createChevronTexture();
     const chevronMat = new THREE.MeshBasicMaterial({
       map: chevronTex,
@@ -842,7 +891,7 @@ export default function MillerKartGame({
       scene.add(sign);
     });
 
-    // Boost Strips on Track
+    // Boost Strips
     const boostCoords = [
       { x: 35, z: -MID_RZ + 3 },
       { x: -35, z: MID_RZ - 3 },
@@ -857,7 +906,7 @@ export default function MillerKartGame({
       scene.add(pad);
     });
 
-    // Spinning Crystal '?' Item Boxes
+    // Crystal '?' Item Boxes
     const itemBoxCoords = [
       { x: 0, z: MID_RZ },
       { x: MID_RX, z: 0 },
@@ -881,7 +930,7 @@ export default function MillerKartGame({
       itemBoxMeshes.push(box);
     });
 
-    // Spinning Gold Coins Along the Racing Line
+    // Spinning Gold Coins
     const coinMeshes: { mesh: THREE.Mesh; x: number; z: number; active: boolean }[] = [];
     const coinGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.22, 16);
     coinGeo.rotateZ(Math.PI / 2);
@@ -909,6 +958,61 @@ export default function MillerKartGame({
       mesh.position.set(r.x, 0, r.z);
       scene.add(mesh);
       kartMeshes[r.id] = mesh;
+    });
+
+    // --- HOT-SWAP CUSTOM .GLB MODELS FROM public/models/ ---
+    // 1. Custom 3D Kart (.glb)
+    loadNormalizedGLB('/models/kart.glb', 3.8, (kartTemplate) => {
+      racersRef.current.forEach((r) => {
+        const kartGroup = kartMeshes[r.id];
+        if (!kartGroup) return;
+
+        kartGroup.children.forEach((child) => {
+          const { flames, shield, leftSpark, rightSpark } = kartGroup.userData;
+          const keep =
+            child === shield ||
+            child === leftSpark ||
+            child === rightSpark ||
+            flames.includes(child) ||
+            child.children.some((c) => c instanceof THREE.Sprite);
+          if (!keep) child.visible = false;
+        });
+
+        const customKart = kartTemplate.clone(true);
+        // If your kart.glb drives backward, uncomment the line below:
+        // customKart.rotation.y = Math.PI;
+        kartGroup.add(customKart);
+      });
+    });
+
+    // 2. Custom Center Landmark (.glb)
+    loadNormalizedGLB('/models/colosseum.glb', 52, (colModel) => {
+      colosseum.visible = false;
+      colModel.position.set(0, 0, 0);
+      scene.add(colModel);
+    });
+
+    // 3. Custom City Buildings (.glb)
+    loadNormalizedGLB('/models/building.glb', 22, (bldgTemplate) => {
+      proceduralBuildingsGroup.visible = false;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const b = bldgTemplate.clone(true);
+        b.position.set(Math.cos(a) * (OUTER_RX + 18), 0, Math.sin(a) * (OUTER_RZ + 18));
+        b.rotation.y = -a + Math.PI / 2;
+        scene.add(b);
+      }
+    });
+
+    // 4. Custom Trees (.glb)
+    loadNormalizedGLB('/models/tree.glb', 12, (treeTemplate) => {
+      proceduralTreesGroup.visible = false;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const t = treeTemplate.clone(true);
+        t.position.set(Math.cos(a) * (INNER_RX - 8), 0, Math.sin(a) * (INNER_RZ - 6));
+        scene.add(t);
+      }
     });
 
     const myId = userId || 'local-player';
@@ -945,7 +1049,6 @@ export default function MillerKartGame({
       const canMove = countdown === null || countdown === 0;
       const racers = racersRef.current;
 
-      // Spin item boxes & coins
       itemBoxMeshes.forEach((b, idx) => {
         b.rotation.y += 0.03;
         b.rotation.x += 0.015;
@@ -1004,14 +1107,12 @@ export default function MillerKartGame({
           r.x += Math.cos(r.angle) * r.speed;
           r.z += Math.sin(r.angle) * r.speed;
 
-          // Boost pads
           boostCoords.forEach((bp) => {
             if (Math.hypot(r.x - bp.x, r.z - bp.z) < 6.5) {
               r.boostTimer = Math.max(r.boostTimer, 45);
             }
           });
 
-          // Item boxes
           if (!r.item) {
             itemBoxCoords.forEach((c) => {
               if (Math.hypot(r.x - c.x, r.z - c.z) < 4.5) {
@@ -1026,7 +1127,6 @@ export default function MillerKartGame({
             });
           }
 
-          // Coins
           coinMeshes.forEach((c) => {
             if (c.active && Math.hypot(r.x - c.x, r.z - c.z) < 3.4) {
               c.active = false;
@@ -1039,7 +1139,6 @@ export default function MillerKartGame({
             }
           });
 
-          // Bananas
           bananasRef.current = bananasRef.current.filter((b) => {
             if (Math.hypot(r.x - b.x, r.z - b.z) < 3.2) {
               if (r.shieldTimer <= 0) {
@@ -1055,7 +1154,6 @@ export default function MillerKartGame({
           updateProgress(r);
         }
 
-        // Sync 3D Kart Mesh
         const mesh = kartMeshes[r.id];
         if (mesh) {
           mesh.position.set(r.x, 0, r.z);
@@ -1077,7 +1175,6 @@ export default function MillerKartGame({
         }
       });
 
-      // Broadcast multiplayer state at ~16Hz
       if (isMultiplayer && channelRef.current && now - lastBroadcastRef.current > 60) {
         lastBroadcastRef.current = now;
         racers.forEach((r) => {
@@ -1105,7 +1202,6 @@ export default function MillerKartGame({
         });
       }
 
-      // Chase Camera Behind Local Kart
       const myKart = racers.find((r) => r.id === myId) || racers[0];
       if (myKart) {
         if (myKart.spinTimer <= 0) {
@@ -1127,7 +1223,6 @@ export default function MillerKartGame({
         );
       }
 
-      // Standings & HUD
       const sorted = [...racers].sort((a, b) => {
         if (a.finished && b.finished) return (a.finishTime || 0) - (b.finishTime || 0);
         if (a.finished) return -1;
