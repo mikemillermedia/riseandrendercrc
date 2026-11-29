@@ -946,10 +946,14 @@ export default function Hub() {
   const handleSignOut = async () => {
     try {
       localStorage.removeItem('millerites_temp_session');
+      sessionStorage.removeItem('millerites_active_tab');
       if (supabase) await supabase.auth.signOut();
     } 
     catch (error) { console.error(error); } 
-    finally { navigate('/'); }
+    finally {
+      const isFamilyOnly = profile.is_millerite && !profile.is_client;
+      navigate(isFamilyOnly ? '/family' : '/', { replace: true });
+    }
   };
 
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1698,31 +1702,77 @@ export default function Hub() {
           );
         })()}
 
-        {/* SUBTLE TOP-RIGHT DARK / LIGHT MODE TOGGLE */}
+        {/* SUBTLE TOP BAR: MILLERITES LOGO + THEME TOGGLE + SIGN OUT */}
         {isHubThemeable && (
-          <div className="max-w-5xl mx-auto flex justify-end mb-3 relative z-20">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 mb-3 relative z-20">
+            {/* Subtle Millerites Logo */}
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle dark or light mode"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all backdrop-blur-xl ${
-                isLightMode
-                  ? 'bg-white/75 border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-white shadow-sm'
-                  : 'bg-white/10 border-white/15 text-white/80 hover:text-white hover:bg-white/15'
-              }`}
+              onClick={() => {
+                setActiveTab('millerites');
+                setViewingMember(null);
+              }}
+              className="inline-flex items-center gap-2 group focus:outline-none"
             >
-              {isLightMode ? (
-                <>
-                  <Moon size={13} className="text-slate-600" />
-                  <span>Dark</span>
-                </>
-              ) : (
-                <>
-                  <Sun size={13} className="text-amber-400" />
-                  <span>Light</span>
-                </>
-              )}
+              <span
+                className={`w-7 h-7 rounded-xl flex items-center justify-center font-serif font-black text-xs tracking-tight border transition-all ${
+                  isLightMode
+                    ? 'bg-[#1C1C2E] text-amber-400 border-slate-200/80 shadow-sm group-hover:scale-105'
+                    : 'bg-white/10 text-amber-400 border-white/15 group-hover:bg-white/15'
+                }`}
+              >
+                M
+              </span>
+              <span
+                className={`text-[11px] font-black uppercase tracking-[0.2em] transition-colors ${
+                  isLightMode
+                    ? 'text-slate-500 group-hover:text-slate-900'
+                    : 'text-white/50 group-hover:text-white'
+                }`}
+              >
+                Millerites
+              </span>
             </button>
+
+            {/* Right Controls: Theme Toggle + Sign Out */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle dark or light mode"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all backdrop-blur-xl ${
+                  isLightMode
+                    ? 'bg-white/75 border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-white shadow-sm'
+                    : 'bg-white/10 border-white/15 text-white/80 hover:text-white hover:bg-white/15'
+                }`}
+              >
+                {isLightMode ? (
+                  <>
+                    <Moon size={13} className="text-slate-600" />
+                    <span>Dark</span>
+                  </>
+                ) : (
+                  <>
+                    <Sun size={13} className="text-amber-400" />
+                    <span>Light</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="Sign out"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all backdrop-blur-xl ${
+                  isLightMode
+                    ? 'bg-white/75 border-slate-200/80 text-slate-500 hover:text-red-600 hover:bg-red-50 hover:border-red-200 shadow-sm'
+                    : 'bg-white/10 border-white/15 text-white/70 hover:text-red-400 hover:bg-red-500/15 hover:border-red-500/30'
+                }`}
+              >
+                <LogOut size={13} />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -3303,6 +3353,24 @@ export default function Hub() {
                       {isUpdatingPassword ? 'Updating...' : 'Update Password'}
                     </button>
                   </form>
+                </div>
+
+                <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[32px] p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs mb-1">
+                      Sign Out
+                    </h3>
+                    <p className="text-slate-500 text-xs font-medium">
+                      Log out of your account on this device.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 font-bold px-6 py-3 rounded-2xl text-xs tracking-wide transition-all"
+                  >
+                    <LogOut size={15} /> Sign Out
+                  </button>
                 </div>
               </div>
             )}
