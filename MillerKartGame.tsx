@@ -26,10 +26,12 @@ interface Racer {
   name: string;
   avatarUrl: string | null;
   color: string;
+  suitColor: string;
   isBot: boolean;
   x: number;
   y: number;
   angle: number;
+  steer: number; // -1..1 for visual kart lean
   speed: number;
   lap: number;
   checkpoint: number; // 0..3
@@ -51,19 +53,17 @@ interface BananaHazard {
 
 const CANVAS_W = 800;
 const CANVAS_H = 520;
-const HORIZON_Y = 185;
-const FOV = 390;
+const HORIZON_Y = 175;
+const FOV = 400;
 const TOTAL_LAPS = 3;
 
-const KART_COLORS = [
-  '#ff4d00',
-  '#42D4D4',
-  '#C9A86A',
-  '#10B981',
-  '#8B5CF6',
-  '#EC4899',
-  '#3B82F6',
-  '#F59E0B',
+const KART_THEMES = [
+  { body: '#EF4444', suit: '#2563EB' }, // Classic Red / Blue Overalls
+  { body: '#22C55E', suit: '#15803D' }, // Yoshi Green
+  { body: '#F59E0B', suit: '#7C3AED' }, // Gold / Purple
+  { body: '#06B6D4', suit: '#0F172A' }, // Cyan / Midnight
+  { body: '#EC4899', suit: '#BE185D' }, // Peach Pink
+  { body: '#8B5CF6', suit: '#FACC15' }, // Violet / Gold
 ];
 
 // Track geometry (world X, Z plane)
@@ -84,18 +84,18 @@ const ITEM_BOXES = [
 ];
 
 const BOOST_PADS = [
-  { x: TRACK_CX + 135, y: TRACK_CY - MID_RY + 18, angle: 0.35 },
-  { x: TRACK_CX - 135, y: TRACK_CY + MID_RY - 18, angle: Math.PI + 0.35 },
+  { x: TRACK_CX + 135, y: TRACK_CY - MID_RY + 18 },
+  { x: TRACK_CX - 135, y: TRACK_CY + MID_RY - 18 },
 ];
 
-// Static 3D trees around the perimeter & center island
+// Cartoon rounded trees around the track
 const SCENERY_TREES = [
   ...Array.from({ length: 18 }, (_, i) => {
     const a = (i / 18) * Math.PI * 2;
     return {
       x: TRACK_CX + Math.cos(a) * (OUTER_RX + 42),
       y: TRACK_CY + Math.sin(a) * (OUTER_RY + 42),
-      scale: 0.9 + (i % 3) * 0.2,
+      scale: 0.9 + (i % 3) * 0.22,
     };
   }),
   ...Array.from({ length: 8 }, (_, i) => {
@@ -271,15 +271,18 @@ export default function MillerKartGame({
     return roster.map((p, idx): Racer => {
       const row = Math.floor(idx / 2);
       const col = idx % 2;
+      const theme = KART_THEMES[idx % KART_THEMES.length];
       return {
         id: p.id,
         name: p.name,
         avatarUrl: p.avatarUrl,
-        color: KART_COLORS[idx % KART_COLORS.length],
+        color: theme.body,
+        suitColor: theme.suit,
         isBot: p.id.startsWith('bot-'),
         x: TRACK_CX - 35 - row * 38,
         y: TRACK_CY - MID_RY - 18 + col * 36,
         angle: 0,
+        steer: 0,
         speed: 0,
         lap: 1,
         checkpoint: 0,
@@ -336,6 +339,7 @@ export default function MillerKartGame({
           target.x = payload.x;
           target.y = payload.y;
           target.angle = payload.angle;
+          target.steer = payload.steer || 0;
           target.speed = payload.speed;
           target.lap = payload.lap;
           target.progress = payload.progress;
@@ -502,11 +506,20 @@ export default function MillerKartGame({
 
           if (r.spinTimer > 0) {
             r.angle += 0.25;
+            r.steer = 1;
             r.speed *= 0.94;
           } else if (isLocal) {
             const turnSpeed = 0.05;
-            if (keysRef.current.left) r.angle -= turnSpeed;
-            if (keysRef.current.right) r.angle += turnSpeed;
+            let targetSteer = 0;
+            if (keysRef.current.left) {
+              r.angle -= turnSpeed;
+              targetSteer = -1;
+            }
+            if (keysRef.current.right) {
+              r.angle += turnSpeed;
+              targetSteer = 1;
+            }
+            r.steer += (targetSteer - r.steer) * 0.22;
 
             if (keysRef.current.accel) {
               r.speed = Math.min(maxSpeed, r.speed + 0.14);
@@ -527,7 +540,9 @@ export default function MillerKartGame({
             let diff = desiredAngle - r.angle;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
-            r.angle += Math.max(-0.06, Math.min(0.06, diff));
+            const step = Math.max(-0.06, Math.min(0.06, diff));
+            r.angle += step;
+            r.steer += (Math.sign(step) * Math.min(1, Math.abs(step) * 15) - r.steer) * 0.2;
 
             const botMax = (3.35 + (idx % 3) * 0.16) * (r.boostTimer > 0 ? 1.4 : 1);
             r.speed = Math.min(onRoad ? botMax : 1.8, r.speed + 0.12);
@@ -596,6 +611,7 @@ export default function MillerKartGame({
                 x: r.x,
                 y: r.y,
                 angle: r.angle,
+                steer: r.steer,
                 speed: r.speed,
                 lap: r.lap,
                 progress: r.progress,
@@ -619,9 +635,9 @@ export default function MillerKartGame({
 
       const myPlace = sorted.findIndex((r) => r.id === myId) + 1;
       const myKart = racers.find((r) => r.id === myId);
+      const leaderId = sorted[0]?.id;
 
       if (myKart) {
-        // Smooth chase camera angle (don't spin wildly when hit by banana)
         if (myKart.spinTimer <= 0) {
           let diff = myKart.angle - camAngleRef.current;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -645,32 +661,29 @@ export default function MillerKartGame({
         }
       }
 
-      draw3DFrame(myKart || racers[0], now);
+      draw3DFrame(myKart || racers[0], leaderId, now);
       animId = requestAnimationFrame(tick);
     };
 
-    const draw3DFrame = (myKart: Racer, now: number) => {
+    const draw3DFrame = (myKart: Racer, leaderId: string, now: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
       const camAngle = camAngleRef.current;
-      const camDist = myKart.boostTimer > 0 ? 64 : 55;
+      const camDist = myKart.boostTimer > 0 ? 64 : 54;
       const camX = myKart.x - Math.cos(camAngle) * camDist;
       const camZ = myKart.y - Math.sin(camAngle) * camDist;
-      const camY = 25;
+      const camY = 24;
 
       const cosA = Math.cos(camAngle);
       const sinA = Math.sin(camAngle);
 
-      // Project world (wx, wy, wz) -> screen (sx, sy, scale, depth)
       const project = (wx: number, wy: number, wz: number) => {
         const dx = wx - camX;
         const dz = wz - camZ;
-        // Forward depth along camera direction
         const forward = dx * cosA + dz * sinA;
-        // Right lateral offset
         const right = -dx * sinA + dz * cosA;
         if (forward < 5) return null;
         const scale = FOV / forward;
@@ -682,46 +695,73 @@ export default function MillerKartGame({
         };
       };
 
-      // 1. SKY GRADIENT
+      // 1. BRIGHT MARIO KART TOUR SUNNY SKY
       const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-      skyGrad.addColorStop(0, '#0F172A');
-      skyGrad.addColorStop(0.55, '#1E3A5F');
-      skyGrad.addColorStop(1, '#F59E0B');
+      skyGrad.addColorStop(0, '#38BDF8');
+      skyGrad.addColorStop(0.55, '#BAE6FD');
+      skyGrad.addColorStop(1, '#FEF08A');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
 
-      // Parallax Sun & Mountains
+      // Glowing Sun
       const sunOffset = (((-camAngle / (Math.PI * 2)) % 1) + 1) % 1;
       const sunX = sunOffset * CANVAS_W * 2 - CANVAS_W * 0.5;
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+      const sunGrad = ctx.createRadialGradient(sunX, HORIZON_Y - 70, 6, sunX, HORIZON_Y - 70, 56);
+      sunGrad.addColorStop(0, '#FFFFFF');
+      sunGrad.addColorStop(0.35, '#FEF08A');
+      sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = sunGrad;
       ctx.beginPath();
-      ctx.arc(sunX, HORIZON_Y - 58, 34, 0, Math.PI * 2);
+      ctx.arc(sunX, HORIZON_Y - 70, 56, 0, Math.PI * 2);
       ctx.fill();
 
-      // Distant Mountain Silhouette
-      ctx.fillStyle = '#1E293B';
+      // Puffy Cartoon Clouds
+      for (let i = 0; i < 6; i++) {
+        const cx =
+          ((((i * 220 - camAngle * 140 + now * 0.008) % (CANVAS_W + 240)) + (CANVAS_W + 240)) %
+            (CANVAS_W + 240)) -
+          120;
+        const cy = 38 + (i % 3) * 28;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.arc(cx + 18, cy - 8, 24, 0, Math.PI * 2);
+        ctx.arc(cx + 38, cy, 19, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Lush Green Rolling Mario Hills
+      ctx.fillStyle = '#4ADE80';
       ctx.beginPath();
       ctx.moveTo(0, HORIZON_Y);
       for (let x = 0; x <= CANVAS_W; x += 20) {
-        const worldAng = camAngle + (x - CANVAS_W / 2) / 260;
-        const h =
-          24 +
-          Math.sin(worldAng * 3) * 16 +
-          Math.cos(worldAng * 7) * 9;
+        const worldAng = camAngle + (x - CANVAS_W / 2) / 240;
+        const h = 24 + Math.sin(worldAng * 3) * 16 + Math.cos(worldAng * 5) * 8;
         ctx.lineTo(x, HORIZON_Y - h);
       }
       ctx.lineTo(CANVAS_W, HORIZON_Y);
       ctx.closePath();
       ctx.fill();
 
-      // 2. GROUND PLANE (Grass)
+      ctx.fillStyle = '#22C55E';
+      ctx.beginPath();
+      ctx.moveTo(0, HORIZON_Y);
+      for (let x = 0; x <= CANVAS_W; x += 20) {
+        const worldAng = camAngle + (x - CANVAS_W / 2) / 200 + 1.2;
+        const h = 14 + Math.sin(worldAng * 4) * 10;
+        ctx.lineTo(x, HORIZON_Y - h);
+      }
+      ctx.lineTo(CANVAS_W, HORIZON_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. VIBRANT GRASS GROUND PLANE
       const grassGrad = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
-      grassGrad.addColorStop(0, '#14532D');
-      grassGrad.addColorStop(1, '#1E3A2F');
+      grassGrad.addColorStop(0, '#4ADE80');
+      grassGrad.addColorStop(1, '#16A34A');
       ctx.fillStyle = grassGrad;
       ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-      // Helper to draw a 3D ground quad
       const drawQuad = (
         p1: { x: number; z: number },
         p2: { x: number; z: number },
@@ -754,13 +794,14 @@ export default function MillerKartGame({
         const c2 = Math.cos(a2),
           s2 = Math.sin(a2);
 
-        const curbColor = i % 2 === 0 ? '#E11D48' : '#F8FAFC';
-        const roadColor = i % 2 === 0 ? '#27272A' : '#2E2E33';
+        const curbColor = i % 2 === 0 ? '#EF4444' : '#FFFFFF';
+        const innerCurbColor = i % 2 === 0 ? '#3B82F6' : '#FFFFFF';
+        const roadColor = i % 2 === 0 ? '#3F3F46' : '#4B4B54';
 
-        // Outer Curb
+        // Outer Red/White Rumble Curb
         drawQuad(
-          { x: TRACK_CX + c1 * (OUTER_RX + 10), z: TRACK_CY + s1 * (OUTER_RY + 10) },
-          { x: TRACK_CX + c2 * (OUTER_RX + 10), z: TRACK_CY + s2 * (OUTER_RY + 10) },
+          { x: TRACK_CX + c1 * (OUTER_RX + 11), z: TRACK_CY + s1 * (OUTER_RY + 11) },
+          { x: TRACK_CX + c2 * (OUTER_RX + 11), z: TRACK_CY + s2 * (OUTER_RY + 11) },
           { x: TRACK_CX + c2 * OUTER_RX, z: TRACK_CY + s2 * OUTER_RY },
           { x: TRACK_CX + c1 * OUTER_RX, z: TRACK_CY + s1 * OUTER_RY },
           curbColor
@@ -775,86 +816,92 @@ export default function MillerKartGame({
           roadColor
         );
 
-        // Inner Curb
+        // Inner Blue/White Rumble Curb
         drawQuad(
           { x: TRACK_CX + c1 * INNER_RX, z: TRACK_CY + s1 * INNER_RY },
           { x: TRACK_CX + c2 * INNER_RX, z: TRACK_CY + s2 * INNER_RY },
           { x: TRACK_CX + c2 * (INNER_RX - 9), z: TRACK_CY + s2 * (INNER_RY - 9) },
           { x: TRACK_CX + c1 * (INNER_RX - 9), z: TRACK_CY + s1 * (INNER_RY - 9) },
-          curbColor
+          innerCurbColor
         );
 
-        // Dashed Center Line
+        // Bright White Dashed Center Line
         if (i % 2 === 0) {
           drawQuad(
-            { x: TRACK_CX + c1 * (MID_RX + 2), z: TRACK_CY + s1 * (MID_RY + 2) },
-            { x: TRACK_CX + c2 * (MID_RX + 2), z: TRACK_CY + s2 * (MID_RY + 2) },
-            { x: TRACK_CX + c2 * (MID_RX - 2), z: TRACK_CY + s2 * (MID_RY - 2) },
-            { x: TRACK_CX + c1 * (MID_RX - 2), z: TRACK_CY + s1 * (MID_RY - 2) },
-            'rgba(255,255,255,0.35)'
+            { x: TRACK_CX + c1 * (MID_RX + 2.5), z: TRACK_CY + s1 * (MID_RY + 2.5) },
+            { x: TRACK_CX + c2 * (MID_RX + 2.5), z: TRACK_CY + s2 * (MID_RY + 2.5) },
+            { x: TRACK_CX + c2 * (MID_RX - 2.5), z: TRACK_CY + s2 * (MID_RY - 2.5) },
+            { x: TRACK_CX + c1 * (MID_RX - 2.5), z: TRACK_CY + s1 * (MID_RY - 2.5) },
+            'rgba(255,255,255,0.5)'
           );
         }
       }
 
-      // Checkered Start / Finish Strip (Top Straight)
+      // Checkered Start / Finish Line
       for (let j = 0; j < 8; j++) {
         const z1 = TRACK_CY - OUTER_RY + (j / 8) * (OUTER_RY - INNER_RY);
         const z2 = TRACK_CY - OUTER_RY + ((j + 1) / 8) * (OUTER_RY - INNER_RY);
         drawQuad(
-          { x: TRACK_CX - 6, z: z1 },
-          { x: TRACK_CX + 6, z: z1 },
-          { x: TRACK_CX + 6, z: z2 },
-          { x: TRACK_CX - 6, z: z2 },
-          j % 2 === 0 ? '#FFFFFF' : '#111111'
+          { x: TRACK_CX - 7, z: z1 },
+          { x: TRACK_CX + 7, z: z1 },
+          { x: TRACK_CX + 7, z: z2 },
+          { x: TRACK_CX - 7, z: z2 },
+          j % 2 === 0 ? '#FFFFFF' : '#111827'
         );
       }
 
-      // Boost Pads on Road
+      // Glowing Rainbow/Cyan Boost Pads
       BOOST_PADS.forEach((pad) => {
         drawQuad(
-          { x: pad.x - 16, z: pad.y - 10 },
-          { x: pad.x + 16, z: pad.y - 10 },
-          { x: pad.x + 16, z: pad.y + 10 },
-          { x: pad.x - 16, z: pad.y + 10 },
+          { x: pad.x - 18, z: pad.y - 11 },
+          { x: pad.x + 18, z: pad.y - 11 },
+          { x: pad.x + 18, z: pad.y + 11 },
+          { x: pad.x - 18, z: pad.y + 11 },
           '#06B6D4'
+        );
+        drawQuad(
+          { x: pad.x - 10, z: pad.y - 6 },
+          { x: pad.x + 10, z: pad.y - 6 },
+          { x: pad.x + 10, z: pad.y + 6 },
+          { x: pad.x - 10, z: pad.y + 6 },
+          '#FACC15'
         );
       });
 
-      // 4. COLLECT & DEPTH-SORT ALL 3D WORLD OBJECTS (Back-to-Front)
+      // 4. COLLECT & DEPTH-SORT ALL 3D OBJECTS (Back-to-Front)
       const renderables: { depth: number; draw: () => void }[] = [];
 
-      // Start/Finish Overhead Arch
+      // Festive Overhead Start/Finish Arch
       const archL = project(TRACK_CX, 0, TRACK_CY - OUTER_RY);
       const archR = project(TRACK_CX, 0, TRACK_CY - INNER_RY);
-      const archLT = project(TRACK_CX, 46, TRACK_CY - OUTER_RY);
-      const archRT = project(TRACK_CX, 46, TRACK_CY - INNER_RY);
+      const archLT = project(TRACK_CX, 48, TRACK_CY - OUTER_RY);
+      const archRT = project(TRACK_CX, 48, TRACK_CY - INNER_RY);
       if (archL && archR && archLT && archRT) {
-        const avgDepth = (archL.depth + archR.depth) / 2;
         renderables.push({
-          depth: avgDepth,
+          depth: (archL.depth + archR.depth) / 2,
           draw: () => {
-            ctx.strokeStyle = '#C9A86A';
-            ctx.lineWidth = Math.max(2, archL.scale * 4);
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = Math.max(3, archL.scale * 5);
             ctx.beginPath();
             ctx.moveTo(archL.sx, archL.sy);
             ctx.lineTo(archLT.sx, archLT.sy);
             ctx.stroke();
 
-            ctx.lineWidth = Math.max(2, archR.scale * 4);
+            ctx.lineWidth = Math.max(3, archR.scale * 5);
             ctx.beginPath();
             ctx.moveTo(archR.sx, archR.sy);
             ctx.lineTo(archRT.sx, archRT.sy);
             ctx.stroke();
 
-            // Banner Beam
-            ctx.fillStyle = '#141210';
-            ctx.strokeStyle = '#C9A86A';
-            ctx.lineWidth = 2;
+            // Arch Banner
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(archLT.sx, archLT.sy);
             ctx.lineTo(archRT.sx, archRT.sy);
-            ctx.lineTo(archRT.sx, archRT.sy + Math.max(8, archR.scale * 14));
-            ctx.lineTo(archLT.sx, archLT.sy + Math.max(8, archL.scale * 14));
+            ctx.lineTo(archRT.sx, archRT.sy + Math.max(10, archR.scale * 15));
+            ctx.lineTo(archLT.sx, archLT.sy + Math.max(10, archL.scale * 15));
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
@@ -862,7 +909,7 @@ export default function MillerKartGame({
         });
       }
 
-      // 3D Trackside Trees
+      // Cartoon Lush Rounded Trees
       SCENERY_TREES.forEach((tree) => {
         const p = project(tree.x, 0, tree.y);
         if (!p || p.depth > 520) return;
@@ -870,49 +917,62 @@ export default function MillerKartGame({
           depth: p.depth,
           draw: () => {
             const s = p.scale * tree.scale;
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.beginPath();
+            ctx.ellipse(p.sx, p.sy + 2 * s, 14 * s, 5 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
             // Trunk
-            ctx.fillStyle = '#5C4033';
-            ctx.fillRect(p.sx - 3 * s, p.sy - 18 * s, 6 * s, 18 * s);
-            // Layered Pine Canopy
+            ctx.fillStyle = '#78350F';
+            ctx.fillRect(p.sx - 4 * s, p.sy - 20 * s, 8 * s, 20 * s);
+            // Puffy Green Canopy (Mario Kart style)
             ctx.fillStyle = '#15803D';
             ctx.beginPath();
-            ctx.moveTo(p.sx, p.sy - 46 * s);
-            ctx.lineTo(p.sx - 16 * s, p.sy - 14 * s);
-            ctx.lineTo(p.sx + 16 * s, p.sy - 14 * s);
-            ctx.closePath();
+            ctx.arc(p.sx - 9 * s, p.sy - 24 * s, 12 * s, 0, Math.PI * 2);
+            ctx.arc(p.sx + 9 * s, p.sy - 24 * s, 12 * s, 0, Math.PI * 2);
+            ctx.arc(p.sx, p.sy - 34 * s, 14 * s, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#22C55E';
+            // Sunny highlight
+            ctx.fillStyle = '#4ADE80';
             ctx.beginPath();
-            ctx.moveTo(p.sx, p.sy - 52 * s);
-            ctx.lineTo(p.sx - 12 * s, p.sy - 26 * s);
-            ctx.lineTo(p.sx + 12 * s, p.sy - 26 * s);
-            ctx.closePath();
+            ctx.arc(p.sx - 4 * s, p.sy - 37 * s, 7 * s, 0, Math.PI * 2);
             ctx.fill();
           },
         });
       });
 
-      // Bobbing 3D Item Boxes
+      // Glossy Crystal '?' Item Blocks (Mario Kart Tour style)
       ITEM_BOXES.forEach((box, i) => {
-        const bob = 10 + Math.sin(now / 250 + i) * 3;
+        const bob = 11 + Math.sin(now / 220 + i) * 3.5;
         const p = project(box.x, bob, box.y);
         if (!p) return;
         renderables.push({
           depth: p.depth,
           draw: () => {
-            const sz = Math.max(8, p.scale * 16);
-            ctx.fillStyle = '#F59E0B';
-            ctx.strokeStyle = '#FEF3C7';
-            ctx.lineWidth = Math.max(1.5, p.scale * 1.5);
+            const sz = Math.max(10, p.scale * 19);
+            ctx.save();
+            ctx.translate(p.sx, p.sy);
+            ctx.rotate(Math.sin(now / 350 + i) * 0.25);
+
+            // Crystal Diamond Block
+            const grad = ctx.createLinearGradient(-sz / 2, -sz / 2, sz / 2, sz / 2);
+            grad.addColorStop(0, 'rgba(186, 230, 253, 0.92)');
+            grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.85)');
+            grad.addColorStop(1, 'rgba(129, 140, 248, 0.9)');
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(1.5, p.scale * 1.8);
             ctx.beginPath();
-            ctx.roundRect(p.sx - sz / 2, p.sy - sz / 2, sz, sz, sz * 0.22);
+            ctx.roundRect(-sz / 2, -sz / 2, sz, sz, sz * 0.22);
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = '#111111';
-            ctx.font = `900 ${Math.max(8, Math.round(sz * 0.65))}px sans-serif`;
+            // Bold White '?'
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `900 ${Math.max(9, Math.round(sz * 0.68))}px sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('?', p.sx, p.sy + sz * 0.22);
+            ctx.fillText('?', 0, sz * 0.24);
+            ctx.restore();
           },
         });
       });
@@ -932,7 +992,7 @@ export default function MillerKartGame({
         });
       });
 
-      // 3D Karts + Family Avatars
+      // 3D CARTOON KARTS + FULL CHARACTER DRIVERS
       racersRef.current.forEach((r) => {
         const p = project(r.x, 0, r.y);
         if (!p) return;
@@ -940,76 +1000,175 @@ export default function MillerKartGame({
           depth: p.depth,
           draw: () => {
             const s = p.scale;
-            const kartW = 28 * s;
-            const kartH = 14 * s;
+            const lean = (r.steer || 0) * 0.14;
+            const bounce = Math.sin(now / 70 + r.x) * (r.speed > 0.5 ? 1.1 * s : 0);
 
-            // Ground Shadow
-            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.save();
+            ctx.translate(p.sx, p.sy + bounce);
+
+            // 1. Soft Ground Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
             ctx.beginPath();
-            ctx.ellipse(p.sx, p.sy + 2 * s, kartW * 0.72, kartH * 0.45, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 3 * s, 26 * s, 9 * s, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Rear Tires
-            ctx.fillStyle = '#09090B';
+            // Apply subtle tilt/lean into turns
+            ctx.rotate(lean);
+
+            // 2. Chunky Rubber Tires with Gold Rims (Left & Right)
+            const drawTire = (tx: number) => {
+              // Rubber tire
+              ctx.fillStyle = '#18181B';
+              ctx.beginPath();
+              ctx.roundRect(tx - 5.5 * s, -13 * s, 11 * s, 15 * s, 3.5 * s);
+              ctx.fill();
+              // Tire highlight
+              ctx.fillStyle = '#3F3F46';
+              ctx.fillRect(tx - 3.5 * s, -11 * s, 3 * s, 11 * s);
+              // Gold Rim hub
+              ctx.fillStyle = '#FACC15';
+              ctx.beginPath();
+              ctx.ellipse(tx + (tx < 0 ? -3.5 : 3.5) * s, -5.5 * s, 2 * s, 4.5 * s, 0, 0, Math.PI * 2);
+              ctx.fill();
+            };
+            drawTire(-20 * s);
+            drawTire(20 * s);
+
+            // 3. Rear Engine Block & Dual Chrome Exhaust Pipes
+            ctx.fillStyle = '#475569';
             ctx.beginPath();
-            ctx.roundRect(p.sx - kartW * 0.62, p.sy - kartH * 0.75, 7 * s, 11 * s, 2 * s);
-            ctx.roundRect(p.sx + kartW * 0.62 - 7 * s, p.sy - kartH * 0.75, 7 * s, 11 * s, 2 * s);
+            ctx.roundRect(-10 * s, -15 * s, 20 * s, 10 * s, 3 * s);
             ctx.fill();
 
-            // Kart Chassis
-            ctx.fillStyle = r.color;
+            // Dual Exhaust Pipes
+            [-8, 8].forEach((ex) => {
+              ctx.fillStyle = '#CBD5E1';
+              ctx.strokeStyle = '#334155';
+              ctx.lineWidth = Math.max(1, 1.2 * s);
+              ctx.beginPath();
+              ctx.arc(ex * s, -9 * s, 3.8 * s, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              // Inner dark pipe hole
+              ctx.fillStyle = '#0F172A';
+              ctx.beginPath();
+              ctx.arc(ex * s, -9 * s, 2 * s, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Animated Turbo Flames when boosting!
+              if (r.boostTimer > 0) {
+                const flameR = (4.5 + Math.random() * 3.5) * s;
+                ctx.fillStyle = '#FF4D00';
+                ctx.beginPath();
+                ctx.arc(ex * s, -8 * s, flameR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#FEF08A';
+                ctx.beginPath();
+                ctx.arc(ex * s, -8 * s, flameR * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            });
+
+            // 4. Glossy Pipe-Frame Kart Chassis
+            const bodyGrad = ctx.createLinearGradient(0, -21 * s, 0, -5 * s);
+            bodyGrad.addColorStop(0, r.color);
+            bodyGrad.addColorStop(1, '#111827');
+            ctx.fillStyle = bodyGrad;
             ctx.strokeStyle = '#FFFFFF';
             ctx.lineWidth = Math.max(1.2, 1.4 * s);
             ctx.beginPath();
-            ctx.roundRect(p.sx - kartW * 0.5, p.sy - kartH * 1.05, kartW, kartH * 0.85, 5 * s);
+            ctx.roundRect(-17 * s, -19 * s, 34 * s, 12 * s, 6 * s);
             ctx.fill();
             ctx.stroke();
 
-            // Rear Spoiler / Exhaust Glow
-            if (r.boostTimer > 0) {
-              ctx.fillStyle = '#FF4D00';
-              ctx.beginPath();
-              ctx.arc(p.sx - 6 * s, p.sy - 4 * s, (4 + Math.random() * 3) * s, 0, Math.PI * 2);
-              ctx.arc(p.sx + 6 * s, p.sy - 4 * s, (4 + Math.random() * 3) * s, 0, Math.PI * 2);
-              ctx.fill();
-            }
+            // Glossy Specular Highlight on Kart Hood
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.beginPath();
+            ctx.roundRect(-12 * s, -17.5 * s, 24 * s, 3.5 * s, 2 * s);
+            ctx.fill();
 
-            // Family Avatar Driver Head
-            const headR = Math.max(7, 12 * s);
-            const headY = p.sy - kartH * 1.35 - headR * 0.45;
+            // 5. Cartoon Character Driver Torso & Arms
+            // Bucket Seat Back
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.roundRect(-9 * s, -28 * s, 18 * s, 12 * s, 5 * s);
+            ctx.fill();
+
+            // Racing Suit / Overalls Torso
+            ctx.fillStyle = r.suitColor;
+            ctx.beginPath();
+            ctx.roundRect(-10 * s, -30 * s, 20 * s, 14 * s, 7 * s);
+            ctx.fill();
+
+            // Colored Sleeves / Shoulders
+            ctx.fillStyle = r.color;
+            ctx.beginPath();
+            ctx.arc(-11 * s, -24 * s, 4.5 * s, 0, Math.PI * 2);
+            ctx.arc(11 * s, -24 * s, 4.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // White Cartoon Gloves gripping steering wheel
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(-12 * s + r.steer * 2 * s, -20 * s, 3.2 * s, 0, Math.PI * 2);
+            ctx.arc(12 * s + r.steer * 2 * s, -20 * s, 3.2 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 6. Family Avatar Driver Head
+            const headR = Math.max(8, 12.5 * s);
+            const headY = -36 * s;
 
             ctx.save();
             ctx.beginPath();
-            ctx.arc(p.sx, headY, headR, 0, Math.PI * 2);
+            ctx.arc(0, headY, headR, 0, Math.PI * 2);
             ctx.closePath();
             ctx.clip();
 
             const img = avatarImagesRef.current[r.id];
             if (img && img.complete && img.naturalWidth > 0) {
-              ctx.drawImage(img, p.sx - headR, headY - headR, headR * 2, headR * 2);
+              ctx.drawImage(img, -headR, headY - headR, headR * 2, headR * 2);
             } else {
               ctx.fillStyle = '#1C1C2E';
-              ctx.fillRect(p.sx - headR, headY - headR, headR * 2, headR * 2);
+              ctx.fillRect(-headR, headY - headR, headR * 2, headR * 2);
               ctx.fillStyle = '#FFFFFF';
               ctx.font = `bold ${Math.max(8, Math.round(headR))}px sans-serif`;
               ctx.textAlign = 'center';
-              ctx.fillText(r.name[0] || 'M', p.sx, headY + headR * 0.35);
+              ctx.fillText(r.name[0] || 'M', 0, headY + headR * 0.35);
             }
             ctx.restore();
 
-            // Avatar Ring
+            // Head Outline Ring
             ctx.beginPath();
-            ctx.arc(p.sx, headY, headR, 0, Math.PI * 2);
+            ctx.arc(0, headY, headR, 0, Math.PI * 2);
             ctx.strokeStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
-            ctx.lineWidth = Math.max(1.5, 1.8 * s);
+            ctx.lineWidth = Math.max(1.5, 2 * s);
             ctx.stroke();
+
+            // Matching Cartoon Racing Cap on Top of Head
+            ctx.fillStyle = r.color;
+            ctx.beginPath();
+            ctx.arc(0, headY - headR * 0.25, headR * 0.96, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.fill();
+            // White Cap Emblem
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(0, headY - headR * 0.78, Math.max(2.5, 3.2 * s), 0, Math.PI * 2);
+            ctx.fill();
+
+            // Leader Crown if currently in 1st Place!
+            if (r.id === leaderId && p.depth < 320) {
+              ctx.font = `${Math.max(11, Math.round(13 * s))}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.fillText('👑', 0, headY - headR - 5 * s);
+            }
 
             // Star Shield Bubble
             if (r.shieldTimer > 0) {
               ctx.beginPath();
-              ctx.arc(p.sx, p.sy - kartH, 24 * s, 0, Math.PI * 2);
-              ctx.strokeStyle = '#42D4D4';
-              ctx.lineWidth = Math.max(2, 2.5 * s);
+              ctx.arc(0, -22 * s, 28 * s, 0, Math.PI * 2);
+              ctx.strokeStyle = '#38BDF8';
+              ctx.lineWidth = Math.max(2, 2.8 * s);
               ctx.stroke();
             }
 
@@ -1018,26 +1177,29 @@ export default function MillerKartGame({
               const fontSize = Math.max(9, Math.min(13, Math.round(10 * s)));
               ctx.font = `bold ${fontSize}px sans-serif`;
               ctx.textAlign = 'center';
-              const tagW = Math.max(40, ctx.measureText(r.name).width + 12);
-              ctx.fillStyle = 'rgba(0,0,0,0.68)';
+              const tagW = Math.max(42, ctx.measureText(r.name).width + 12);
+              const tagY = headY - headR - (r.id === leaderId ? 24 : 10) - fontSize;
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
               ctx.beginPath();
-              ctx.roundRect(p.sx - tagW / 2, headY - headR - fontSize - 8, tagW, fontSize + 5, 4);
+              ctx.roundRect(-tagW / 2, tagY, tagW, fontSize + 6, 6);
               ctx.fill();
               ctx.fillStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
-              ctx.fillText(r.name.slice(0, 10), p.sx, headY - headR - 6);
+              ctx.fillText(r.name.slice(0, 10), 0, tagY + fontSize + 1);
             }
+
+            ctx.restore();
           },
         });
       });
 
-      // Sort farthest -> closest and draw
+      // Draw Back-to-Front
       renderables.sort((a, b) => b.depth - a.depth);
       renderables.forEach((item) => item.draw());
 
       // 5. BOOST SPEED LINES OVERLAY
       if (myKart.boostTimer > 0) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 2.5;
         for (let i = 0; i < 12; i++) {
           const ang = (i / 12) * Math.PI * 2 + (now % 200) * 0.005;
           ctx.beginPath();
@@ -1053,14 +1215,14 @@ export default function MillerKartGame({
       const mapW = 102;
       const mapH = 68;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(mapX, mapY, mapW, mapH, 12);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(mapX + mapW / 2, mapY + mapH / 2, 36, 22, 0, 0, Math.PI * 2);
@@ -1071,7 +1233,7 @@ export default function MillerKartGame({
         const ry = mapY + (r.y / 520) * mapH;
         ctx.fillStyle = r.id === myId ? '#FACC15' : r.color;
         ctx.beginPath();
-        ctx.arc(rx, ry, r.id === myId ? 4 : 3, 0, Math.PI * 2);
+        ctx.arc(rx, ry, r.id === myId ? 4.5 : 3.2, 0, Math.PI * 2);
         ctx.fill();
       });
     };
@@ -1095,7 +1257,7 @@ export default function MillerKartGame({
             Millerites Kart 3D
           </h2>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Race 3 laps in 3D with your family avatars, boost pads, and Mario Kart items!
+            Race 3 laps in 3D with cartoon karts, your family avatars, crystal item blocks, and turbo boosts!
           </p>
         </div>
 
@@ -1339,7 +1501,7 @@ export default function MillerKartGame({
       </div>
 
       {/* 3D TRACK VIEWPORT */}
-      <div className="relative rounded-3xl overflow-hidden border-4 border-slate-900 shadow-2xl bg-[#0F172A]">
+      <div className="relative rounded-3xl overflow-hidden border-4 border-slate-900 shadow-2xl bg-[#38BDF8]">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
