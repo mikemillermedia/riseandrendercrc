@@ -3,6 +3,7 @@ import InstallAppBanner from './InstallAppBanner';
 import WelcomeTourModal from './WelcomeTourModal';
 import DirectMessageModal from './DirectMessageModal';
 import GamesHub from './GamesHub';
+import WalkieTalkieBar from './WalkieTalkieBar';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { 
@@ -3419,6 +3420,16 @@ export default function Hub() {
           <span className="text-[9px] uppercase font-bold tracking-wider">Profile</span>
         </button>
       </nav>
+
+      {/* FLOATING FAMILY WALKIE-TALKIE BAR */}
+      {profile.is_millerite && (
+        <WalkieTalkieBar
+          supabase={supabase}
+          userId={userId}
+          profile={profile}
+          familyMembers={familyMembers}
+        />
+      )}
     </div>
   );
 }
