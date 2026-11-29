@@ -10,6 +10,7 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey);
 export default function Members({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   
   const [members, setMembers] = useState<any[]>([]);
   const [latestPost, setLatestPost] = useState<any>(null);
@@ -42,6 +43,29 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
     getUser();
     fetchCommunityData();
   }, []);
+
+  // TRACK WHO IS ONLINE ACROSS THE APP
+  useEffect(() => {
+    if (!currentUser?.id) return;
+
+    const appPresenceChannel = supabase.channel('millerites-app-presence', {
+      config: { presence: { key: currentUser.id } },
+    });
+
+    appPresenceChannel
+      .on('presence', { event: 'sync' }, () => {
+        setOnlineUserIds(Object.keys(appPresenceChannel.presenceState()));
+      })
+      .subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await appPresenceChannel.track({ online_at: new Date().toISOString() });
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(appPresenceChannel);
+    };
+  }, [currentUser?.id]);
 
   useEffect(() => {
     if (viewUserId) {
@@ -79,8 +103,8 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
 
     const { count: followers = 0 } = await supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', member.id);
     const { count: following = 0 } = await supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', member.id);
-    setFollowersCount(followers);
-    setFollowingCount(following);
+    setFollowersCount(followers || 0);
+    setFollowingCount(following || 0);
 
     if (currentUser) {
       const { data: followData } = await supabase.from('follows').select('*').eq('follower_id', currentUser.id).eq('following_id', member.id).single();
@@ -151,9 +175,19 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
     }
   };
 
+  // SUBTLE ONLINE GLOW RING HELPER
+  const getOnlineRingClass = (memberId?: string, defaultRing = 'border border-white/10') => {
+    if (memberId && onlineUserIds.includes(memberId)) {
+      return 'ring-2 ring-[#10B981] shadow-[0_0_16px_rgba(16,185,129,0.55)]';
+    }
+    return defaultRing;
+  };
+
   if (loading) return <div className="text-center py-20 text-white/40">Loading community...</div>;
 
   if (selectedMember) {
+    const isSelectedOnline = onlineUserIds.includes(selectedMember.id);
+
     return (
       <div className="max-w-2xl mx-auto pb-20 animate-in fade-in slide-in-from-right-4 duration-300 relative">
         
@@ -212,7 +246,7 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
                 ) : (
                   modalUsers.map((u, i) => (
                     <div key={i} className="flex items-center gap-4 p-3 hover:bg-white/5 rounded-xl transition-colors cursor-pointer" onClick={() => { setShowFollowModal(false); handleMemberClick(u); }}>
-                      <div className="w-12 h-12 rounded-full bg-black overflow-hidden flex-shrink-0 border border-white/10 flex items-center justify-center">
+                      <div className={`w-12 h-12 rounded-full bg-black overflow-hidden flex-shrink-0 flex items-center justify-center transition-all duration-300 ${getOnlineRingClass(u?.id)}`}>
                         {u?.avatar_url ? <img src={u.avatar_url} className="w-full h-full object-cover" /> : <User size={20} className="text-white/20" />}
                       </div>
                       <div className="flex-grow min-w-0">
@@ -234,12 +268,25 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
         </button>
         <div className="flex flex-col mt-4">
           <div className="flex flex-col items-center mb-12">
-            <div className="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-[#ff4d00]/80 p-1 overflow-hidden shadow-[0_0_30px_rgba(255,77,0,0.15)] mb-4 bg-[#131313]">
+            <div
+              className={`w-32 h-32 md:w-40 md:h-40 rounded-full p-1 overflow-hidden mb-4 bg-[#131313] transition-all duration-300 ${
+                isSelectedOnline
+                  ? 'border-4 border-[#10B981] shadow-[0_0_28px_rgba(16,185,129,0.55)]'
+                  : 'border-4 border-[#ff4d00]/80 shadow-[0_0_30px_rgba(255,77,0,0.15)]'
+              }`}
+            >
               {selectedMember.avatar_url ? <img src={selectedMember.avatar_url} className="w-full h-full rounded-full object-cover" /> : <div className="w-full h-full rounded-full bg-white/5 flex items-center justify-center"><User size={48} className="text-white/20" /></div>}
             </div>
             
             <h1 className="text-3xl md:text-4xl font-black text-white">{selectedMember.first_name ? `${selectedMember.first_name} ${selectedMember.last_name}` : 'CRC Member'}</h1>
             
+            {isSelectedOnline && (
+              <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#10B981]">
+                <span className="w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+                Online Now
+              </span>
+            )}
+
             {selectedMember.instagram_url && (
               <a 
                 href={selectedMember.instagram_url.startsWith('http') ? selectedMember.instagram_url : `https://${selectedMember.instagram_url}`} 
@@ -398,19 +445,41 @@ export default function Members({ setActiveTab }: { setActiveTab: (tab: string) 
         {newestMember && (
           <div onClick={() => handleMemberClick(newestMember)} className="cursor-pointer md:col-span-1 md:row-span-1 bg-[#1A1A1A] rounded-3xl p-6 border border-white/5 shadow-lg flex flex-col justify-between group hover:border-[#ff4d00]/30 transition-all">
             <div className="flex items-center justify-between mb-4"><div className="flex items-center gap-3"><div className="bg-[#ff4d00]/10 p-2.5 rounded-xl text-[#ff4d00]"><UserPlus size={20} /></div><h3 className="font-bold text-white">Newest Member</h3></div><ArrowRight size={18} className="text-white/20 group-hover:text-[#ff4d00] transition-colors" /></div>
-            <div className="flex items-center gap-4"><div className="w-12 h-12 rounded-full border-2 border-[#ff4d00]/30 overflow-hidden bg-white/5 flex-shrink-0">{newestMember.avatar_url ? <img src={newestMember.avatar_url} className="w-full h-full object-cover" /> : <User className="m-auto mt-3 text-white/40" size={20} />}</div><div><p className="font-bold text-white text-sm group-hover:text-[#ff4d00] transition-colors">{newestMember.first_name ? `${newestMember.first_name} ${newestMember.last_name}` : 'New Member'}</p><p className="text-xs text-white/40">View profile</p></div></div>
+            <div className="flex items-center gap-4">
+              <div className={`w-12 h-12 rounded-full overflow-hidden bg-white/5 flex-shrink-0 transition-all duration-300 ${getOnlineRingClass(newestMember.id, 'border-2 border-[#ff4d00]/30')}`}>
+                {newestMember.avatar_url ? <img src={newestMember.avatar_url} className="w-full h-full object-cover" /> : <User className="m-auto mt-3 text-white/40" size={20} />}
+              </div>
+              <div>
+                <p className="font-bold text-white text-sm group-hover:text-[#ff4d00] transition-colors">{newestMember.first_name ? `${newestMember.first_name} ${newestMember.last_name}` : 'New Member'}</p>
+                <p className="text-xs text-white/40">{onlineUserIds.includes(newestMember.id) ? 'Online now' : 'View profile'}</p>
+              </div>
+            </div>
           </div>
         )}
       </div>
       <div className="pt-8 border-t border-white/10"><h2 className="text-2xl font-black text-white mb-6">Member Directory</h2>
         {members.length === 0 ? <div className="text-white/40 italic">No members found yet.</div> : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {members.map((member) => (
-              <div key={member.id} onClick={() => handleMemberClick(member)} className="cursor-pointer bg-[#1A1A1A] rounded-3xl p-6 border border-white/5 shadow-lg hover:border-white/20 transition-all flex flex-col group hover:-translate-y-1">
-                <div className="flex items-center gap-4 mb-4"><div className="w-14 h-14 rounded-full border border-white/10 overflow-hidden bg-black flex-shrink-0">{member.avatar_url ? <img src={member.avatar_url} className="w-full h-full object-cover" /> : <User className="m-auto mt-3.5 text-white/40" size={24} />}</div><div className="overflow-hidden"><h3 className="font-bold text-white truncate group-hover:text-[#ff4d00] transition-colors">{member.first_name ? `${member.first_name} ${member.last_name}` : 'CRC Member'}</h3>{member.instagram_url && (<span className="text-xs text-white/40 truncate block">@{member.instagram_url.split('.com/')[1]?.replace('/', '') || 'instagram'}</span>)}</div></div>
-                <p className="text-sm text-white/60 line-clamp-3 leading-relaxed flex-grow">{member.bio || "Creative Representing Christ."}</p>
-              </div>
-            ))}
+            {members.map((member) => {
+              const isOnline = onlineUserIds.includes(member.id);
+              return (
+                <div key={member.id} onClick={() => handleMemberClick(member)} className="cursor-pointer bg-[#1A1A1A] rounded-3xl p-6 border border-white/5 shadow-lg hover:border-white/20 transition-all flex flex-col group hover:-translate-y-1">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div
+                      title={isOnline ? 'Online now' : undefined}
+                      className={`w-14 h-14 rounded-full overflow-hidden bg-black flex-shrink-0 transition-all duration-300 ${getOnlineRingClass(member.id)}`}
+                    >
+                      {member.avatar_url ? <img src={member.avatar_url} className="w-full h-full object-cover" /> : <User className="m-auto mt-3.5 text-white/40" size={24} />}
+                    </div>
+                    <div className="overflow-hidden">
+                      <h3 className="font-bold text-white truncate group-hover:text-[#ff4d00] transition-colors">{member.first_name ? `${member.first_name} ${member.last_name}` : 'CRC Member'}</h3>
+                      {member.instagram_url && (<span className="text-xs text-white/40 truncate block">@{member.instagram_url.split('.com/')[1]?.replace('/', '') || 'instagram'}</span>)}
+                    </div>
+                  </div>
+                  <p className="text-sm text-white/60 line-clamp-3 leading-relaxed flex-grow">{member.bio || "Creative Representing Christ."}</p>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
