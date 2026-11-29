@@ -51,13 +51,24 @@ interface BananaHazard {
 
 const CANVAS_W = 800;
 const CANVAS_H = 520;
+const HORIZON_Y = 185;
+const FOV = 390;
 const TOTAL_LAPS = 3;
 
-const KART_COLORS = ['#ff4d00', '#42D4D4', '#C9A86A', '#10B981', '#8B5CF6', '#EC4899', '#3B82F6', '#F59E0B'];
+const KART_COLORS = [
+  '#ff4d00',
+  '#42D4D4',
+  '#C9A86A',
+  '#10B981',
+  '#8B5CF6',
+  '#EC4899',
+  '#3B82F6',
+  '#F59E0B',
+];
 
-// Track geometry (rounded stadium circuit)
-const TRACK_CX = CANVAS_W / 2;
-const TRACK_CY = CANVAS_H / 2;
+// Track geometry (world X, Z plane)
+const TRACK_CX = 400;
+const TRACK_CY = 260;
 const OUTER_RX = 345;
 const OUTER_RY = 215;
 const INNER_RX = 205;
@@ -73,8 +84,28 @@ const ITEM_BOXES = [
 ];
 
 const BOOST_PADS = [
-  { x: TRACK_CX + 135, y: TRACK_CY - MID_RY + 18 },
-  { x: TRACK_CX - 135, y: TRACK_CY + MID_RY - 18 },
+  { x: TRACK_CX + 135, y: TRACK_CY - MID_RY + 18, angle: 0.35 },
+  { x: TRACK_CX - 135, y: TRACK_CY + MID_RY - 18, angle: Math.PI + 0.35 },
+];
+
+// Static 3D trees around the perimeter & center island
+const SCENERY_TREES = [
+  ...Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2;
+    return {
+      x: TRACK_CX + Math.cos(a) * (OUTER_RX + 42),
+      y: TRACK_CY + Math.sin(a) * (OUTER_RY + 42),
+      scale: 0.9 + (i % 3) * 0.2,
+    };
+  }),
+  ...Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return {
+      x: TRACK_CX + Math.cos(a) * (INNER_RX - 36),
+      y: TRACK_CY + Math.sin(a) * (INNER_RY - 28),
+      scale: 0.8 + (i % 2) * 0.2,
+    };
+  }),
 ];
 
 const ITEM_META: Record<Exclude<ItemType, null>, { emoji: string; label: string }> = {
@@ -102,7 +133,9 @@ export default function MillerKartGame({
   const [roomCode, setRoomCode] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
-  const [lobbyPlayers, setLobbyPlayers] = useState<{ id: string; name: string; avatarUrl: string | null }[]>([]);
+  const [lobbyPlayers, setLobbyPlayers] = useState<
+    { id: string; name: string; avatarUrl: string | null }[]
+  >([]);
 
   const [countdown, setCountdown] = useState<number | null>(null);
   const [hudState, setHudState] = useState<{
@@ -121,8 +154,9 @@ export default function MillerKartGame({
   const keysRef = useRef<{ left: boolean; right: boolean; accel: boolean }>({
     left: false,
     right: false,
-    accel: true, // Auto-accelerate on mobile & desktop for smooth Mario Kart feel
+    accel: true,
   });
+  const camAngleRef = useRef<number>(0);
   const channelRef = useRef<any>(null);
   const raceStartTimeRef = useRef<number>(0);
   const lastBroadcastRef = useRef<number>(0);
@@ -132,7 +166,7 @@ export default function MillerKartGame({
   const myName = me?.first_name || 'You';
   const myAvatar = me?.arcade_avatar_url || me?.avatar_url || null;
 
-  // Preload family avatar images for smooth Canvas rendering
+  // Preload family avatar images
   useEffect(() => {
     familyMembers.forEach((m) => {
       const src = m.arcade_avatar_url || m.avatar_url;
@@ -202,12 +236,12 @@ export default function MillerKartGame({
     }
   };
 
-  // Build starting grid of racers (Human players + Family AI Bots to fill 4 karts)
-  const buildStartingGrid = (humans: { id: string; name: string; avatarUrl: string | null }[]) => {
+  const buildStartingGrid = (
+    humans: { id: string; name: string; avatarUrl: string | null }[]
+  ) => {
     const roster = [...humans];
     const usedIds = new Set(roster.map((p) => p.id));
 
-    // Fill up to 4 racers with family members as AI bots
     const botCandidates = familyMembers.filter((m) => !usedIds.has(m.id));
     let botIdx = 0;
     while (roster.length < 4) {
@@ -234,7 +268,6 @@ export default function MillerKartGame({
       botIdx++;
     }
 
-    // Place karts on the start line (top straight, facing right)
     return roster.map((p, idx): Racer => {
       const row = Math.floor(idx / 2);
       const col = idx % 2;
@@ -261,15 +294,15 @@ export default function MillerKartGame({
     });
   };
 
-  // Start Solo vs Family Bots
   const startSoloRace = () => {
     setIsMultiplayer(false);
     setIsHost(true);
-    const grid = buildStartingGrid([{ id: userId || 'local-player', name: myName, avatarUrl: myAvatar }]);
+    const grid = buildStartingGrid([
+      { id: userId || 'local-player', name: myName, avatarUrl: myAvatar },
+    ]);
     launchRace(grid);
   };
 
-  // Join or Create Live Multiplayer Room
   const connectToRoom = (code: string, hostFlag: boolean) => {
     if (!supabase || !userId) return;
     if (channelRef.current) supabase.removeChannel(channelRef.current);
@@ -342,9 +375,10 @@ export default function MillerKartGame({
 
   const handleHostStartMultiplayer = () => {
     if (!channelRef.current) return;
-    const players = lobbyPlayers.length > 0
-      ? lobbyPlayers
-      : [{ id: userId || 'local', name: myName, avatarUrl: myAvatar }];
+    const players =
+      lobbyPlayers.length > 0
+        ? lobbyPlayers
+        : [{ id: userId || 'local', name: myName, avatarUrl: myAvatar }];
 
     channelRef.current.send({
       type: 'broadcast',
@@ -359,6 +393,7 @@ export default function MillerKartGame({
   const launchRace = (grid: Racer[]) => {
     racersRef.current = grid;
     bananasRef.current = [];
+    camAngleRef.current = 0;
     winRecordedRef.current = false;
     setStandings([]);
     setMode('racing');
@@ -413,7 +448,7 @@ export default function MillerKartGame({
     }
   };
 
-  // Main 60FPS Race Loop
+  // Main 60FPS 3D Race Loop
   useEffect(() => {
     if (mode !== 'racing') return;
 
@@ -429,14 +464,11 @@ export default function MillerKartGame({
     };
 
     const updateProgress = (r: Racer) => {
-      // Track angle clockwise starting from top (-PI/2)
-      let theta = Math.atan2((r.y - TRACK_CY) / MID_RY, (r.x - TRACK_CX) / MID_RX);
-      // Shift so top straight is 0..2PI
+      const theta = Math.atan2((r.y - TRACK_CY) / MID_RY, (r.x - TRACK_CX) / MID_RX);
       let norm = theta + Math.PI / 2;
       if (norm < 0) norm += Math.PI * 2;
       const frac = norm / (Math.PI * 2);
 
-      // 4 quadrant checkpoints to prevent reverse-lap cheating
       const quad = Math.floor(frac * 4);
       if (quad === (r.checkpoint + 1) % 4) {
         if (r.checkpoint === 3 && quad === 0) {
@@ -449,7 +481,7 @@ export default function MillerKartGame({
         r.checkpoint = quad;
       }
 
-      r.progress = (r.lap - 1) + frac;
+      r.progress = r.lap - 1 + frac;
     };
 
     const tick = () => {
@@ -472,7 +504,7 @@ export default function MillerKartGame({
             r.angle += 0.25;
             r.speed *= 0.94;
           } else if (isLocal) {
-            const turnSpeed = 0.055;
+            const turnSpeed = 0.05;
             if (keysRef.current.left) r.angle -= turnSpeed;
             if (keysRef.current.right) r.angle += turnSpeed;
 
@@ -482,8 +514,10 @@ export default function MillerKartGame({
               r.speed *= 0.96;
             }
           } else if (r.isBot) {
-            // AI Bot follows the oval circuit smoothly with slight lane variation
-            const currentTheta = Math.atan2((r.y - TRACK_CY) / MID_RY, (r.x - TRACK_CX) / MID_RX);
+            const currentTheta = Math.atan2(
+              (r.y - TRACK_CY) / MID_RY,
+              (r.x - TRACK_CX) / MID_RX
+            );
             const lookAhead = currentTheta + 0.28;
             const laneOffset = ((idx % 3) - 1) * 18;
             const targetX = TRACK_CX + Math.cos(lookAhead) * (MID_RX + laneOffset);
@@ -502,25 +536,28 @@ export default function MillerKartGame({
           r.x += Math.cos(r.angle) * r.speed;
           r.y += Math.sin(r.angle) * r.speed;
 
-          // Keep inside canvas bounds
-          r.x = Math.max(24, Math.min(CANVAS_W - 24, r.x));
-          r.y = Math.max(24, Math.min(CANVAS_H - 24, r.y));
+          r.x = Math.max(15, Math.min(785, r.x));
+          r.y = Math.max(15, Math.min(505, r.y));
 
-          // Check Boost Pads
+          // Boost Pads
           BOOST_PADS.forEach((pad) => {
             if (Math.hypot(r.x - pad.x, r.y - pad.y) < 26) {
               r.boostTimer = Math.max(r.boostTimer, 45);
             }
           });
 
-          // Check Item Boxes
+          // Item Boxes
           if (!r.item) {
             ITEM_BOXES.forEach((box) => {
               if (Math.hypot(r.x - box.x, r.y - box.y) < 24) {
-                const items: Exclude<ItemType, null>[] = ['boost', 'banana', 'lightning', 'shield'];
+                const items: Exclude<ItemType, null>[] = [
+                  'boost',
+                  'banana',
+                  'lightning',
+                  'shield',
+                ];
                 r.item = items[Math.floor(Math.random() * items.length)];
                 if (r.isBot) {
-                  // Bots auto-use boost/shield
                   if (r.item === 'boost') r.boostTimer = 60;
                   if (r.item === 'shield') r.shieldTimer = 140;
                   r.item = null;
@@ -529,14 +566,14 @@ export default function MillerKartGame({
             });
           }
 
-          // Check Banana Collisions
+          // Banana Collisions
           bananasRef.current = bananasRef.current.filter((b) => {
             if (Math.hypot(r.x - b.x, r.y - b.y) < 20) {
               if (r.shieldTimer <= 0) {
                 r.spinTimer = 50;
                 r.speed *= 0.3;
               }
-              return false; // Remove banana after hit
+              return false;
             }
             return true;
           });
@@ -545,7 +582,7 @@ export default function MillerKartGame({
         }
       });
 
-      // Broadcast local player & host bots at ~16Hz
+      // Broadcast at ~16Hz
       const now = Date.now();
       if (isMultiplayer && channelRef.current && now - lastBroadcastRef.current > 60) {
         lastBroadcastRef.current = now;
@@ -573,7 +610,6 @@ export default function MillerKartGame({
         });
       }
 
-      // Compute Live Standings
       const sorted = [...racers].sort((a, b) => {
         if (a.finished && b.finished) return (a.finishTime || 0) - (b.finishTime || 0);
         if (a.finished) return -1;
@@ -585,6 +621,14 @@ export default function MillerKartGame({
       const myKart = racers.find((r) => r.id === myId);
 
       if (myKart) {
+        // Smooth chase camera angle (don't spin wildly when hit by banana)
+        if (myKart.spinTimer <= 0) {
+          let diff = myKart.angle - camAngleRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          camAngleRef.current += diff * 0.14;
+        }
+
         setHudState((prev) => ({
           ...prev,
           lap: Math.min(TOTAL_LAPS, myKart.lap),
@@ -601,204 +645,434 @@ export default function MillerKartGame({
         }
       }
 
-      drawFrame();
+      draw3DFrame(myKart || racers[0], now);
       animId = requestAnimationFrame(tick);
     };
 
-    const drawFrame = () => {
+    const draw3DFrame = (myKart: Racer, now: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // 1. Grass Background
-      ctx.fillStyle = '#1E3A2F';
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      const camAngle = camAngleRef.current;
+      const camDist = myKart.boostTimer > 0 ? 64 : 55;
+      const camX = myKart.x - Math.cos(camAngle) * camDist;
+      const camZ = myKart.y - Math.sin(camAngle) * camDist;
+      const camY = 25;
 
-      // Subtle grass stripes
-      ctx.fillStyle = '#234437';
-      for (let i = 0; i < CANVAS_W; i += 40) {
-        ctx.fillRect(i, 0, 20, CANVAS_H);
+      const cosA = Math.cos(camAngle);
+      const sinA = Math.sin(camAngle);
+
+      // Project world (wx, wy, wz) -> screen (sx, sy, scale, depth)
+      const project = (wx: number, wy: number, wz: number) => {
+        const dx = wx - camX;
+        const dz = wz - camZ;
+        // Forward depth along camera direction
+        const forward = dx * cosA + dz * sinA;
+        // Right lateral offset
+        const right = -dx * sinA + dz * cosA;
+        if (forward < 5) return null;
+        const scale = FOV / forward;
+        return {
+          sx: CANVAS_W / 2 + right * scale,
+          sy: HORIZON_Y + (camY - wy) * scale,
+          scale,
+          depth: forward,
+        };
+      };
+
+      // 1. SKY GRADIENT
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
+      skyGrad.addColorStop(0, '#0F172A');
+      skyGrad.addColorStop(0.55, '#1E3A5F');
+      skyGrad.addColorStop(1, '#F59E0B');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
+
+      // Parallax Sun & Mountains
+      const sunOffset = (((-camAngle / (Math.PI * 2)) % 1) + 1) % 1;
+      const sunX = sunOffset * CANVAS_W * 2 - CANVAS_W * 0.5;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.beginPath();
+      ctx.arc(sunX, HORIZON_Y - 58, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant Mountain Silhouette
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.moveTo(0, HORIZON_Y);
+      for (let x = 0; x <= CANVAS_W; x += 20) {
+        const worldAng = camAngle + (x - CANVAS_W / 2) / 260;
+        const h =
+          24 +
+          Math.sin(worldAng * 3) * 16 +
+          Math.cos(worldAng * 7) * 9;
+        ctx.lineTo(x, HORIZON_Y - h);
       }
-
-      // 2. Outer Curb (Red/White border)
-      ctx.beginPath();
-      ctx.ellipse(TRACK_CX, TRACK_CY, OUTER_RX + 10, OUTER_RY + 10, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#E11D48';
+      ctx.lineTo(CANVAS_W, HORIZON_Y);
+      ctx.closePath();
       ctx.fill();
 
-      // 3. Asphalt Track
-      ctx.beginPath();
-      ctx.ellipse(TRACK_CX, TRACK_CY, OUTER_RX, OUTER_RY, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#27272A';
-      ctx.fill();
+      // 2. GROUND PLANE (Grass)
+      const grassGrad = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
+      grassGrad.addColorStop(0, '#14532D');
+      grassGrad.addColorStop(1, '#1E3A2F');
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-      // Dashed Center Line
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(TRACK_CX, TRACK_CY, MID_RX, MID_RY, 0, 0, Math.PI * 2);
-      ctx.setLineDash([14, 14]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
+      // Helper to draw a 3D ground quad
+      const drawQuad = (
+        p1: { x: number; z: number },
+        p2: { x: number; z: number },
+        p3: { x: number; z: number },
+        p4: { x: number; z: number },
+        color: string
+      ) => {
+        const a = project(p1.x, 0, p1.z);
+        const b = project(p2.x, 0, p2.z);
+        const c = project(p3.x, 0, p3.z);
+        const d = project(p4.x, 0, p4.z);
+        if (!a || !b || !c || !d) return;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.lineTo(c.sx, c.sy);
+        ctx.lineTo(d.sx, d.sy);
+        ctx.closePath();
+        ctx.fill();
+      };
 
-      // 4. Inner Curb & Center Island
-      ctx.beginPath();
-      ctx.ellipse(TRACK_CX, TRACK_CY, INNER_RX, INNER_RY, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#F8FAFC';
-      ctx.fill();
+      // 3. 3D PERSPECTIVE TRACK SEGMENTS
+      const SEGMENTS = 72;
+      for (let i = 0; i < SEGMENTS; i++) {
+        const a1 = (i / SEGMENTS) * Math.PI * 2;
+        const a2 = ((i + 1) / SEGMENTS) * Math.PI * 2;
+        const c1 = Math.cos(a1),
+          s1 = Math.sin(a1);
+        const c2 = Math.cos(a2),
+          s2 = Math.sin(a2);
 
-      ctx.beginPath();
-      ctx.ellipse(TRACK_CX, TRACK_CY, INNER_RX - 8, INNER_RY - 8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#141210';
-      ctx.fill();
+        const curbColor = i % 2 === 0 ? '#E11D48' : '#F8FAFC';
+        const roadColor = i % 2 === 0 ? '#27272A' : '#2E2E33';
 
-      // Center Branding
-      ctx.fillStyle = '#C9A86A';
-      ctx.font = '900 22px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('MILLERITES', TRACK_CX, TRACK_CY - 4);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.font = '700 11px sans-serif';
-      ctx.fillText('GRAND PRIX', TRACK_CX, TRACK_CY + 16);
+        // Outer Curb
+        drawQuad(
+          { x: TRACK_CX + c1 * (OUTER_RX + 10), z: TRACK_CY + s1 * (OUTER_RY + 10) },
+          { x: TRACK_CX + c2 * (OUTER_RX + 10), z: TRACK_CY + s2 * (OUTER_RY + 10) },
+          { x: TRACK_CX + c2 * OUTER_RX, z: TRACK_CY + s2 * OUTER_RY },
+          { x: TRACK_CX + c1 * OUTER_RX, z: TRACK_CY + s1 * OUTER_RY },
+          curbColor
+        );
 
-      // 5. Start / Finish Checkered Line (Top Straight)
-      const startX = TRACK_CX - 10;
-      const startYTop = TRACK_CY - OUTER_RY;
-      const startH = OUTER_RY - INNER_RY;
-      const sq = 10;
-      for (let row = 0; row < Math.ceil(startH / sq); row++) {
-        for (let col = 0; col < 2; col++) {
-          ctx.fillStyle = (row + col) % 2 === 0 ? '#FFFFFF' : '#111111';
-          ctx.fillRect(startX + col * sq, startYTop + row * sq, sq, sq);
+        // Main Asphalt
+        drawQuad(
+          { x: TRACK_CX + c1 * OUTER_RX, z: TRACK_CY + s1 * OUTER_RY },
+          { x: TRACK_CX + c2 * OUTER_RX, z: TRACK_CY + s2 * OUTER_RY },
+          { x: TRACK_CX + c2 * INNER_RX, z: TRACK_CY + s2 * INNER_RY },
+          { x: TRACK_CX + c1 * INNER_RX, z: TRACK_CY + s1 * INNER_RY },
+          roadColor
+        );
+
+        // Inner Curb
+        drawQuad(
+          { x: TRACK_CX + c1 * INNER_RX, z: TRACK_CY + s1 * INNER_RY },
+          { x: TRACK_CX + c2 * INNER_RX, z: TRACK_CY + s2 * INNER_RY },
+          { x: TRACK_CX + c2 * (INNER_RX - 9), z: TRACK_CY + s2 * (INNER_RY - 9) },
+          { x: TRACK_CX + c1 * (INNER_RX - 9), z: TRACK_CY + s1 * (INNER_RY - 9) },
+          curbColor
+        );
+
+        // Dashed Center Line
+        if (i % 2 === 0) {
+          drawQuad(
+            { x: TRACK_CX + c1 * (MID_RX + 2), z: TRACK_CY + s1 * (MID_RY + 2) },
+            { x: TRACK_CX + c2 * (MID_RX + 2), z: TRACK_CY + s2 * (MID_RY + 2) },
+            { x: TRACK_CX + c2 * (MID_RX - 2), z: TRACK_CY + s2 * (MID_RY - 2) },
+            { x: TRACK_CX + c1 * (MID_RX - 2), z: TRACK_CY + s1 * (MID_RY - 2) },
+            'rgba(255,255,255,0.35)'
+          );
         }
       }
 
-      // 6. Boost Pads
+      // Checkered Start / Finish Strip (Top Straight)
+      for (let j = 0; j < 8; j++) {
+        const z1 = TRACK_CY - OUTER_RY + (j / 8) * (OUTER_RY - INNER_RY);
+        const z2 = TRACK_CY - OUTER_RY + ((j + 1) / 8) * (OUTER_RY - INNER_RY);
+        drawQuad(
+          { x: TRACK_CX - 6, z: z1 },
+          { x: TRACK_CX + 6, z: z1 },
+          { x: TRACK_CX + 6, z: z2 },
+          { x: TRACK_CX - 6, z: z2 },
+          j % 2 === 0 ? '#FFFFFF' : '#111111'
+        );
+      }
+
+      // Boost Pads on Road
       BOOST_PADS.forEach((pad) => {
-        ctx.save();
-        ctx.translate(pad.x, pad.y);
-        ctx.fillStyle = '#06B6D4';
-        ctx.beginPath();
-        ctx.roundRect(-18, -10, 36, 20, 6);
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('⚡⚡', 0, 4);
-        ctx.restore();
+        drawQuad(
+          { x: pad.x - 16, z: pad.y - 10 },
+          { x: pad.x + 16, z: pad.y - 10 },
+          { x: pad.x + 16, z: pad.y + 10 },
+          { x: pad.x - 16, z: pad.y + 10 },
+          '#06B6D4'
+        );
       });
 
-      // 7. Item Boxes
-      ITEM_BOXES.forEach((box) => {
-        ctx.save();
-        ctx.translate(box.x, box.y);
-        ctx.fillStyle = '#F59E0B';
-        ctx.strokeStyle = '#FEF3C7';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-12, -12, 24, 24, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#111111';
-        ctx.font = '900 14px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('?', 0, 5);
-        ctx.restore();
+      // 4. COLLECT & DEPTH-SORT ALL 3D WORLD OBJECTS (Back-to-Front)
+      const renderables: { depth: number; draw: () => void }[] = [];
+
+      // Start/Finish Overhead Arch
+      const archL = project(TRACK_CX, 0, TRACK_CY - OUTER_RY);
+      const archR = project(TRACK_CX, 0, TRACK_CY - INNER_RY);
+      const archLT = project(TRACK_CX, 46, TRACK_CY - OUTER_RY);
+      const archRT = project(TRACK_CX, 46, TRACK_CY - INNER_RY);
+      if (archL && archR && archLT && archRT) {
+        const avgDepth = (archL.depth + archR.depth) / 2;
+        renderables.push({
+          depth: avgDepth,
+          draw: () => {
+            ctx.strokeStyle = '#C9A86A';
+            ctx.lineWidth = Math.max(2, archL.scale * 4);
+            ctx.beginPath();
+            ctx.moveTo(archL.sx, archL.sy);
+            ctx.lineTo(archLT.sx, archLT.sy);
+            ctx.stroke();
+
+            ctx.lineWidth = Math.max(2, archR.scale * 4);
+            ctx.beginPath();
+            ctx.moveTo(archR.sx, archR.sy);
+            ctx.lineTo(archRT.sx, archRT.sy);
+            ctx.stroke();
+
+            // Banner Beam
+            ctx.fillStyle = '#141210';
+            ctx.strokeStyle = '#C9A86A';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(archLT.sx, archLT.sy);
+            ctx.lineTo(archRT.sx, archRT.sy);
+            ctx.lineTo(archRT.sx, archRT.sy + Math.max(8, archR.scale * 14));
+            ctx.lineTo(archLT.sx, archLT.sy + Math.max(8, archL.scale * 14));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          },
+        });
+      }
+
+      // 3D Trackside Trees
+      SCENERY_TREES.forEach((tree) => {
+        const p = project(tree.x, 0, tree.y);
+        if (!p || p.depth > 520) return;
+        renderables.push({
+          depth: p.depth,
+          draw: () => {
+            const s = p.scale * tree.scale;
+            // Trunk
+            ctx.fillStyle = '#5C4033';
+            ctx.fillRect(p.sx - 3 * s, p.sy - 18 * s, 6 * s, 18 * s);
+            // Layered Pine Canopy
+            ctx.fillStyle = '#15803D';
+            ctx.beginPath();
+            ctx.moveTo(p.sx, p.sy - 46 * s);
+            ctx.lineTo(p.sx - 16 * s, p.sy - 14 * s);
+            ctx.lineTo(p.sx + 16 * s, p.sy - 14 * s);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#22C55E';
+            ctx.beginPath();
+            ctx.moveTo(p.sx, p.sy - 52 * s);
+            ctx.lineTo(p.sx - 12 * s, p.sy - 26 * s);
+            ctx.lineTo(p.sx + 12 * s, p.sy - 26 * s);
+            ctx.closePath();
+            ctx.fill();
+          },
+        });
       });
 
-      // 8. Bananas on Track
+      // Bobbing 3D Item Boxes
+      ITEM_BOXES.forEach((box, i) => {
+        const bob = 10 + Math.sin(now / 250 + i) * 3;
+        const p = project(box.x, bob, box.y);
+        if (!p) return;
+        renderables.push({
+          depth: p.depth,
+          draw: () => {
+            const sz = Math.max(8, p.scale * 16);
+            ctx.fillStyle = '#F59E0B';
+            ctx.strokeStyle = '#FEF3C7';
+            ctx.lineWidth = Math.max(1.5, p.scale * 1.5);
+            ctx.beginPath();
+            ctx.roundRect(p.sx - sz / 2, p.sy - sz / 2, sz, sz, sz * 0.22);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#111111';
+            ctx.font = `900 ${Math.max(8, Math.round(sz * 0.65))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('?', p.sx, p.sy + sz * 0.22);
+          },
+        });
+      });
+
+      // 3D Bananas
       bananasRef.current.forEach((b) => {
-        ctx.font = '20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🍌', b.x, b.y + 7);
+        const p = project(b.x, 5, b.y);
+        if (!p) return;
+        renderables.push({
+          depth: p.depth,
+          draw: () => {
+            const sz = Math.max(10, Math.round(p.scale * 18));
+            ctx.font = `${sz}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('🍌', p.sx, p.sy + sz * 0.3);
+          },
+        });
       });
 
-      // 9. Draw Karts + Family Avatars
+      // 3D Karts + Family Avatars
       racersRef.current.forEach((r) => {
-        ctx.save();
-        ctx.translate(r.x, r.y);
+        const p = project(r.x, 0, r.y);
+        if (!p) return;
+        renderables.push({
+          depth: p.depth,
+          draw: () => {
+            const s = p.scale;
+            const kartW = 28 * s;
+            const kartH = 14 * s;
 
-        // Shield Aura
-        if (r.shieldTimer > 0) {
+            // Ground Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.beginPath();
+            ctx.ellipse(p.sx, p.sy + 2 * s, kartW * 0.72, kartH * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rear Tires
+            ctx.fillStyle = '#09090B';
+            ctx.beginPath();
+            ctx.roundRect(p.sx - kartW * 0.62, p.sy - kartH * 0.75, 7 * s, 11 * s, 2 * s);
+            ctx.roundRect(p.sx + kartW * 0.62 - 7 * s, p.sy - kartH * 0.75, 7 * s, 11 * s, 2 * s);
+            ctx.fill();
+
+            // Kart Chassis
+            ctx.fillStyle = r.color;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(1.2, 1.4 * s);
+            ctx.beginPath();
+            ctx.roundRect(p.sx - kartW * 0.5, p.sy - kartH * 1.05, kartW, kartH * 0.85, 5 * s);
+            ctx.fill();
+            ctx.stroke();
+
+            // Rear Spoiler / Exhaust Glow
+            if (r.boostTimer > 0) {
+              ctx.fillStyle = '#FF4D00';
+              ctx.beginPath();
+              ctx.arc(p.sx - 6 * s, p.sy - 4 * s, (4 + Math.random() * 3) * s, 0, Math.PI * 2);
+              ctx.arc(p.sx + 6 * s, p.sy - 4 * s, (4 + Math.random() * 3) * s, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Family Avatar Driver Head
+            const headR = Math.max(7, 12 * s);
+            const headY = p.sy - kartH * 1.35 - headR * 0.45;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.sx, headY, headR, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+
+            const img = avatarImagesRef.current[r.id];
+            if (img && img.complete && img.naturalWidth > 0) {
+              ctx.drawImage(img, p.sx - headR, headY - headR, headR * 2, headR * 2);
+            } else {
+              ctx.fillStyle = '#1C1C2E';
+              ctx.fillRect(p.sx - headR, headY - headR, headR * 2, headR * 2);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = `bold ${Math.max(8, Math.round(headR))}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.fillText(r.name[0] || 'M', p.sx, headY + headR * 0.35);
+            }
+            ctx.restore();
+
+            // Avatar Ring
+            ctx.beginPath();
+            ctx.arc(p.sx, headY, headR, 0, Math.PI * 2);
+            ctx.strokeStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
+            ctx.lineWidth = Math.max(1.5, 1.8 * s);
+            ctx.stroke();
+
+            // Star Shield Bubble
+            if (r.shieldTimer > 0) {
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy - kartH, 24 * s, 0, Math.PI * 2);
+              ctx.strokeStyle = '#42D4D4';
+              ctx.lineWidth = Math.max(2, 2.5 * s);
+              ctx.stroke();
+            }
+
+            // Floating Name Tag
+            if (p.depth < 340) {
+              const fontSize = Math.max(9, Math.min(13, Math.round(10 * s)));
+              ctx.font = `bold ${fontSize}px sans-serif`;
+              ctx.textAlign = 'center';
+              const tagW = Math.max(40, ctx.measureText(r.name).width + 12);
+              ctx.fillStyle = 'rgba(0,0,0,0.68)';
+              ctx.beginPath();
+              ctx.roundRect(p.sx - tagW / 2, headY - headR - fontSize - 8, tagW, fontSize + 5, 4);
+              ctx.fill();
+              ctx.fillStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
+              ctx.fillText(r.name.slice(0, 10), p.sx, headY - headR - 6);
+            }
+          },
+        });
+      });
+
+      // Sort farthest -> closest and draw
+      renderables.sort((a, b) => b.depth - a.depth);
+      renderables.forEach((item) => item.draw());
+
+      // 5. BOOST SPEED LINES OVERLAY
+      if (myKart.boostTimer > 0) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2 + (now % 200) * 0.005;
           ctx.beginPath();
-          ctx.arc(0, 0, 26, 0, Math.PI * 2);
-          ctx.strokeStyle = '#42D4D4';
-          ctx.lineWidth = 3;
+          ctx.moveTo(CANVAS_W / 2 + Math.cos(ang) * 260, CANVAS_H / 2 + Math.sin(ang) * 180);
+          ctx.lineTo(CANVAS_W / 2 + Math.cos(ang) * 440, CANVAS_H / 2 + Math.sin(ang) * 300);
           ctx.stroke();
         }
+      }
 
-        // Kart Chassis (rotated to heading)
-        ctx.save();
-        ctx.rotate(r.angle);
+      // 6. CORNER RADAR MINI-MAP
+      const mapX = CANVAS_W - 118;
+      const mapY = 16;
+      const mapW = 102;
+      const mapH = 68;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(mapX, mapY, mapW, mapH, 12);
+      ctx.fill();
+      ctx.stroke();
 
-        // Boost flames
-        if (r.boostTimer > 0) {
-          ctx.fillStyle = '#FF4D00';
-          ctx.beginPath();
-          ctx.moveTo(-18, -6);
-          ctx.lineTo(-32 - Math.random() * 8, 0);
-          ctx.lineTo(-18, 6);
-          ctx.fill();
-        }
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(mapX + mapW / 2, mapY + mapH / 2, 36, 22, 0, 0, Math.PI * 2);
+      ctx.stroke();
 
-        // Wheels
-        ctx.fillStyle = '#09090B';
-        ctx.fillRect(-14, -15, 9, 5);
-        ctx.fillRect(6, -15, 9, 5);
-        ctx.fillRect(-14, 10, 9, 5);
-        ctx.fillRect(6, 10, 9, 5);
-
-        // Body
-        ctx.fillStyle = r.color;
+      racersRef.current.forEach((r) => {
+        const rx = mapX + (r.x / 800) * mapW;
+        const ry = mapY + (r.y / 520) * mapH;
+        ctx.fillStyle = r.id === myId ? '#FACC15' : r.color;
         ctx.beginPath();
-        ctx.roundRect(-18, -12, 36, 24, 8);
+        ctx.arc(rx, ry, r.id === myId ? 4 : 3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-
-        // Upright Circular Family Avatar on Top of Kart
-        const avatarRadius = 13;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, avatarRadius, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.clip();
-
-        const img = avatarImagesRef.current[r.id];
-        if (img && img.complete && img.naturalWidth > 0) {
-          ctx.drawImage(img, -avatarRadius, -avatarRadius, avatarRadius * 2, avatarRadius * 2);
-        } else {
-          ctx.fillStyle = '#1C1C2E';
-          ctx.fillRect(-avatarRadius, -avatarRadius, avatarRadius * 2, avatarRadius * 2);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.font = 'bold 12px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(r.name[0] || 'M', 0, 4);
-        }
-        ctx.restore();
-
-        // Avatar Ring
-        ctx.beginPath();
-        ctx.arc(0, 0, avatarRadius, 0, Math.PI * 2);
-        ctx.strokeStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Name Tag
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.beginPath();
-        ctx.roundRect(-24, -30, 48, 13, 4);
-        ctx.fill();
-        ctx.fillStyle = r.id === myId ? '#FACC15' : '#FFFFFF';
-        ctx.font = 'bold 9px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(r.name.slice(0, 8), 0, -21);
-
-        ctx.restore();
       });
     };
 
@@ -806,7 +1080,8 @@ export default function MillerKartGame({
     return () => cancelAnimationFrame(animId);
   }, [mode, countdown, isMultiplayer, isHost, userId]);
 
-  const placeSuffix = (n: number) => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+  const placeSuffix = (n: number) =>
+    n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
 
   // MENU SCREEN
   if (mode === 'menu') {
@@ -814,18 +1089,17 @@ export default function MillerKartGame({
       <div className="space-y-6">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-1.5 bg-[#ff4d00]/10 border border-[#ff4d00]/25 text-[#ff4d00] text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
-            <Flag size={11} /> Live Multiplayer Racing
+            <Flag size={11} /> Live 3D Multiplayer Racing
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-            Millerites Kart
+            Millerites Kart 3D
           </h2>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Race 3 laps around the Grand Prix with your family avatars, boost pads, and Mario Kart items!
+            Race 3 laps in 3D with your family avatars, boost pads, and Mario Kart items!
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Solo vs Family Bots */}
           <button
             type="button"
             onClick={startSoloRace}
@@ -835,14 +1109,13 @@ export default function MillerKartGame({
               <Bot size={22} />
             </div>
             <div>
-              <h3 className="text-lg font-black">Quick Race</h3>
+              <h3 className="text-lg font-black">Quick 3D Race</h3>
               <p className="text-xs text-white/65 mt-1">
                 Jump right in against 3 family AI racers.
               </p>
             </div>
           </button>
 
-          {/* Create Live Family Room */}
           <button
             type="button"
             onClick={() => connectToRoom(generateRoomCode(), true)}
@@ -860,7 +1133,6 @@ export default function MillerKartGame({
           </button>
         </div>
 
-        {/* Join Existing Room */}
         <div className="p-5 rounded-3xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center gap-3">
           <input
             type="text"
@@ -952,7 +1224,7 @@ export default function MillerKartGame({
               onClick={handleHostStartMultiplayer}
               className="px-8 py-3 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg"
             >
-              <Play size={15} /> Start Race
+              <Play size={15} /> Start 3D Race
             </button>
           ) : (
             <span className="text-xs font-bold text-slate-500 animate-pulse">
@@ -993,11 +1265,14 @@ export default function MillerKartGame({
                   )}
                 </div>
                 <span className="text-sm font-bold text-slate-900">
-                  {r.name} {r.isBot && <span className="text-[10px] text-slate-400">(AI)</span>}
+                  {r.name}{' '}
+                  {r.isBot && <span className="text-[10px] text-slate-400">(AI)</span>}
                 </span>
               </div>
               <span className="text-xs font-bold text-slate-500">
-                {r.finishTime ? `${(r.finishTime / 1000).toFixed(1)}s` : `Lap ${Math.min(TOTAL_LAPS, r.lap)}`}
+                {r.finishTime
+                  ? `${(r.finishTime / 1000).toFixed(1)}s`
+                  : `Lap ${Math.min(TOTAL_LAPS, r.lap)}`}
               </span>
             </div>
           ))}
@@ -1016,14 +1291,16 @@ export default function MillerKartGame({
     );
   }
 
-  // LIVE RACING SCREEN
+  // LIVE 3D RACING SCREEN
   return (
     <div className="space-y-4 select-none">
       {/* HUD BAR */}
       <div className="flex items-center justify-between gap-2 bg-[#141210] text-white px-4 py-3 rounded-2xl">
         <div className="flex items-center gap-4">
           <div>
-            <p className="text-[9px] uppercase tracking-widest text-white/50 font-bold">Position</p>
+            <p className="text-[9px] uppercase tracking-widest text-white/50 font-bold">
+              Position
+            </p>
             <p className="text-lg font-black text-amber-400 leading-none">
               {hudState.place}
               <span className="text-xs">{placeSuffix(hudState.place)}</span>
@@ -1038,7 +1315,6 @@ export default function MillerKartGame({
           </div>
         </div>
 
-        {/* Active Item Slot */}
         <button
           type="button"
           onClick={useMyItem}
@@ -1062,8 +1338,8 @@ export default function MillerKartGame({
         </button>
       </div>
 
-      {/* TRACK CANVAS */}
-      <div className="relative rounded-3xl overflow-hidden border-4 border-slate-900 shadow-2xl bg-[#1E3A2F]">
+      {/* 3D TRACK VIEWPORT */}
+      <div className="relative rounded-3xl overflow-hidden border-4 border-slate-900 shadow-2xl bg-[#0F172A]">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -1071,7 +1347,6 @@ export default function MillerKartGame({
           className="w-full h-auto block"
         />
 
-        {/* 3-2-1-GO OVERLAY */}
         {countdown !== null && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/35 backdrop-blur-[2px] pointer-events-none">
             <span className="text-6xl sm:text-7xl font-black text-amber-400 drop-shadow-[0_6px_20px_rgba(0,0,0,0.8)] animate-bounce">
@@ -1080,7 +1355,6 @@ export default function MillerKartGame({
           </div>
         )}
 
-        {/* ZAP / EVENT BANNER */}
         {hudState.banner && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-[#ff4d00] text-white text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full shadow-xl">
             {hudState.banner}
@@ -1118,7 +1392,9 @@ export default function MillerKartGame({
               : 'bg-slate-200 text-slate-400'
           }`}
         >
-          <span className="text-xl">{hudState.item ? ITEM_META[hudState.item].emoji : '❓'}</span>
+          <span className="text-xl">
+            {hudState.item ? ITEM_META[hudState.item].emoji : '❓'}
+          </span>
           <span className="text-[10px] mt-0.5">Use Item</span>
         </button>
 
