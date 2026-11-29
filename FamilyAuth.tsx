@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { Sparkles, ArrowRight, Lock, Mail, User, KeyRound } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-const supabase = (supabaseUrl && supabaseAnonKey) ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const supabase = (supabaseUrl && supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true }
+    })
+  : null;
 
 // Change this to whatever secret word you want to text your family
 const FAMILY_PASSCODE = 'MILLER2026';
@@ -23,6 +27,23 @@ export default function FamilyAuth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passcode, setPasscode] = useState('');
+  const [stayLoggedIn, setStayLoggedIn] = useState(true);
+
+  const getRedirectTarget = () => {
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    return redirect && redirect.startsWith('/') ? redirect : '/hub';
+  };
+
+  // If already signed in, skip the auth screen and go straight to the target
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        navigate(getRedirectTarget(), { replace: true });
+      }
+    });
+  }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,6 +51,8 @@ export default function FamilyAuth() {
     setErrorMsg('');
     setSuccessMsg('');
     setIsLoading(true);
+
+    const redirectTo = getRedirectTarget();
 
     try {
       if (isSignUp) {
@@ -70,7 +93,8 @@ export default function FamilyAuth() {
 
         // 4. Route straight to Hub if auto-confirmed, otherwise prompt to check email
         if (data.session) {
-          navigate('/hub');
+          localStorage.removeItem('millerites_temp_session');
+          navigate(redirectTo, { replace: true });
         } else {
           setSuccessMsg('Account created! Check your email to confirm, then sign in.');
           setIsSignUp(false);
@@ -82,7 +106,15 @@ export default function FamilyAuth() {
           password
         });
         if (error) throw error;
-        navigate('/hub');
+
+        if (stayLoggedIn) {
+          localStorage.removeItem('millerites_temp_session');
+        } else {
+          localStorage.setItem('millerites_temp_session', 'true');
+          sessionStorage.setItem('millerites_active_tab', 'true');
+        }
+
+        navigate(redirectTo, { replace: true });
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Something went wrong. Please try again.');
@@ -204,6 +236,20 @@ export default function FamilyAuth() {
                 />
               </div>
             </div>
+
+            {!isSignUp && (
+              <label className="flex items-center gap-2.5 cursor-pointer select-none px-1 pt-0.5">
+                <input
+                  type="checkbox"
+                  checked={stayLoggedIn}
+                  onChange={(e) => setStayLoggedIn(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#ff4d00] cursor-pointer"
+                />
+                <span className="text-xs font-semibold text-slate-600">
+                  Keep me signed in
+                </span>
+              </label>
+            )}
 
             {isSignUp && (
               <div>
