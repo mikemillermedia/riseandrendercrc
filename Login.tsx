@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { 
@@ -8,7 +8,11 @@ import {
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-const supabase = (supabaseUrl && supabaseAnonKey) ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const supabase = (supabaseUrl && supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true }
+    })
+  : null;
 
 export default function Login() {
   const navigate = useNavigate();
@@ -22,6 +26,23 @@ export default function Login() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Preserve notification deep-link target (e.g. /hub?tab=dms or /hub?chess=123)
+  const getRedirectTarget = () => {
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    return redirect && redirect.startsWith('/') ? redirect : '/hub';
+  };
+
+  // If already logged in, skip the sign-in screen and go straight to the target
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        navigate(getRedirectTarget(), { replace: true });
+      }
+    });
+  }, [navigate]);
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -33,6 +54,7 @@ export default function Login() {
     }
 
     setIsLoading(true);
+    const redirectTo = getRedirectTarget();
 
     try {
       if (isSignUp) {
@@ -62,7 +84,7 @@ export default function Login() {
           });
 
           setSuccessMessage("Account created successfully! Logging you into the Sanctuary...");
-          setTimeout(() => navigate('/hub'), 1500);
+          setTimeout(() => navigate(redirectTo, { replace: true }), 1500);
         }
       } else {
         // Sign In Flow
@@ -72,7 +94,7 @@ export default function Login() {
         });
 
         if (error) throw error;
-        navigate('/hub');
+        navigate(redirectTo, { replace: true });
       }
     } catch (err: any) {
       setErrorMessage(err.message || "An authentication error occurred.");
@@ -82,10 +104,8 @@ export default function Login() {
   };
 
   return (
-    // FIXED: Changed min-h-screen to min-h-[100dvh] and overflow-hidden to overflow-x-hidden
     <div className="min-h-[100dvh] bg-[#050505] text-[#F5F5F0] font-sans flex flex-col justify-between relative overflow-x-hidden">
       
-      {/* FIXED: Reduced blur on mobile, added transform-gpu to prevent iOS Safari crashes */}
       <div className="absolute top-0 left-0 md:left-1/4 w-[300px] md:w-[500px] h-[300px] md:h-[500px] bg-[#ff4d00]/10 rounded-full blur-[80px] md:blur-[150px] pointer-events-none transform-gpu" />
       <div className="absolute bottom-0 right-0 md:right-1/4 w-[300px] md:w-[500px] h-[300px] md:h-[500px] bg-[#ff4d00]/5 rounded-full blur-[80px] md:blur-[150px] pointer-events-none transform-gpu" />
 
@@ -108,7 +128,6 @@ export default function Login() {
       </header>
 
       {/* MAIN CONTENT GRID */}
-      {/* FIXED: Added py-10 so top/bottom content doesn't hit the edges on scroll */}
       <main className="flex-1 flex items-center justify-center p-5 py-10 md:p-10 relative z-10 my-auto">
         <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-16 items-center">
           
@@ -130,7 +149,7 @@ export default function Login() {
             {/* ECOSYSTEM FEATURES */}
             <div className="space-y-4 pt-2">
               
-              {/* Feature 1: Asset Vault (Included for Everyone) */}
+              {/* Feature 1: Asset Vault */}
               <div className="bg-[#111] border border-white/10 rounded-2xl p-4 sm:p-5 flex items-start gap-4 hover:border-[#ff4d00]/30 transition-colors">
                 <div className="p-3 rounded-xl bg-[#ff4d00]/10 border border-[#ff4d00]/20 text-[#ff4d00] shrink-0">
                   <FolderDown size={20} />
