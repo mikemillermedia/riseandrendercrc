@@ -17,6 +17,7 @@ import TriviaGame from './TriviaGame';
 import DominoesGame from './DominoesGame';
 import SpadesGame from './SpadesGame';
 import BlackCardRevoked from './BlackCardRevoked';
+import MillerKartGame from './MillerKartGame';
 
 interface GamesHubProps {
   supabase: any;
@@ -28,6 +29,7 @@ interface GamesHubProps {
 
 type GameKey =
   | 'chess'
+  | 'kart'
   | 'connect4'
   | 'checkers'
   | 'battleship'
@@ -41,6 +43,7 @@ type GameKey =
 const GAME_LABELS: Record<string, string> = {
   all: 'All Games',
   chess: '3D Chess',
+  kart: 'Millerites Kart',
   connect4: '3D Connect 4',
   checkers: '3D Checkers',
   battleship: 'Battleship',
@@ -61,6 +64,7 @@ const ARCADE_CATALOG: {
   dark?: boolean;
 }[] = [
   { key: 'chess', title: '3D Chess', emoji: '👑', tag: 'Live 3D', desc: 'Hand-carved marble terrace chess vs. AI, family, or SMS invite.', dark: true },
+  { key: 'kart', title: 'Millerites Kart', emoji: '🏎️', tag: 'Live 4P', desc: 'Race 3 laps with family avatars, boost pads & Mario Kart items!', dark: true },
   { key: 'black_card', title: 'Black Card Revoked', emoji: '🃏', tag: 'Party', desc: 'Correct Answer & Majority Rules culture cards. Hit 0 and get REVOKED.', dark: true },
   { key: 'connect4', title: '3D Connect 4', emoji: '🔴', tag: 'Live 3D', desc: 'Drop discs in 3D to connect 4 in a row.' },
   { key: 'checkers', title: '3D Checkers', emoji: '⚫', tag: 'Live 3D', desc: 'Jump opponent pieces and crown your Kings.' },
@@ -208,7 +212,7 @@ export default function GamesHub({
   };
 
   const availableTypes = Array.from(
-    new Set(['all', 'chess', ...scores.map((s) => s.game_type)])
+    new Set(['all', 'chess', 'kart', ...scores.map((s) => s.game_type)])
   );
 
   const leaderboard = (() => {
@@ -288,6 +292,9 @@ export default function GamesHub({
         </button>
 
         <div className="bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[32px] p-5 sm:p-7">
+          {selectedGame === 'kart' && (
+            <MillerKartGame supabase={supabase} userId={userId} familyMembers={familyMembers} />
+          )}
           {selectedGame === 'connect4' && (
             <Connect4Game supabase={supabase} userId={userId} familyMembers={familyMembers} />
           )}
@@ -328,7 +335,7 @@ export default function GamesHub({
           Family Games
         </h1>
         <p className="text-slate-500 text-xs font-medium mt-1">
-          10 live games — challenge a family avatar below or pick a game from the arcade.
+          11 live games — challenge a family avatar below or pick a game from the arcade.
         </p>
       </div>
 
@@ -452,7 +459,7 @@ export default function GamesHub({
         </div>
       </div>
 
-      {/* ALL 10 ARCADE GAMES GRID */}
+      {/* ALL 11 ARCADE GAMES GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {ARCADE_CATALOG.map((g) => {
           const wins = getMyWins(g.key);
@@ -532,7 +539,54 @@ export default function GamesHub({
             );
           }
 
-          // 2. BRANDED BLACK CARD REVOKED CARD (Fourth Edition)
+          // 2. BRANDED MILLERITES KART CARD (Grand Prix Edition)
+          if (g.key === 'kart') {
+            return (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => {
+                  setLaunchGameId(null);
+                  setSelectedGame('kart');
+                }}
+                className="text-left group bg-gradient-to-br from-[#1C1C2E] via-[#1b1f3b] to-[#2b1410] hover:brightness-110 text-white rounded-[28px] p-5 border border-[#ff4d00]/45 shadow-xl relative overflow-hidden hover:scale-[1.01] transition-all flex flex-col justify-between"
+              >
+                <div className="absolute -right-8 -top-8 w-36 h-36 bg-[#ff4d00]/25 rounded-full blur-3xl pointer-events-none" />
+
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <span className="w-10 h-10 rounded-2xl bg-[#ff4d00]/20 border border-[#ff4d00]/40 flex items-center justify-center text-lg shadow-inner">
+                      🏎️
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {wins > 0 && (
+                        <span className="text-[9px] font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full">
+                          🏆 {wins}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 bg-[#ff4d00] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                        {g.tag}
+                      </span>
+                    </div>
+                  </div>
+                  <h2 className="text-xl font-black tracking-tight text-white mb-1">
+                    Millerites <span className="text-[#ff4d00]">Kart</span>
+                  </h2>
+                  <p className="text-xs leading-relaxed text-white/70 mb-4">{g.desc}</p>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between pt-3 border-t border-white/15">
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-400 group-hover:translate-x-1 transition-transform">
+                    Start Engines →
+                  </span>
+                  <span className="text-sm">🏁</span>
+                </div>
+              </button>
+            );
+          }
+
+          // 3. BRANDED BLACK CARD REVOKED CARD (Fourth Edition)
           if (g.key === 'black_card') {
             return (
               <button
@@ -604,7 +658,7 @@ export default function GamesHub({
             );
           }
 
-          // 3. STANDARD ARCADE CARDS
+          // 4. STANDARD ARCADE CARDS
           return (
             <button
               key={g.key}
