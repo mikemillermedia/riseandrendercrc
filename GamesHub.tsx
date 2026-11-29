@@ -161,6 +161,15 @@ export default function GamesHub({
   const getArcadeAvatar = (member?: any) =>
     member?.arcade_avatar_url || member?.avatar_url || null;
 
+  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>, member?: any) => {
+    const img = e.currentTarget;
+    if (member?.avatar_url && img.src !== member.avatar_url) {
+      img.src = member.avatar_url;
+    } else {
+      img.style.display = 'none';
+    }
+  };
+
   const getMyWins = (gameType: string) =>
     scores.find((s) => s.user_id === userId && s.game_type === gameType)?.wins || 0;
 
@@ -365,18 +374,19 @@ export default function GamesHub({
 
                 <div className="relative mb-2">
                   <div
-                    className={`w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center text-lg font-black shadow-md ${
+                    className={`w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center text-lg font-black transition-all duration-300 ${
                       activeMatch
-                        ? 'ring-2 ring-[#ff4d00] ring-offset-2 ring-offset-white'
+                        ? 'ring-2 ring-[#ff4d00] ring-offset-2 ring-offset-white shadow-[0_0_16px_rgba(255,77,0,0.55)]'
                         : isOnline
-                        ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white'
-                        : 'ring-2 ring-slate-200'
+                        ? 'ring-2 ring-[#10B981] ring-offset-2 ring-offset-white shadow-[0_0_14px_rgba(16,185,129,0.55)]'
+                        : 'ring-2 ring-slate-200 shadow-md'
                     } bg-slate-200 text-slate-700`}
                   >
                     {avatarSrc ? (
                       <img
                         src={avatarSrc}
                         alt={member.first_name || 'Family'}
+                        onError={(e) => handleAvatarError(e, member)}
                         className="w-full h-full object-cover object-top"
                       />
                     ) : (
@@ -389,7 +399,7 @@ export default function GamesHub({
                   {(activeMatch || isOnline) && (
                     <span
                       className={`absolute -top-1 -left-1 w-3 h-3 rounded-full ring-2 ring-white ${
-                        activeMatch ? 'bg-[#ff4d00] animate-pulse' : 'bg-emerald-500'
+                        activeMatch ? 'bg-[#ff4d00] animate-pulse' : 'bg-[#10B981]'
                       }`}
                     />
                   )}
@@ -680,6 +690,7 @@ export default function GamesHub({
                         <img
                           src={avatarSrc}
                           alt={member?.first_name || 'Family'}
+                          onError={(e) => handleAvatarError(e, member)}
                           className="w-full h-full object-cover object-top"
                         />
                       ) : (
