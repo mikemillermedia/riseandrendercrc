@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Gamepad2,
   ArrowLeft,
@@ -6,6 +6,11 @@ import {
   Swords,
   Eye,
   Users,
+  ExternalLink,
+  Copy,
+  Check,
+  Sparkles,
+  Radio,
 } from 'lucide-react';
 import ChessGame from './ChessGame';
 import Connect4Game from './Connect4Game';
@@ -75,6 +80,159 @@ const ARCADE_CATALOG: {
   { key: 'battleship', title: 'Battleship', emoji: '🚢', tag: 'Live 1v1', desc: 'Hunt and sink the enemy fleet on an 8x8 ocean grid.' },
   { key: 'wordle', title: 'Millerites Wordle', emoji: '🟩', tag: 'Daily', desc: 'Guess the family 5-letter word of the day.' },
 ];
+
+// Built-in Smash Karts Quick-Launch & Live Family Room Code Board
+function SmashKartsCard({
+  supabase,
+  userName = 'A Millerite',
+}: {
+  supabase: any;
+  userName?: string;
+}) {
+  const [roomCode, setRoomCode] = useState('');
+  const [liveCode, setLiveCode] = useState<{
+    code: string;
+    host: string;
+    updatedAt: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const channelRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    const channel = supabase.channel('millerites-smash-karts', {
+      config: { broadcast: { self: true } },
+    });
+
+    channel
+      .on('broadcast', { event: 'room_code' }, ({ payload }: any) => {
+        setLiveCode(payload);
+      })
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase]);
+
+  const postRoomCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = roomCode.trim();
+    if (!cleaned) return;
+
+    const payload = {
+      code: cleaned,
+      host: userName,
+      updatedAt: new Date().toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    };
+
+    setLiveCode(payload);
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'room_code',
+      payload,
+    });
+    setRoomCode('');
+  };
+
+  const copyCode = async () => {
+    if (!liveCode?.code) return;
+    await navigator.clipboard.writeText(liveCode.code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="rounded-[32px] bg-gradient-to-br from-[#1C1C2E] via-[#171726] to-[#10101A] border border-white/10 p-5 sm:p-6 text-white shadow-2xl space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-300 text-[10px] font-black uppercase tracking-wider">
+            <Sparkles size={11} /> Live Multiplayer
+          </span>
+          <h2 className="text-xl font-black tracking-tight mt-2">
+            Smash Karts 🏎️💥
+          </h2>
+          <p className="text-xs text-white/60 mt-0.5">
+            Free 3D kart battle arena with private family rooms.
+          </p>
+        </div>
+
+        <a
+          href="https://smashkarts.io/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#D4B06A] hover:bg-[#e0bf7e] text-[#141210] text-xs font-black uppercase tracking-wider shadow-lg transition active:scale-95"
+        >
+          Launch <ExternalLink size={14} />
+        </a>
+      </div>
+
+      {liveCode ? (
+        <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/30 p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+              <Radio size={12} className="animate-pulse" />
+              Active Family Room • {liveCode.host} ({liveCode.updatedAt})
+            </p>
+            <p className="text-lg font-black tracking-widest text-white truncate mt-0.5">
+              {liveCode.code}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyCode}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-400 text-[#141210] text-xs font-black transition active:scale-95"
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? 'Copied!' : 'Copy'}
+          </button>
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-white/[0.04] border border-white/5 px-3.5 py-2.5 text-xs text-white/50 flex items-center gap-2">
+          <Users size={14} className="text-white/40 shrink-0" />
+          No active room code yet. Host a private match and post the code below!
+        </div>
+      )}
+
+      <form onSubmit={postRoomCode} className="flex gap-2">
+        <input
+          type="text"
+          value={roomCode}
+          onChange={(e) => setRoomCode(e.target.value)}
+          placeholder="Paste Smash Karts room code..."
+          className="flex-1 bg-white/[0.07] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#D4B06A]"
+        />
+        <button
+          type="submit"
+          className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition"
+        >
+          Share
+        </button>
+      </form>
+
+      <div className="grid grid-cols-3 gap-2 pt-1 text-[10px] text-white/60">
+        <div className="rounded-xl bg-white/[0.04] p-2">
+          <span className="font-black text-amber-300 block">1. Host</span>
+          Tap <b>Play</b> → <b>Private</b> → <b>Create</b>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] p-2">
+          <span className="font-black text-amber-300 block">2. Share</span>
+          Paste the room code above
+        </div>
+        <div className="rounded-xl bg-white/[0.04] p-2">
+          <span className="font-black text-amber-300 block">3. Join</span>
+          Tap <b>Copy</b> → <b>Launch</b> → <b>Join</b>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function GamesHub({
   supabase,
@@ -161,6 +319,7 @@ export default function GamesHub({
   }, [supabase, userId]);
 
   const getMember = (id?: string | null) => familyMembers.find((m) => m.id === id);
+  const currentUserName = getMember(userId)?.first_name || 'A Millerite';
 
   const getArcadeAvatar = (member?: any) =>
     member?.arcade_avatar_url || member?.avatar_url || null;
@@ -335,7 +494,7 @@ export default function GamesHub({
           Family Games
         </h1>
         <p className="text-slate-500 text-xs font-medium mt-1">
-          11 live games — challenge a family avatar below or pick a game from the arcade.
+          12 live games — challenge a family avatar below, launch a Smash Karts room, or pick from the arcade.
         </p>
       </div>
 
@@ -458,6 +617,9 @@ export default function GamesHub({
           })}
         </div>
       </div>
+
+      {/* SMASH KARTS QUICK-LAUNCH & FAMILY ROOM CODE BOARD */}
+      <SmashKartsCard supabase={supabase} userName={currentUserName} />
 
       {/* ALL 11 ARCADE GAMES GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
