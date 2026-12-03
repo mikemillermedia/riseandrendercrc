@@ -1,409 +1,422 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Radio, Mic, Volume2, VolumeX, X, Play, Square, Loader2 } from 'lucide-react';
+import {
+  Mic,
+  Play,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+  Radio,
+  Trash2,
+  RotateCcw,
+} from 'lucide-react';
 
 interface WalkieTalkieBarProps {
   supabase: any;
   userId: string | null;
-  profile: any;
   familyMembers: any[];
 }
+
+interface WalkieMessage {
+  id: string;
+  user_id: string;
+  audio_url: string;
+  storage_path?: string | null;
+  duration_seconds: number;
+  created_at: string;
+}
+
+// Match these to your Supabase table & storage bucket names
+const WALKIE_TABLE = 'walkie_messages';
+const WALKIE_BUCKET = 'walkie-audio';
 
 export default function WalkieTalkieBar({
   supabase,
   userId,
-  profile,
   familyMembers,
 }: WalkieTalkieBarProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [isRadioOn, setIsRadioOn] = useState(false); // Unlocks auto-play on mobile
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [messages, setMessages] = useState<WalkieMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [activeSpeaker, setActiveSpeaker] = useState<{ id: string; name: string } | null>(null);
-  const [messages, setMessages] = useState<any[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [statusText, setStatusText] = useState(
+    'Live — incoming voice plays automatically'
+  );
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const audioChunksRef = useRef<Blob[]>([]);
   const recordStartRef = useRef<number>(0);
-  const channelRef = useRef<any>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const autoPlayRef = useRef(autoPlay);
 
-  const getMember = (id: string) => familyMembers.find((m) => m.id === id);
+  useEffect(() => {
+    autoPlayRef.current = autoPlay;
+  }, [autoPlay]);
 
-  // Fetch last 10 voice drops
-  const fetchRecentMessages = async () => {
+  // Load recent voice notes & subscribe to live INSERT + DELETE
+  useEffect(() => {
     if (!supabase) return;
-    const { data } = await supabase
-      .from('walkie_talkie_messages')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10);
-    if (data) setMessages(data);
-  };
 
-  useEffect(() => {
-    fetchRecentMessages();
-  }, [supabase]);
+    const loadMessages = async () => {
+      const { data, error } = await supabase
+        .from(WALKIE_TABLE)
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(12);
 
-  // Realtime Broadcast for live "talking" state + instant audio delivery
-  useEffect(() => {
-    if (!supabase || !userId) return;
+      if (!error && data) {
+        setMessages(data);
+      }
+    };
 
-    const channel = supabase.channel('millerites-walkie-talkie', {
-      config: { broadcast: { self: false } },
-    });
+    loadMessages();
 
-    channel
-      .on('broadcast', { event: 'talking_start' }, ({ payload }: any) => {
-        setActiveSpeaker({ id: payload.userId, name: payload.name });
-      })
-      .on('broadcast', { event: 'talking_stop' }, () => {
-        setActiveSpeaker(null);
-      })
-      .on('broadcast', { event: 'new_voice' }, ({ payload }: any) => {
-        setActiveSpeaker(null);
-        setMessages((prev) => [payload.message, ...prev.slice(0, 9)]);
+    const channel = supabase
+      .channel('family-walkie-live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: WALKIE_TABLE },
+        (payload: any) => {
+          const newMsg = payload.new as WalkieMessage;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [newMsg, ...prev].slice(0, 12);
+          });
 
-        if (!isOpen) {
-          setUnreadCount((c) => c + 1);
+          // Auto-play incoming voice from other family members
+          if (newMsg.user_id !== userId && autoPlayRef.current) {
+            playAudio(newMsg);
+          }
         }
-
-        // Auto-play incoming voice if user has Radio toggled ON
-        if (isRadioOn && payload.message?.audio_url) {
-          playAudio(payload.message.id, payload.message.audio_url);
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: WALKIE_TABLE },
+        (payload: any) => {
+          setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
+          if (playingId === payload.old.id) {
+            audioPlayerRef.current?.pause();
+            setPlayingId(null);
+          }
         }
-      })
+      )
       .subscribe();
-
-    channelRef.current = channel;
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase, userId, isRadioOn, isOpen]);
+  }, [supabase, userId]);
 
-  const playAudio = (id: string, url: string) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-
-    if (playingId === id) {
+  const playAudio = (entry: WalkieMessage) => {
+    if (playingId === entry.id && audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
       setPlayingId(null);
       return;
     }
 
-    const audio = new Audio(url);
-    audioRef.current = audio;
-    setPlayingId(id);
-
-    audio.onended = () => {
-      setPlayingId(null);
-      audioRef.current = null;
-    };
-    audio.onerror = () => {
-      setPlayingId(null);
-      audioRef.current = null;
-    };
-
-    audio.play().catch(() => {
-      setPlayingId(null);
-    });
-  };
-
-  const getSupportedMimeType = () => {
-    const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
-    for (const type of types) {
-      if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) {
-        return type;
-      }
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
     }
-    return '';
+
+    const audio = new Audio(entry.audio_url);
+    audioPlayerRef.current = audio;
+    setPlayingId(entry.id);
+
+    audio.onended = () => setPlayingId(null);
+    audio.onerror = () => setPlayingId(null);
+    audio.play().catch(() => setPlayingId(null));
   };
 
-  const startTalking = async () => {
-    if (!supabase || !userId || isRecording || isUploading) return;
-
+  const startRecording = async () => {
+    if (isRecording || isUploading || !userId) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = getSupportedMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
-      chunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
       recordStartRef.current = Date.now();
 
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const durationSec = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-        const finalType = mimeType || 'audio/webm';
-        const blob = new Blob(chunksRef.current, { type: finalType });
+        const duration = Math.max(
+          1,
+          Math.round((Date.now() - recordStartRef.current) / 1000)
+        );
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
 
-        // Ignore accidental taps shorter than 0.4s
-        if (Date.now() - recordStartRef.current < 400 || blob.size < 500) {
-          channelRef.current?.send({
-            type: 'broadcast',
-            event: 'talking_stop',
-            payload: { userId },
-          });
+        if (blob.size < 800) {
+          setStatusText('Hold a little longer to record');
           return;
         }
 
-        setIsUploading(true);
-        try {
-          const ext = finalType.includes('mp4') ? 'm4a' : 'webm';
-          const filePath = `${userId}/${Date.now()}.${ext}`;
-
-          const { error: uploadError } = await supabase.storage
-            .from('walkie-talkie')
-            .upload(filePath, blob, { contentType: finalType });
-
-          if (uploadError) throw uploadError;
-
-          const { data: urlData } = supabase.storage
-            .from('walkie-talkie')
-            .getPublicUrl(filePath);
-
-          const { data: inserted, error: dbError } = await supabase
-            .from('walkie_talkie_messages')
-            .insert([
-              {
-                user_id: userId,
-                audio_url: urlData.publicUrl,
-                duration_sec: durationSec,
-              },
-            ])
-            .select()
-            .single();
-
-          if (dbError) throw dbError;
-
-          setMessages((prev) => [inserted, ...prev.slice(0, 9)]);
-
-          channelRef.current?.send({
-            type: 'broadcast',
-            event: 'new_voice',
-            payload: { message: inserted },
-          });
-        } catch (err: any) {
-          console.error('Walkie-talkie send error:', err);
-          alert('Could not send voice message: ' + err.message);
-        } finally {
-          setIsUploading(false);
-        }
+        await uploadVoiceNote(blob, duration);
       };
 
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecording(true);
-      setIsRadioOn(true); // Interacting unlocks audio playback
-
-      channelRef.current?.send({
-        type: 'broadcast',
-        event: 'talking_start',
-        payload: { userId, name: profile?.first_name || 'Family' },
-      });
+      setStatusText('Recording... release to send');
     } catch (err) {
-      alert('Microphone permission is needed to use the Walkie-Talkie.');
+      console.error('Mic access error:', err);
+      setStatusText('Microphone permission needed');
     }
   };
 
-  const stopTalking = () => {
+  const stopRecording = () => {
     if (!isRecording || !mediaRecorderRef.current) return;
-    setIsRecording(false);
     mediaRecorderRef.current.stop();
-    mediaRecorderRef.current = null;
+    setIsRecording(false);
   };
 
-  const formatShortTime = (iso: string) =>
+  const uploadVoiceNote = async (blob: Blob, duration: number) => {
+    if (!supabase || !userId) return;
+    setIsUploading(true);
+    setStatusText('Sending voice note...');
+
+    try {
+      const filePath = `${userId}/${Date.now()}.webm`;
+      const { error: uploadErr } = await supabase.storage
+        .from(WALKIE_BUCKET)
+        .upload(filePath, blob, { contentType: 'audio/webm' });
+
+      if (uploadErr) throw uploadErr;
+
+      const { data: urlData } = supabase.storage
+        .from(WALKIE_BUCKET)
+        .getPublicUrl(filePath);
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from(WALKIE_TABLE)
+        .insert([
+          {
+            user_id: userId,
+            audio_url: urlData.publicUrl,
+            storage_path: filePath,
+            duration_seconds: duration,
+          },
+        ])
+        .select()
+        .single();
+
+      if (insertErr) throw insertErr;
+
+      if (inserted) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === inserted.id) ? prev : [inserted, ...prev].slice(0, 12)
+        );
+      }
+
+      setStatusText('Live — incoming voice plays automatically');
+    } catch (err) {
+      console.error('Walkie upload failed:', err);
+      setStatusText('Failed to send — try again');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDeleteEntry = async (entry: WalkieMessage) => {
+    if (!supabase || !userId || entry.user_id !== userId) return;
+
+    if (playingId === entry.id) {
+      audioPlayerRef.current?.pause();
+      setPlayingId(null);
+    }
+
+    // Optimistic UI removal
+    setMessages((prev) => prev.filter((m) => m.id !== entry.id));
+
+    const { error } = await supabase
+      .from(WALKIE_TABLE)
+      .delete()
+      .eq('id', entry.id)
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('Delete failed:', error);
+      return;
+    }
+
+    if (entry.storage_path) {
+      await supabase.storage.from(WALKIE_BUCKET).remove([entry.storage_path]);
+    }
+  };
+
+  const handleRedoEntry = async (entry: WalkieMessage) => {
+    await handleDeleteEntry(entry);
+    setStatusText('Deleted — hold the button to record your new take');
+  };
+
+  const getSender = (uid: string) => {
+    const member = familyMembers.find((m) => m.id === uid);
+    return {
+      name: uid === userId ? 'You' : member?.first_name || 'Family',
+      avatar: member?.avatar_url || member?.arcade_avatar_url || null,
+    };
+  };
+
+  const formatTime = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   return (
-    <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end gap-2.5">
-      {/* EXPANDED WALKIE-TALKIE PANEL */}
+    <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-3">
       {isOpen && (
-        <div className="w-80 max-w-[calc(100vw-2rem)] bg-[#141210]/95 backdrop-blur-2xl border border-[#C9A86A]/40 text-[#F6F3EC] rounded-[28px] shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="w-[330px] sm:w-[360px] rounded-[28px] bg-[#141210] border border-white/10 shadow-2xl overflow-hidden text-white">
           {/* Header */}
-          <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  activeSpeaker || isRecording
-                    ? 'bg-[#ff4d00] animate-ping'
-                    : isRadioOn
-                    ? 'bg-[#10B981]'
-                    : 'bg-slate-500'
-                }`}
-              />
-              <span className="text-xs font-black uppercase tracking-wider">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-xs font-black tracking-[0.16em] uppercase">
                 Family Walkie-Talkie
               </span>
             </div>
-
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsRadioOn((v) => !v)}
-                title={isRadioOn ? 'Auto-play On (Tap to mute)' : 'Auto-play Off (Tap to tune in)'}
-                className={`p-1.5 rounded-full transition-colors ${
-                  isRadioOn
-                    ? 'bg-[#10B981]/20 text-[#10B981]'
-                    : 'bg-white/10 text-white/50 hover:text-white'
+                onClick={() => setAutoPlay((v) => !v)}
+                title={autoPlay ? 'Mute auto-play' : 'Enable auto-play'}
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
+                  autoPlay
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : 'bg-white/10 text-white/40'
                 }`}
               >
-                {isRadioOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                {autoPlay ? <Volume2 size={15} /> : <VolumeX size={15} />}
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-full bg-white/10 text-white/60 hover:text-white transition-colors"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/70 flex items-center justify-center"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </div>
           </div>
 
-          {/* Live Status Banner */}
-          <div className="px-4 py-2 bg-white/5 border-b border-white/5 text-[11px] font-semibold flex items-center justify-between">
-            <span className="text-white/70 truncate">
-              {isRecording
-                ? '🔴 Transmitting live...'
-                : isUploading
-                ? 'Sending voice drop...'
-                : activeSpeaker
-                ? `🎙️ ${activeSpeaker.name} is talking...`
-                : isRadioOn
-                ? 'Live — incoming voice plays automatically'
-                : 'Muted — tap speaker icon to auto-play'}
-            </span>
+          {/* Status Strip */}
+          <div className="px-5 py-2.5 text-xs text-white/60 border-b border-white/5">
+            {statusText}
           </div>
 
-          {/* Recent Voice Drops */}
-          <div className="max-h-48 overflow-y-auto p-3 space-y-2 custom-scrollbar">
+          {/* Voice Entries List */}
+          <div className="max-h-60 overflow-y-auto p-3 space-y-2">
             {messages.length === 0 ? (
-              <p className="text-center text-xs text-white/40 py-5">
-                Channel is quiet. Hold the button below to say hey!
+              <p className="text-center text-xs text-white/40 py-6">
+                No voice notes yet. Hold the button below to talk!
               </p>
             ) : (
-              messages.map((msg) => {
-                const sender = getMember(msg.user_id);
-                const isMe = msg.user_id === userId;
-                const isPlaying = playingId === msg.id;
+              messages.map((entry) => {
+                const sender = getSender(entry.user_id);
+                const isMine = entry.user_id === userId;
+                const isPlaying = playingId === entry.id;
 
                 return (
                   <div
-                    key={msg.id}
-                    className={`flex items-center justify-between gap-2.5 p-2.5 rounded-2xl border transition-all ${
-                      isPlaying
-                        ? 'bg-[#ff4d00]/15 border-[#ff4d00]/50'
-                        : 'bg-white/5 border-white/10'
-                    }`}
+                    key={entry.id}
+                    className="flex items-center justify-between gap-2 bg-white/[0.06] border border-white/5 rounded-2xl p-2.5"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-white/10 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold">
-                        {sender?.avatar_url ? (
-                          <img src={sender.avatar_url} className="w-full h-full object-cover" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-white/10 overflow-hidden shrink-0 flex items-center justify-center font-bold text-sm">
+                        {sender.avatar ? (
+                          <img
+                            src={sender.avatar}
+                            alt={sender.name}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
-                          sender?.first_name?.[0] || 'M'
+                          sender.name[0]
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">
-                          {isMe ? 'You' : sender?.first_name || 'Family'}
-                        </p>
-                        <p className="text-[10px] text-white/45">
-                          {msg.duration_sec}s • {formatShortTime(msg.created_at)}
+                        <p className="text-sm font-bold truncate">{sender.name}</p>
+                        <p className="text-[11px] text-white/50">
+                          {entry.duration_seconds}s • {formatTime(entry.created_at)}
                         </p>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => playAudio(msg.id, msg.audio_url)}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                        isPlaying
-                          ? 'bg-[#ff4d00] text-white'
-                          : 'bg-white/10 hover:bg-white/20 text-white'
-                      }`}
-                    >
-                      {isPlaying ? <Square size={12} /> : <Play size={13} className="ml-0.5" />}
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isMine && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleRedoEntry(entry)}
+                            title="Delete & Redo"
+                            className="w-8 h-8 rounded-full bg-white/5 hover:bg-amber-500/20 text-white/55 hover:text-amber-300 flex items-center justify-center transition"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEntry(entry)}
+                            title="Delete"
+                            className="w-8 h-8 rounded-full bg-white/5 hover:bg-red-500/20 text-white/55 hover:text-red-400 flex items-center justify-center transition"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => playAudio(entry)}
+                        className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
+                          isPlaying
+                            ? 'bg-[#D4B06A] text-[#141210]'
+                            : 'bg-white/10 hover:bg-white/20 text-white'
+                        }`}
+                      >
+                        {isPlaying ? <Square size={13} fill="currentColor" /> : <Play size={14} />}
+                      </button>
+                    </div>
                   </div>
                 );
               })
             )}
           </div>
 
-          {/* PUSH-TO-TALK BUTTON */}
-          <div className="p-3.5 border-t border-white/10 bg-black/30">
+          {/* Hold To Talk Button */}
+          <div className="p-3 pt-1">
             <button
               type="button"
-              onMouseDown={startTalking}
-              onMouseUp={stopTalking}
-              onMouseLeave={stopTalking}
+              disabled={isUploading}
+              onMouseDown={startRecording}
+              onMouseUp={stopRecording}
+              onMouseLeave={stopRecording}
               onTouchStart={(e) => {
                 e.preventDefault();
-                startTalking();
+                startRecording();
               }}
               onTouchEnd={(e) => {
                 e.preventDefault();
-                stopTalking();
+                stopRecording();
               }}
-              disabled={isUploading}
-              className={`w-full py-3.5 rounded-2xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 select-none touch-none transition-all ${
+              className={`w-full py-3.5 rounded-2xl font-black text-xs tracking-[0.16em] uppercase flex items-center justify-center gap-2 transition select-none touch-none ${
                 isRecording
-                  ? 'bg-[#ff4d00] text-white scale-[0.98] shadow-[0_0_24px_rgba(255,77,0,0.65)]'
-                  : 'bg-[#C9A86A] hover:bg-[#d8ba7e] text-[#141210] shadow-lg'
-              } disabled:opacity-50`}
+                  ? 'bg-red-500 text-white scale-[0.98] shadow-lg shadow-red-500/30'
+                  : 'bg-[#D4B06A] hover:bg-[#dec082] text-[#141210]'
+              }`}
             >
-              {isUploading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> Sending...
-                </>
-              ) : isRecording ? (
-                <>
-                  <Mic size={16} className="animate-pulse" /> Release to Send
-                </>
-              ) : (
-                <>
-                  <Mic size={16} /> Hold to Talk
-                </>
-              )}
+              <Mic size={16} />
+              {isRecording ? 'Release to Send' : isUploading ? 'Sending...' : 'Hold to Talk'}
             </button>
           </div>
         </div>
       )}
 
-      {/* COLLAPSED FLOATING PILL */}
+      {/* Floating Toggle Pill */}
       <button
         type="button"
-        onClick={() => {
-          setIsOpen((v) => !v);
-          setUnreadCount(0);
-          if (!isRadioOn) setIsRadioOn(true);
-        }}
-        className={`relative flex items-center gap-2 px-4 py-3 rounded-full font-black text-xs uppercase tracking-wider shadow-xl border backdrop-blur-xl transition-all active:scale-95 ${
-          activeSpeaker || isRecording
-            ? 'bg-[#ff4d00] text-white border-orange-300 shadow-[0_0_20px_rgba(255,77,0,0.6)] animate-pulse'
-            : 'bg-[#1C1C2E]/95 hover:bg-[#272740] text-white border-white/15'
-        }`}
+        onClick={() => setIsOpen((v) => !v)}
+        className="px-4 py-2.5 rounded-full bg-[#1C1C2E] text-white text-xs font-black tracking-wider uppercase shadow-xl flex items-center gap-2 border border-white/10"
       >
-        <Radio size={16} className={activeSpeaker ? 'text-white' : 'text-[#42D4D4]'} />
-        <span>
-          {activeSpeaker ? `${activeSpeaker.name}...` : isOpen ? 'Hide' : 'Talk'}
-        </span>
-
-        {unreadCount > 0 && !isOpen && (
-          <span className="absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#ff4d00] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">
-            {unreadCount}
-          </span>
-        )}
+        <Radio size={15} className="text-cyan-400" />
+        {isOpen ? 'Hide' : 'Walkie'}
       </button>
     </div>
   );
