@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Mic,
   Play,
@@ -15,6 +16,8 @@ interface WalkieTalkieBarProps {
   supabase: any;
   userId: string | null;
   familyMembers: any[];
+  /** Optional override if you control visibility via tab state in Hub.tsx */
+  isFamilyPage?: boolean;
 }
 
 interface WalkieMessage {
@@ -30,11 +33,22 @@ interface WalkieMessage {
 const WALKIE_TABLE = 'walkie_messages';
 const WALKIE_BUCKET = 'walkie-audio';
 
+// Routes where the Family Walkie-Talkie is allowed to appear
+const ALLOWED_PATHS = ['/family', '/miller', '/hub', '/dms', '/games'];
+
 export default function WalkieTalkieBar({
   supabase,
   userId,
   familyMembers,
+  isFamilyPage: isFamilyPageProp,
 }: WalkieTalkieBarProps) {
+  const location = useLocation();
+  const isRouteAllowed = ALLOWED_PATHS.some((path) =>
+    location.pathname.toLowerCase().startsWith(path)
+  );
+  const canShow =
+    typeof isFamilyPageProp === 'boolean' ? isFamilyPageProp : isRouteAllowed;
+
   const [isOpen, setIsOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(true);
   const [messages, setMessages] = useState<WalkieMessage[]>([]);
@@ -55,9 +69,17 @@ export default function WalkieTalkieBar({
     autoPlayRef.current = autoPlay;
   }, [autoPlay]);
 
-  // Load recent voice notes & subscribe to live INSERT + DELETE
+  // Stop any playing audio if user navigates away from Miller family pages
   useEffect(() => {
-    if (!supabase) return;
+    if (!canShow && audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      setPlayingId(null);
+    }
+  }, [canShow]);
+
+  // Load recent voice notes & subscribe to live INSERT + DELETE only on Miller family pages
+  useEffect(() => {
+    if (!supabase || !canShow) return;
 
     const loadMessages = async () => {
       const { data, error } = await supabase
@@ -107,7 +129,10 @@ export default function WalkieTalkieBar({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase, userId]);
+  }, [supabase, userId, canShow]);
+
+  // Hide completely on non-family pages
+  if (!canShow) return null;
 
   const playAudio = (entry: WalkieMessage) => {
     if (playingId === entry.id && audioPlayerRef.current) {
@@ -207,7 +232,9 @@ export default function WalkieTalkieBar({
 
       if (inserted) {
         setMessages((prev) =>
-          prev.some((m) => m.id === inserted.id) ? prev : [inserted, ...prev].slice(0, 12)
+          prev.some((m) => m.id === inserted.id)
+            ? prev
+            : [inserted, ...prev].slice(0, 12)
         );
       }
 
@@ -371,7 +398,11 @@ export default function WalkieTalkieBar({
                             : 'bg-white/10 hover:bg-white/20 text-white'
                         }`}
                       >
-                        {isPlaying ? <Square size={13} fill="currentColor" /> : <Play size={14} />}
+                        {isPlaying ? (
+                          <Square size={13} fill="currentColor" />
+                        ) : (
+                          <Play size={14} />
+                        )}
                       </button>
                     </div>
                   </div>
@@ -403,7 +434,11 @@ export default function WalkieTalkieBar({
               }`}
             >
               <Mic size={16} />
-              {isRecording ? 'Release to Send' : isUploading ? 'Sending...' : 'Hold to Talk'}
+              {isRecording
+                ? 'Release to Send'
+                : isUploading
+                ? 'Sending...'
+                : 'Hold to Talk'}
             </button>
           </div>
         </div>
