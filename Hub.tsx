@@ -4,6 +4,7 @@ import WelcomeTourModal from './WelcomeTourModal';
 import DirectMessageModal from './DirectMessageModal';
 import GamesHub from './GamesHub';
 import WalkieTalkieBar from './WalkieTalkieBar';
+import LinkPreviewCard from './LinkPreviewCard';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { 
@@ -390,6 +391,12 @@ export default function Hub() {
     (m.first_name || '').toLowerCase().includes(mentionQuery.toLowerCase()) ||
     (m.last_name || '').toLowerCase().includes(mentionQuery.toLowerCase())
   );
+
+  const extractFirstUrl = (text?: string | null): string | null => {
+    if (!text) return null;
+    const match = text.match(/https?:\/\/[^\s]+/i);
+    return match ? match[0] : null;
+  };
 
   const renderTextWithMentions = (text: string) => {
     if (!text) return null;
@@ -1445,6 +1452,10 @@ export default function Hub() {
                   <p className="text-slate-800 text-[15px] leading-relaxed whitespace-pre-wrap">
                     {renderTextWithMentions(activeModalPost.content)}
                   </p>
+                )}
+
+                {extractFirstUrl(activeModalPost.content) && (
+                  <LinkPreviewCard url={extractFirstUrl(activeModalPost.content)!} />
                 )}
 
                 {renderPostMedia(activeModalPost.media_url, true)}
@@ -2575,11 +2586,15 @@ export default function Hub() {
                       <div className="flex-1 min-w-0 relative">
                         <textarea 
                           rows={2} 
-                          placeholder="Share a family update, photos/videos, or type @ to tag..." 
+                          placeholder="Share a family update, paste an Instagram/web link, or type @ to tag..." 
                           value={newPost} 
                           onChange={(e) => handlePostTextChange(e.target.value)}
                           className="w-full bg-transparent text-slate-800 text-sm font-medium focus:outline-none resize-none placeholder:text-slate-400 pt-1"
                         />
+
+                        {extractFirstUrl(newPost) && (
+                          <LinkPreviewCard url={extractFirstUrl(newPost)!} />
+                        )}
 
                         {mentionTarget === 'post' && filteredMentionMembers.length > 0 && (
                           <div className="mt-1 mb-2 bg-white border border-slate-200 rounded-2xl shadow-lg p-1.5 max-h-48 overflow-y-auto z-30">
@@ -2740,6 +2755,11 @@ export default function Hub() {
                                     <p className="text-slate-800 text-[15px] leading-relaxed mb-3 whitespace-pre-wrap">
                                       {renderTextWithMentions(post.content)}
                                     </p>
+                                  )}
+                                  {extractFirstUrl(post.content) && (
+                                    <div className="mb-3" onClick={(e) => e.stopPropagation()}>
+                                      <LinkPreviewCard url={extractFirstUrl(post.content)!} />
+                                    </div>
                                   )}
                                   {renderPostMedia(post.media_url)}
                                 </>
@@ -3516,8 +3536,8 @@ export default function Hub() {
         <WalkieTalkieBar
           supabase={supabase}
           userId={userId}
-          profile={profile}
           familyMembers={familyMembers}
+          isFamilyPage={['millerites', 'member_view', 'dms', 'games'].includes(activeTab)}
         />
       )}
     </div>
