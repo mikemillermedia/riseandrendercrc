@@ -5,12 +5,13 @@ import DirectMessageModal from './DirectMessageModal';
 import GamesHub from './GamesHub';
 import WalkieTalkieBar from './WalkieTalkieBar';
 import LinkPreviewCard from './LinkPreviewCard';
+import FamilyTreeTab from './FamilyTreeTab';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { 
   Home, LogOut, Video, LayoutDashboard, FolderDown, Lock, 
   User, Film, Camera, Save, Users, MessageSquare, Heart, Send, 
-  BookHeart, MoreVertical, Edit2, Trash2, Repeat, Image as ImageIcon, Grid, X, BookOpen, Sparkles, CheckCircle2, Plus, Smile, CalendarHeart, AtSign, ChevronDown, MessageCircle, Award, Sun, Moon, Gamepad2
+  BookHeart, MoreVertical, Edit2, Trash2, Repeat, Image as ImageIcon, Grid, X, BookOpen, Sparkles, CheckCircle2, Plus, Smile, CalendarHeart, AtSign, ChevronDown, MessageCircle, Award, Sun, Moon, Gamepad2, GitBranch
 } from 'lucide-react';
 
 import RetainerDashboard from './RetainerDashboard';
@@ -285,13 +286,14 @@ export default function Hub() {
     };
   }, [userId]);
 
-  // APPLE LIGHT / DARK THEME TOGGLE FOR MILLERITES, DMS, GAMES & PROFILE
+  // APPLE LIGHT / DARK THEME TOGGLE FOR MILLERITES, DMS, GAMES, ROOTS & PROFILE
   const isHubThemeable =
     activeTab === 'millerites' ||
     activeTab === 'member_view' ||
     activeTab === 'profile' ||
     activeTab === 'dms' ||
-    activeTab === 'games';
+    activeTab === 'games' ||
+    activeTab === 'roots';
   const isLightMode = isHubThemeable && theme === 'light';
   const isDarkHub = isHubThemeable && theme === 'dark';
 
@@ -468,7 +470,7 @@ export default function Hub() {
         const isFamilyNotification = Boolean(
           urlParams.get('chess') ||
           urlParams.get('postId') ||
-          ['millerites', 'dms', 'games'].includes(urlParams.get('tab') || '')
+          ['millerites', 'dms', 'games', 'roots'].includes(urlParams.get('tab') || '')
         );
         const authPath = isFamilyNotification ? '/family' : '/login';
 
@@ -1339,6 +1341,12 @@ export default function Hub() {
                   {livePlayersList.length} Live
                 </span>
               )}
+            </button>
+          )}
+
+          {profile.is_millerite && (
+            <button onClick={() => setActiveTab('roots')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'roots' ? (isLightMode ? 'bg-[#1C1C2E] text-white shadow-md shadow-slate-900/10' : 'bg-[#ff4d00]/10 text-[#ff4d00]') : (isLightMode ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-100' : 'text-white/60 hover:text-white hover:bg-white/5')}`}>
+              <GitBranch size={18} /> Roots
             </button>
           )}
 
@@ -3169,6 +3177,15 @@ export default function Hub() {
               />
             )}
 
+            {/* MILLERITES ROOTS / 3D FAMILY TREE TAB */}
+            {activeTab === 'roots' && profile.is_millerite && (
+              <FamilyTreeTab
+                supabase={supabase}
+                userId={userId}
+                ancestryTreeUrl="https://www.ancestry.com/"
+              />
+            )}
+
             {/* ASSET VAULT TAB (DARK MODE) */}
             {activeTab === 'vault' && profile.is_client && (
               <div className="animate-in fade-in max-w-6xl mx-auto space-y-12">
@@ -3484,6 +3501,23 @@ export default function Hub() {
             )}
           </button>
         )}
+        {profile.is_millerite && (
+          <button
+            onClick={() => setActiveTab('roots')}
+            className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full transition-all ${
+              activeTab === 'roots'
+                ? isLightMode
+                  ? 'text-white bg-[#1C1C2E] shadow-sm'
+                  : 'text-[#ff4d00] bg-[#ff4d00]/10'
+                : isLightMode
+                ? 'text-slate-400 hover:text-slate-700'
+                : 'text-white/40 hover:text-white'
+            }`}
+          >
+            <GitBranch size={18} />
+            <span className="text-[9px] uppercase font-bold tracking-wider">Roots</span>
+          </button>
+        )}
         {profile.is_client && blueprint && (
           <button
             onClick={() => setActiveTab('blueprint')}
@@ -3537,7 +3571,7 @@ export default function Hub() {
           supabase={supabase}
           userId={userId}
           familyMembers={familyMembers}
-          isFamilyPage={['millerites', 'member_view', 'dms', 'games'].includes(activeTab)}
+          isFamilyPage={['millerites', 'member_view', 'dms', 'games', 'roots'].includes(activeTab)}
         />
       )}
     </div>
