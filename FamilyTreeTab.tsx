@@ -18,6 +18,8 @@ import {
   Plus,
   Send,
   Star,
+  Camera,
+  Loader2,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -47,6 +49,7 @@ export interface TreePerson {
   bio?: string;
   facts?: string[];
   stories?: FamilyStory[];
+  photoUrl?: string;
   hasPhoto?: boolean;
 }
 
@@ -80,7 +83,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
         createdAt: 'Family Archive',
       },
     ],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I2',
@@ -103,7 +106,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
         createdAt: 'Family Archive',
       },
     ],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I3',
@@ -117,7 +120,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     bio: 'Retired engineer and undisputed family grill master.',
     facts: ['Retired Engineer', 'BBQ Pitmaster', 'Classic Car Fan'],
     stories: [],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I4',
@@ -145,7 +148,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     bio: 'Educator for 32 years and the family’s go-to historian.',
     facts: ['32 Years Teaching', 'Family Historian', 'Avid Gardener'],
     stories: [],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I6',
@@ -159,7 +162,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     bio: 'Builder of the Millerites Hub and keeper of the digital family archive.',
     facts: ['Tech Builder', 'Creative Director', 'Arlington, TX'],
     stories: [],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I7',
@@ -173,7 +176,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     bio: 'Weekly Spotlight legend.',
     facts: ['Community Leader'],
     stories: [],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I8',
@@ -201,7 +204,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     bio: 'Heart of the home.',
     facts: ['Event Planner', 'Super Mom'],
     stories: [],
-    hasPhoto: true,
+    hasPhoto: false,
   },
   {
     id: 'I10',
@@ -386,6 +389,79 @@ function createGlowTexture(innerColor: string, outerColor = 'rgba(0,0,0,0)'): TH
   return tex;
 }
 
+// Circular portrait orb sprite for stars that have an uploaded photo
+function createPortraitSprite(
+  photoUrl: string,
+  ringColor: string,
+  isSelected: boolean
+): THREE.Sprite {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  const drawFrame = (img?: HTMLImageElement) => {
+    ctx.clearRect(0, 0, size, size);
+    const center = size / 2;
+    const radius = size / 2 - 14;
+
+    // Outer glow halo
+    ctx.save();
+    ctx.shadowColor = ringColor;
+    ctx.shadowBlur = isSelected ? 22 : 14;
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.restore();
+
+    // Clipped circular portrait (center-cropped cover)
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(center, center, radius - 4, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      const scale = Math.max((radius * 2) / img.width, (radius * 2) / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      ctx.drawImage(img, center - drawW / 2, center - drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+
+    // Glowing ring border
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = isSelected ? '#ffffff' : ringColor;
+    ctx.lineWidth = isSelected ? 10 : 7;
+    ctx.stroke();
+
+    texture.needsUpdate = true;
+  };
+
+  drawFrame();
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => drawFrame(img);
+  img.src = photoUrl;
+
+  const mat = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  const scale = isSelected ? 2.15 : 1.65;
+  sprite.scale.set(scale, scale, 1);
+  return sprite;
+}
+
 function createNameSprite(
   name: string,
   years: string,
@@ -463,9 +539,15 @@ export default function FamilyTreeTab({
   const [storyText, setStoryText] = useState('');
   const [customStories, setCustomStories] = useState<Record<string, FamilyStory[]>>({});
 
+  // Portrait Photo Upload State
+  const [customPhotos, setCustomPhotos] = useState<Record<string, string>>({});
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+  const orbitRef = useRef({ theta: 0.55, phi: 1.22, radius: 26 });
 
   // Auto-load public/family-tree.ged if present
   useEffect(() => {
@@ -483,9 +565,10 @@ export default function FamilyTreeTab({
       .catch(() => {});
   }, []);
 
-  // Load saved family stories from Supabase (if table exists)
+  // Load saved family stories & ancestor portraits from Supabase (if tables exist)
   useEffect(() => {
     if (!supabase) return;
+
     supabase
       .from('family_tree_stories')
       .select('*')
@@ -508,6 +591,18 @@ export default function FamilyTreeTab({
         });
         setCustomStories(grouped);
       });
+
+    supabase
+      .from('family_tree_photos')
+      .select('person_id, photo_url')
+      .then(({ data, error }: any) => {
+        if (error || !data) return;
+        const map: Record<string, string> = {};
+        data.forEach((row: any) => {
+          if (row.person_id && row.photo_url) map[row.person_id] = row.photo_url;
+        });
+        setCustomPhotos(map);
+      });
   }, [supabase]);
 
   // Escape key exits fullscreen
@@ -526,6 +621,9 @@ export default function FamilyTreeTab({
   }, [people]);
 
   const selectedPerson = selectedId ? peopleMap[selectedId] || null : null;
+  const selectedPhotoUrl = selectedPerson
+    ? customPhotos[selectedPerson.id] || selectedPerson.photoUrl || null
+    : null;
 
   const { ancestorIds, descendantIds, spouseIds } = useMemo(() => {
     const anc = new Set<string>();
@@ -616,7 +714,7 @@ export default function FamilyTreeTab({
         if (unit.length === 2) {
           const tangentX = -Math.sin(baseAngle);
           const tangentZ = Math.cos(baseAngle);
-          const offset = 1.35;
+          const offset = 1.45;
           coords[unit[0].id] = new THREE.Vector3(
             cx - tangentX * offset,
             y,
@@ -722,7 +820,8 @@ export default function FamilyTreeTab({
     });
 
     const nodeMeshes: THREE.Mesh[] = [];
-    const sphereGeo = new THREE.SphereGeometry(0.56, 28, 28);
+    const sphereGeo = new THREE.SphereGeometry(0.58, 28, 28);
+    const hitGeo = new THREE.SphereGeometry(0.95, 16, 16);
     const starGlowGold = createGlowTexture('rgba(251, 191, 36, 0.75)');
     const starGlowCyan = createGlowTexture('rgba(34, 211, 238, 0.75)');
     const starGlowRose = createGlowTexture('rgba(244, 114, 182, 0.75)');
@@ -735,11 +834,12 @@ export default function FamilyTreeTab({
       const pos = positions[p.id];
       if (!pos) return;
 
+      const photoUrl = customPhotos[p.id] || p.photoUrl;
       const isSelected = p.id === selectedId;
       const isAnc = ancestorIds.has(p.id);
       const isDesc = descendantIds.has(p.id);
       const isSpouse = spouseIds.has(p.id);
-      const isBounty = !p.hasPhoto && !p.bio;
+      const isBounty = !photoUrl && !p.hasPhoto && !p.bio;
 
       let color = 0x94a3b8;
       let hexStr = '#94a3b8';
@@ -767,20 +867,7 @@ export default function FamilyTreeTab({
         glowMap = starGlowGold;
       }
 
-      const mat = new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: isSelected ? 1.3 : isAnc || isDesc || isSpouse ? 0.85 : 0.35,
-        roughness: 0.2,
-        metalness: 0.15,
-      });
-      const mesh = new THREE.Mesh(sphereGeo, mat);
-      mesh.position.copy(pos);
-      mesh.userData = { personId: p.id };
-      if (isSelected) mesh.scale.setScalar(1.3);
-      scene.add(mesh);
-      nodeMeshes.push(mesh);
-
+      // Soft star corona behind every node
       const corona = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowMap,
@@ -790,14 +877,49 @@ export default function FamilyTreeTab({
         })
       );
       corona.position.copy(pos);
-      corona.scale.setScalar(isSelected ? 3.2 : isAnc || isDesc || isSpouse ? 2.4 : 1.7);
+      corona.scale.setScalar(
+        photoUrl
+          ? isSelected ? 3.8 : 2.8
+          : isSelected ? 3.2 : isAnc || isDesc || isSpouse ? 2.4 : 1.7
+      );
       scene.add(corona);
+
+      if (photoUrl) {
+        // Render crisp circular portrait orb + invisible hit sphere for accurate tapping
+        const portraitSprite = createPortraitSprite(photoUrl, hexStr, isSelected);
+        portraitSprite.position.copy(pos);
+        scene.add(portraitSprite);
+
+        const hitMesh = new THREE.Mesh(
+          hitGeo,
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitMesh.position.copy(pos);
+        hitMesh.userData = { personId: p.id };
+        scene.add(hitMesh);
+        nodeMeshes.push(hitMesh);
+      } else {
+        // Glowing 3D star sphere
+        const mat = new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: isSelected ? 1.3 : isAnc || isDesc || isSpouse ? 0.85 : 0.35,
+          roughness: 0.2,
+          metalness: 0.15,
+        });
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        mesh.position.copy(pos);
+        mesh.userData = { personId: p.id };
+        if (isSelected) mesh.scale.setScalar(1.3);
+        scene.add(mesh);
+        nodeMeshes.push(mesh);
+      }
 
       const years = p.birthYear
         ? `${p.birthYear}${p.deathYear ? `–${p.deathYear}` : ''}`
         : '';
       const labelSprite = createNameSprite(p.name, years, hexStr, isSelected);
-      labelSprite.position.set(pos.x, pos.y - 1.15, pos.z);
+      labelSprite.position.set(pos.x, pos.y - (photoUrl ? 1.48 : 1.15), pos.z);
       scene.add(labelSprite);
 
       p.spouseIds.forEach((sid) => {
@@ -848,14 +970,11 @@ export default function FamilyTreeTab({
       });
     });
 
-    let theta = 0.55;
-    let phi = 1.22;
-    let radius = isFullscreen ? 23 : 26;
     let isDragging = false;
     let moved = false;
     let prevX = 0;
     let prevY = 0;
-    const currentLookAt = new THREE.Vector3();
+    const currentLookAt = new THREE.Vector3().copy(cameraTargetRef.current);
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
@@ -871,8 +990,11 @@ export default function FamilyTreeTab({
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
-      theta -= dx * 0.0065;
-      phi = Math.max(0.28, Math.min(Math.PI - 0.28, phi - dy * 0.0065));
+      orbitRef.current.theta -= dx * 0.0065;
+      orbitRef.current.phi = Math.max(
+        0.28,
+        Math.min(Math.PI - 0.28, orbitRef.current.phi - dy * 0.0065)
+      );
       prevX = e.clientX;
       prevY = e.clientY;
     };
@@ -888,7 +1010,7 @@ export default function FamilyTreeTab({
           const hitId = hits[0].object.userData.personId;
           if (hitId) {
             setSelectedId(hitId);
-            setIsFullscreen(true); // Automatically immerse when tapping a star
+            setIsFullscreen(true);
           }
         }
       }
@@ -897,7 +1019,10 @@ export default function FamilyTreeTab({
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      radius = Math.max(10, Math.min(55, radius + e.deltaY * 0.025));
+      orbitRef.current.radius = Math.max(
+        10,
+        Math.min(55, orbitRef.current.radius + e.deltaY * 0.025)
+      );
     };
 
     const dom = renderer.domElement;
@@ -919,8 +1044,9 @@ export default function FamilyTreeTab({
     let animId = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      if (!isDragging) theta += 0.0014;
+      if (!isDragging) orbitRef.current.theta += 0.0014;
 
+      const { theta, phi, radius } = orbitRef.current;
       currentLookAt.lerp(cameraTargetRef.current, 0.06);
       camera.position.set(
         currentLookAt.x + radius * Math.sin(phi) * Math.sin(theta),
@@ -941,7 +1067,7 @@ export default function FamilyTreeTab({
       window.removeEventListener('resize', onResize);
       renderer.dispose();
     };
-  }, [people, positions, genRings, selectedId, ancestorIds, descendantIds, spouseIds, isFullscreen]);
+  }, [people, positions, genRings, selectedId, ancestorIds, descendantIds, spouseIds, customPhotos, isFullscreen]);
 
   const handleGedcomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -959,6 +1085,59 @@ export default function FamilyTreeTab({
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedPerson) return;
+
+    const personId = selectedPerson.id;
+    // Show instant local preview on the 3D star right away
+    const localPreviewUrl = URL.createObjectURL(file);
+    setCustomPhotos((prev) => ({ ...prev, [personId]: localPreviewUrl }));
+
+    if (!supabase) {
+      e.target.value = '';
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const safeId = personId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const filePath = `tree-portraits/${safeId}-${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      const publicUrl = urlData?.publicUrl;
+
+      if (publicUrl) {
+        setCustomPhotos((prev) => ({ ...prev, [personId]: publicUrl }));
+
+        // Save to Supabase table so all family members see the portrait
+        await supabase.from('family_tree_photos').upsert(
+          [
+            {
+              person_id: personId,
+              photo_url: publicUrl,
+              uploaded_by: userId || null,
+            },
+          ],
+          { onConflict: 'person_id' }
+        );
+      }
+    } catch (err: any) {
+      console.error('Portrait upload error:', err);
+      alert('Photo shown locally, but could not save to cloud: ' + (err?.message || 'Upload error'));
+    } finally {
+      setIsUploadingPhoto(false);
+      e.target.value = '';
+    }
   };
 
   const handleAddStory = async (e: React.FormEvent) => {
@@ -980,7 +1159,6 @@ export default function FamilyTreeTab({
     setStoryText('');
     setIsAddingStory(false);
 
-    // Persist to Supabase if the family_tree_stories table is set up
     if (supabase && userId) {
       await supabase.from('family_tree_stories').insert([
         {
@@ -1011,7 +1189,9 @@ export default function FamilyTreeTab({
     : [];
 
   const narrativeStories = activeStories.filter((s) => s.type !== 'fact');
-  const bountyCount = people.filter((p) => !p.hasPhoto && !p.bio).length;
+  const bountyCount = people.filter(
+    (p) => !customPhotos[p.id] && !p.photoUrl && !p.hasPhoto && !p.bio
+  ).length;
 
   return (
     <div className="animate-in fade-in duration-500 max-w-5xl mx-auto relative z-10 space-y-5">
@@ -1030,7 +1210,7 @@ export default function FamilyTreeTab({
               <p className="text-xs text-white/60 mt-1">
                 {isCustomTree
                   ? `Exploring ${people.length} relatives across ${genRings.length} generations.`
-                  : `Previewing ${people.length} Millerite stars • Tap any star or Enter Fullscreen to explore.`}
+                  : `Previewing ${people.length} Millerite stars • Tap any star to explore or upload a portrait.`}
               </p>
             </div>
 
@@ -1069,7 +1249,16 @@ export default function FamilyTreeTab({
         </div>
       )}
 
-      {/* 3D INTERACTIVE SPACE TIMELINE VIEWPORT (Expands to Full Screen!) */}
+      {/* Hidden Portrait File Input */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handlePortraitUpload}
+      />
+
+      {/* 3D INTERACTIVE SPACE TIMELINE VIEWPORT */}
       <div
         className={
           isFullscreen
@@ -1088,7 +1277,6 @@ export default function FamilyTreeTab({
 
         {/* TOP IMMERSIVE HUD BAR */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-          {/* Search Input (Pointer Events Auto) */}
           <div className="relative w-52 sm:w-72 pointer-events-auto">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" />
             <input
@@ -1118,7 +1306,6 @@ export default function FamilyTreeTab({
             )}
           </div>
 
-          {/* Right HUD Controls */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
               type="button"
@@ -1140,7 +1327,7 @@ export default function FamilyTreeTab({
           </div>
         </div>
 
-        {/* FLOATING LEGEND PILL (Bottom-Left in Fullscreen) */}
+        {/* FLOATING LEGEND PILL */}
         <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[10px] font-bold text-white/75 pointer-events-none">
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Ancestors</span>
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-400" /> Spouse</span>
@@ -1148,43 +1335,91 @@ export default function FamilyTreeTab({
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-400" /> {bountyCount} Missing Info</span>
         </div>
 
-        {/* SELECTED RELATIVE RICH STORIES & FACTS DRAWER */}
+        {/* SELECTED RELATIVE RICH STORIES, FACTS & PORTRAIT DRAWER */}
         {selectedPerson && (
           <div
             className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] ${
               isFullscreen ? 'max-h-[72vh] sm:max-h-[82vh]' : 'max-h-[65%]'
             } rounded-[26px] bg-[#0b0f1e]/92 backdrop-blur-2xl border border-white/15 text-white shadow-2xl flex flex-col overflow-hidden`}
           >
-            {/* Drawer Header */}
-            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-2 shrink-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-black truncate">{selectedPerson.name}</h2>
-                  {!selectedPerson.hasPhoto && !selectedPerson.bio && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[9px] font-black uppercase">
-                      <Award size={10} /> Historian Bounty
+            {/* Drawer Header with Portrait Upload Trigger */}
+            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
+              <div className="flex items-start gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={isUploadingPhoto}
+                  title="Upload or change portrait"
+                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-amber-400/40 shrink-0 group flex items-center justify-center shadow-lg"
+                >
+                  {selectedPhotoUrl ? (
+                    <img
+                      src={selectedPhotoUrl}
+                      alt={selectedPerson.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-lg font-black text-amber-300">
+                      {selectedPerson.name?.[0] || 'M'}
                     </span>
                   )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-white/65 mt-1">
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
-                    Gen {selectedPerson.generation + 1}
-                  </span>
-                  {(selectedPerson.birthYear || selectedPerson.deathYear) && (
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar size={11} className="text-amber-400" />
-                      {selectedPerson.birthYear || '?'}
-                      {selectedPerson.deathYear ? ` – ${selectedPerson.deathYear}` : ''}
+                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    {isUploadingPhoto ? (
+                      <Loader2 size={16} className="animate-spin text-amber-300" />
+                    ) : (
+                      <Camera size={16} className="text-white" />
+                    )}
+                  </div>
+                  {!selectedPhotoUrl && !isUploadingPhoto && (
+                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-tl-lg bg-[#D4B06A] text-[#141210] flex items-center justify-center">
+                      <Camera size={11} />
                     </span>
                   )}
-                  {selectedPerson.birthPlace && (
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin size={11} className="text-cyan-400" />
-                      {selectedPerson.birthPlace}
+                </button>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-base sm:text-lg font-black truncate">{selectedPerson.name}</h2>
+                    {!selectedPhotoUrl && !selectedPerson.bio && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[9px] font-black uppercase">
+                        <Award size={10} /> Bounty
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/65 mt-1">
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
+                      Gen {selectedPerson.generation + 1}
                     </span>
-                  )}
+                    {(selectedPerson.birthYear || selectedPerson.deathYear) && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar size={11} className="text-amber-400" />
+                        {selectedPerson.birthYear || '?'}
+                        {selectedPerson.deathYear ? ` – ${selectedPerson.deathYear}` : ''}
+                      </span>
+                    )}
+                    {selectedPerson.birthPlace && (
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <MapPin size={11} className="text-cyan-400" />
+                        {selectedPerson.birthPlace}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={isUploadingPhoto}
+                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 hover:text-amber-200 transition"
+                  >
+                    <Camera size={11} />
+                    {isUploadingPhoto
+                      ? 'Uploading portrait...'
+                      : selectedPhotoUrl
+                      ? 'Change 3D Portrait'
+                      : 'Upload 3D Portrait'}
+                  </button>
                 </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
@@ -1371,6 +1606,7 @@ export default function FamilyTreeTab({
           <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
             {people.map((p) => {
               const active = p.id === selectedId;
+              const thumb = customPhotos[p.id] || p.photoUrl;
               return (
                 <button
                   key={p.id}
@@ -1379,12 +1615,15 @@ export default function FamilyTreeTab({
                     setSelectedId(p.id);
                     setIsFullscreen(true);
                   }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                     active
                       ? 'bg-[#1C1C2E] text-amber-400 shadow-md'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
+                  {thumb && (
+                    <img src={thumb} alt="" className="w-4 h-4 rounded-full object-cover" />
+                  )}
                   {p.name}
                 </button>
               );
