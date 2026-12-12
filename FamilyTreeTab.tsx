@@ -12,12 +12,26 @@ import {
   RotateCcw,
   Award,
   Heart,
+  Maximize2,
+  Minimize2,
+  BookOpen,
+  Plus,
+  Send,
+  Star,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
   supabase?: any;
   userId?: string | null;
   ancestryTreeUrl?: string;
+}
+
+export interface FamilyStory {
+  id: string;
+  author: string;
+  type: 'story' | 'fact' | 'quote';
+  text: string;
+  createdAt: string;
 }
 
 export interface TreePerson {
@@ -31,10 +45,12 @@ export interface TreePerson {
   spouseIds: string[];
   childIds: string[];
   bio?: string;
+  facts?: string[];
+  stories?: FamilyStory[];
   hasPhoto?: boolean;
 }
 
-// Sample Millerite Constellation (replaced automatically when you import your Ancestry .ged file)
+// Sample Millerite Constellation (auto-replaced if public/family-tree.ged exists or you import a .ged file)
 const SAMPLE_MILLER_TREE: TreePerson[] = [
   {
     id: 'I1',
@@ -46,7 +62,24 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     parentIds: [],
     spouseIds: ['I2'],
     childIds: ['I3', 'I4'],
-    bio: 'Patriarch, master carpenter, and Sunday choir baritone. Built the original family porch.',
+    bio: 'Patriarch, master carpenter, and Sunday choir baritone. Built the original family porch by hand.',
+    facts: ['Master Carpenter', 'Choir Baritone', 'Built the 1958 Family Porch', 'Loved Dominoes'],
+    stories: [
+      {
+        id: 's1',
+        author: 'James',
+        type: 'story',
+        text: 'Every Saturday morning he would wake up at 5:30 AM, brew a pot of coffee, and whistle hymns while fixing anything broken in the neighborhood.',
+        createdAt: 'Family Archive',
+      },
+      {
+        id: 's2',
+        author: 'Patricia',
+        type: 'quote',
+        text: '"Measure twice, cut once, and never go to bed mad at your family."',
+        createdAt: 'Family Archive',
+      },
+    ],
     hasPhoto: true,
   },
   {
@@ -59,7 +92,17 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     parentIds: [],
     spouseIds: ['I1'],
     childIds: ['I3', 'I4'],
-    bio: 'Famous for her sweet potato pie and handwritten family Bible.',
+    bio: 'Famous for her sweet potato pie, warm hospitality, and the handwritten family Bible she kept for 60 years.',
+    facts: ['Sweet Potato Pie Legend', 'Kept the Family Bible', 'Quilt Maker'],
+    stories: [
+      {
+        id: 's3',
+        author: 'Denise',
+        type: 'story',
+        text: 'Nobody ever left Grandma Evelyn’s house without a foil-wrapped plate and a prayer at the front door.',
+        createdAt: 'Family Archive',
+      },
+    ],
     hasPhoto: true,
   },
   {
@@ -71,7 +114,9 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     parentIds: ['I1', 'I2'],
     spouseIds: ['I5'],
     childIds: ['I6', 'I7'],
-    bio: 'Retired engineer and grill master.',
+    bio: 'Retired engineer and undisputed family grill master.',
+    facts: ['Retired Engineer', 'BBQ Pitmaster', 'Classic Car Fan'],
+    stories: [],
     hasPhoto: true,
   },
   {
@@ -84,6 +129,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: ['I8'],
     bio: '',
+    facts: [],
+    stories: [],
     hasPhoto: false,
   },
   {
@@ -95,7 +142,9 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     parentIds: [],
     spouseIds: ['I3'],
     childIds: ['I6', 'I7'],
-    bio: 'Educator for 32 years and family historian.',
+    bio: 'Educator for 32 years and the family’s go-to historian.',
+    facts: ['32 Years Teaching', 'Family Historian', 'Avid Gardener'],
+    stories: [],
     hasPhoto: true,
   },
   {
@@ -107,7 +156,9 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     parentIds: ['I3', 'I5'],
     spouseIds: ['I9'],
     childIds: ['I10', 'I11'],
-    bio: 'Builder of the Millerites Hub.',
+    bio: 'Builder of the Millerites Hub and keeper of the digital family archive.',
+    facts: ['Tech Builder', 'Creative Director', 'Arlington, TX'],
+    stories: [],
     hasPhoto: true,
   },
   {
@@ -120,6 +171,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: [],
     bio: 'Weekly Spotlight legend.',
+    facts: ['Community Leader'],
+    stories: [],
     hasPhoto: true,
   },
   {
@@ -132,6 +185,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: [],
     bio: '',
+    facts: [],
+    stories: [],
     hasPhoto: false,
   },
   {
@@ -144,6 +199,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: ['I6'],
     childIds: ['I10', 'I11'],
     bio: 'Heart of the home.',
+    facts: ['Event Planner', 'Super Mom'],
+    stories: [],
     hasPhoto: true,
   },
   {
@@ -156,6 +213,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: [],
     bio: 'Future Smash Karts champion.',
+    facts: ['Arcade Pro'],
+    stories: [],
     hasPhoto: false,
   },
   {
@@ -168,6 +227,8 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: [],
     bio: 'Artist & storyteller.',
+    facts: ['Young Artist'],
+    stories: [],
     hasPhoto: false,
   },
 ];
@@ -205,6 +266,8 @@ function parseGedcom(text: string): TreePerson[] {
           parentIds: [],
           spouseIds: [],
           childIds: [],
+          facts: [],
+          stories: [],
           hasPhoto: false,
         };
       } else if (tag === 'FAM' && pointer) {
@@ -223,6 +286,8 @@ function parseGedcom(text: string): TreePerson[] {
         currentSubTag = tag;
         if (tag === 'NAME') {
           person.name = value.replace(/\//g, '').trim() || 'Unknown Relative';
+        } else if (tag === 'OCCU' && value) {
+          person.facts = [...(person.facts || []), value.trim()];
         }
       } else if (level === 2) {
         if (currentSubTag === 'BIRT' && tag === 'DATE') {
@@ -305,7 +370,6 @@ function getEraFact(yearStr?: string): string {
   return 'Born in the Digital Generation — smartphones, streaming, and building the future.';
 }
 
-// Soft radial glow texture for stars & nebula
 function createGlowTexture(innerColor: string, outerColor = 'rgba(0,0,0,0)'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -322,7 +386,6 @@ function createGlowTexture(innerColor: string, outerColor = 'rgba(0,0,0,0)'): TH
   return tex;
 }
 
-// Floating 3D nameplate sprite for each family member
 function createNameSprite(
   name: string,
   years: string,
@@ -336,8 +399,7 @@ function createNameSprite(
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle dark glass pill
-  ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.92)' : 'rgba(7, 10, 22, 0.72)';
+  ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.94)' : 'rgba(7, 10, 22, 0.75)';
   ctx.strokeStyle = isSelected ? highlightHex : 'rgba(255, 255, 255, 0.16)';
   ctx.lineWidth = isSelected ? 3 : 1.5;
 
@@ -360,14 +422,12 @@ function createNameSprite(
   ctx.fill();
   ctx.stroke();
 
-  // Name text
   ctx.textAlign = 'center';
   ctx.fillStyle = isSelected ? '#ffffff' : '#e2e8f0';
   ctx.font = `700 ${isSelected ? 24 : 21}px system-ui, -apple-system, sans-serif`;
   const shortName = name.length > 22 ? name.slice(0, 20) + '…' : name;
   ctx.fillText(shortName, canvas.width / 2, years ? 46 : 56);
 
-  // Year subtitle
   if (years) {
     ctx.fillStyle = highlightHex;
     ctx.font = '600 16px system-ui, -apple-system, sans-serif';
@@ -387,16 +447,77 @@ function createNameSprite(
 }
 
 export default function FamilyTreeTab({
+  supabase,
+  userId,
   ancestryTreeUrl = 'https://www.ancestry.com/',
 }: FamilyTreeTabProps) {
   const [people, setPeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
   const [isCustomTree, setIsCustomTree] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>('I6');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>('I1');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Interactive Story / Fact Composer State
+  const [isAddingStory, setIsAddingStory] = useState(false);
+  const [storyType, setStoryType] = useState<'story' | 'fact' | 'quote'>('story');
+  const [storyText, setStoryText] = useState('');
+  const [customStories, setCustomStories] = useState<Record<string, FamilyStory[]>>({});
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+
+  // Auto-load public/family-tree.ged if present
+  useEffect(() => {
+    fetch('/family-tree.ged')
+      .then((res) => (res.ok ? res.text() : null))
+      .then((text) => {
+        if (!text || !text.includes('0 HEAD')) return;
+        const parsed = parseGedcom(text);
+        if (parsed.length > 0) {
+          setPeople(parsed);
+          setSelectedId(parsed[0].id);
+          setIsCustomTree(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Load saved family stories from Supabase (if table exists)
+  useEffect(() => {
+    if (!supabase) return;
+    supabase
+      .from('family_tree_stories')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }: any) => {
+        if (error || !data) return;
+        const grouped: Record<string, FamilyStory[]> = {};
+        data.forEach((row: any) => {
+          if (!grouped[row.person_id]) grouped[row.person_id] = [];
+          grouped[row.person_id].push({
+            id: row.id,
+            author: row.author_name || 'Family',
+            type: row.entry_type || 'story',
+            text: row.content,
+            createdAt: new Date(row.created_at).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+            }),
+          });
+        });
+        setCustomStories(grouped);
+      });
+  }, [supabase]);
+
+  // Escape key exits fullscreen
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
 
   const peopleMap = useMemo(() => {
     const map: Record<string, TreePerson> = {};
@@ -406,7 +527,6 @@ export default function FamilyTreeTab({
 
   const selectedPerson = selectedId ? peopleMap[selectedId] || null : null;
 
-  // Compute direct ancestors (gold), descendants (cyan), and spouses (rose)
   const { ancestorIds, descendantIds, spouseIds } = useMemo(() => {
     const anc = new Set<string>();
     const desc = new Set<string>();
@@ -439,7 +559,6 @@ export default function FamilyTreeTab({
     return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
   }, [selectedId, peopleMap]);
 
-  // Compute structured 3D Space Timeline coordinates (pairs spouses, branches generations)
   const { positions, genRings } = useMemo(() => {
     const byGen: Record<number, TreePerson[]> = {};
     people.forEach((p) => {
@@ -457,9 +576,8 @@ export default function FamilyTreeTab({
 
     gens.forEach((g) => {
       const group = byGen[g];
-      const y = (midGen - g) * 6.4; // Chronological vertical timeline in space
+      const y = (midGen - g) * 6.4;
 
-      // Group spouses together so couples orbit side-by-side
       const placed = new Set<string>();
       const units: TreePerson[][] = [];
       group.forEach((p) => {
@@ -496,7 +614,6 @@ export default function FamilyTreeTab({
         const cz = units.length === 1 ? 0 : Math.sin(baseAngle) * ringRadius;
 
         if (unit.length === 2) {
-          // Place spouses close together as binary stars tangent to the timeline ring
           const tangentX = -Math.sin(baseAngle);
           const tangentZ = Math.cos(baseAngle);
           const offset = 1.35;
@@ -527,13 +644,13 @@ export default function FamilyTreeTab({
     }
   }, [selectedId, positions]);
 
-  // Build & animate the 3D Space Timeline Family Tree
+  // Build & animate the 3D Space Timeline
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 360;
-    const height = container.clientHeight || 480;
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x040611, 0.011);
@@ -545,7 +662,6 @@ export default function FamilyTreeTab({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // 1. Deep-Space Multi-Layer Starfield
     const createStarLayer = (count: number, spread: number, size: number, color: number, opacity: number) => {
       const geo = new THREE.BufferGeometry();
       const pos = new Float32Array(count * 3);
@@ -556,29 +672,26 @@ export default function FamilyTreeTab({
       const mat = new THREE.PointsMaterial({ color, size, transparent: true, opacity });
       return new THREE.Points(geo, mat);
     };
-    scene.add(createStarLayer(700, 140, 0.12, 0x94a3b8, 0.55));
-    scene.add(createStarLayer(220, 110, 0.22, 0xfef3c7, 0.75));
+    scene.add(createStarLayer(800, 150, 0.12, 0x94a3b8, 0.55));
+    scene.add(createStarLayer(240, 120, 0.22, 0xfef3c7, 0.78));
 
-    // Subtle Nebula Glow Clouds in background
     const nebulaTexBlue = createGlowTexture('rgba(34, 211, 238, 0.14)');
     const nebulaTexGold = createGlowTexture('rgba(245, 158, 11, 0.12)');
     const neb1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebulaTexBlue, transparent: true, depthWrite: false }));
     neb1.position.set(-18, -8, -28);
-    neb1.scale.set(42, 42, 1);
+    neb1.scale.set(44, 44, 1);
     scene.add(neb1);
 
     const neb2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebulaTexGold, transparent: true, depthWrite: false }));
     neb2.position.set(16, 12, -26);
-    neb2.scale.set(38, 38, 1);
+    neb2.scale.set(40, 40, 1);
     scene.add(neb2);
 
-    // 2. Lighting
     scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
     const sunLight = new THREE.PointLight(0xfde68a, 2.2, 90);
     sunLight.position.set(16, 24, 18);
     scene.add(sunLight);
 
-    // 3. Chronological Timeline Rings & Central Spine Axis
     if (genRings.length > 1) {
       const topY = genRings[0].y + 2.5;
       const botY = genRings[genRings.length - 1].y - 2.5;
@@ -608,7 +721,6 @@ export default function FamilyTreeTab({
       scene.add(ringMesh);
     });
 
-    // 4. Family Member Stars, Coronas, Nameplates & Relationship Arcs
     const nodeMeshes: THREE.Mesh[] = [];
     const sphereGeo = new THREE.SphereGeometry(0.56, 28, 28);
     const starGlowGold = createGlowTexture('rgba(251, 191, 36, 0.75)');
@@ -655,7 +767,6 @@ export default function FamilyTreeTab({
         glowMap = starGlowGold;
       }
 
-      // Star core
       const mat = new THREE.MeshStandardMaterial({
         color,
         emissive: color,
@@ -670,7 +781,6 @@ export default function FamilyTreeTab({
       scene.add(mesh);
       nodeMeshes.push(mesh);
 
-      // Soft star corona glow
       const corona = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowMap,
@@ -683,7 +793,6 @@ export default function FamilyTreeTab({
       corona.scale.setScalar(isSelected ? 3.2 : isAnc || isDesc || isSpouse ? 2.4 : 1.7);
       scene.add(corona);
 
-      // Floating 3D Nameplate below each star
       const years = p.birthYear
         ? `${p.birthYear}${p.deathYear ? `–${p.deathYear}` : ''}`
         : '';
@@ -691,15 +800,14 @@ export default function FamilyTreeTab({
       labelSprite.position.set(pos.x, pos.y - 1.15, pos.z);
       scene.add(labelSprite);
 
-      // Spouse Binary-Star Link
       p.spouseIds.forEach((sid) => {
         const pairKey = [p.id, sid].sort().join('-');
         if (drawnSpousePairs.has(pairKey) || !positions[sid]) return;
         drawnSpousePairs.add(pairKey);
 
         const isHighlightedSpouse =
-          (p.id === selectedId && sid === sid) ||
-          (sid === selectedId) ||
+          p.id === selectedId ||
+          sid === selectedId ||
           (ancestorIds.has(p.id) && ancestorIds.has(sid));
 
         const spGeo = new THREE.BufferGeometry().setFromPoints([pos, positions[sid]]);
@@ -711,7 +819,6 @@ export default function FamilyTreeTab({
         scene.add(new THREE.Line(spGeo, spMat));
       });
 
-      // Curved 3D Bézier Bloodline Arcs (Parent -> Child)
       p.parentIds.forEach((pid) => {
         const pPos = positions[pid];
         if (!pPos) return;
@@ -741,10 +848,9 @@ export default function FamilyTreeTab({
       });
     });
 
-    // Touch & Mouse Orbit Controls
     let theta = 0.55;
     let phi = 1.22;
-    let radius = 26;
+    let radius = isFullscreen ? 23 : 26;
     let isDragging = false;
     let moved = false;
     let prevX = 0;
@@ -780,7 +886,10 @@ export default function FamilyTreeTab({
         const hits = raycaster.intersectObjects(nodeMeshes);
         if (hits.length > 0) {
           const hitId = hits[0].object.userData.personId;
-          if (hitId) setSelectedId(hitId);
+          if (hitId) {
+            setSelectedId(hitId);
+            setIsFullscreen(true); // Automatically immerse when tapping a star
+          }
         }
       }
       isDragging = false;
@@ -799,8 +908,8 @@ export default function FamilyTreeTab({
 
     const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 360;
-      const h = container.clientHeight || 480;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -832,7 +941,7 @@ export default function FamilyTreeTab({
       window.removeEventListener('resize', onResize);
       renderer.dispose();
     };
-  }, [people, positions, genRings, selectedId, ancestorIds, descendantIds, spouseIds]);
+  }, [people, positions, genRings, selectedId, ancestorIds, descendantIds, spouseIds, isFullscreen]);
 
   const handleGedcomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -852,73 +961,145 @@ export default function FamilyTreeTab({
     e.target.value = '';
   };
 
+  const handleAddStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPerson || !storyText.trim()) return;
+
+    const newEntry: FamilyStory = {
+      id: `local-${Date.now()}`,
+      author: 'Family Member',
+      type: storyType,
+      text: storyText.trim(),
+      createdAt: 'Just now',
+    };
+
+    setCustomStories((prev) => ({
+      ...prev,
+      [selectedPerson.id]: [newEntry, ...(prev[selectedPerson.id] || [])],
+    }));
+    setStoryText('');
+    setIsAddingStory(false);
+
+    // Persist to Supabase if the family_tree_stories table is set up
+    if (supabase && userId) {
+      await supabase.from('family_tree_stories').insert([
+        {
+          person_id: selectedPerson.id,
+          user_id: userId,
+          entry_type: storyType,
+          content: newEntry.text,
+        },
+      ]);
+    }
+  };
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     return people.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6);
   }, [searchQuery, people]);
 
+  const activeStories = selectedPerson
+    ? [...(customStories[selectedPerson.id] || []), ...(selectedPerson.stories || [])]
+    : [];
+
+  const activeFacts = selectedPerson
+    ? [
+        ...(selectedPerson.facts || []),
+        ...activeStories.filter((s) => s.type === 'fact').map((s) => s.text),
+      ]
+    : [];
+
+  const narrativeStories = activeStories.filter((s) => s.type !== 'fact');
   const bountyCount = people.filter((p) => !p.hasPhoto && !p.bio).length;
 
   return (
     <div className="animate-in fade-in duration-500 max-w-5xl mx-auto relative z-10 space-y-5">
-      {/* Header Card */}
-      <div className="bg-[#0B0D18] border border-white/10 text-white rounded-[32px] p-5 sm:p-7 shadow-2xl relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 w-56 h-56 bg-amber-400/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
-          <div>
-            <span className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
-              <Sparkles size={11} /> 3D Space Timeline
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-2">
-              Millerites <span className="text-amber-400">Roots</span>
-            </h1>
-            <p className="text-xs text-white/60 mt-1">
-              {isCustomTree
-                ? `Exploring ${people.length} relatives across ${genRings.length} generations.`
-                : `Previewing ${people.length} Millerite stars across ${genRings.length} generations • Import your Ancestry .ged file anytime.`}
-            </p>
-          </div>
+      {/* Compact Header Card (Hidden when in Fullscreen) */}
+      {!isFullscreen && (
+        <div className="bg-[#0B0D18] border border-white/10 text-white rounded-[32px] p-5 sm:p-7 shadow-2xl relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-56 h-56 bg-amber-400/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
+            <div>
+              <span className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
+                <Sparkles size={11} /> 3D Space Timeline
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-2">
+                Millerites <span className="text-amber-400">Roots</span>
+              </h1>
+              <p className="text-xs text-white/60 mt-1">
+                {isCustomTree
+                  ? `Exploring ${people.length} relatives across ${genRings.length} generations.`
+                  : `Previewing ${people.length} Millerite stars • Tap any star or Enter Fullscreen to explore.`}
+              </p>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#D4B06A] hover:bg-[#e2c282] text-[#141210] text-xs font-black uppercase tracking-wider transition active:scale-95"
-            >
-              <Upload size={14} /> Import .ged
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".ged,.gedcom"
-              hidden
-              onChange={handleGedcomUpload}
-            />
-            <a
-              href={ancestryTreeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
-            >
-              Ancestry <ExternalLink size={13} />
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#D4B06A] hover:bg-[#e2c282] text-[#141210] text-xs font-black uppercase tracking-wider transition active:scale-95 shadow-lg"
+              >
+                <Maximize2 size={14} /> Fullscreen
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
+              >
+                <Upload size={13} /> Import .ged
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".ged,.gedcom"
+                hidden
+                onChange={handleGedcomUpload}
+              />
+              <a
+                href={ancestryTreeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
+              >
+                Ancestry <ExternalLink size={13} />
+              </a>
+            </div>
           </div>
         </div>
+      )}
 
-        {/* Search + Legend */}
-        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-20">
-          <div className="relative flex-1 max-w-sm">
-            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
+      {/* 3D INTERACTIVE SPACE TIMELINE VIEWPORT (Expands to Full Screen!) */}
+      <div
+        className={
+          isFullscreen
+            ? 'fixed inset-0 z-50 bg-[#040611] flex flex-col'
+            : 'relative rounded-[32px] overflow-hidden border border-white/10 bg-[#040611] shadow-2xl'
+        }
+      >
+        <div
+          ref={mountRef}
+          className={
+            isFullscreen
+              ? 'w-full h-full touch-none cursor-grab active:cursor-grabbing'
+              : 'w-full h-[460px] sm:h-[540px] touch-none cursor-grab active:cursor-grabbing'
+          }
+        />
+
+        {/* TOP IMMERSIVE HUD BAR */}
+        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
+          {/* Search Input (Pointer Events Auto) */}
+          <div className="relative w-52 sm:w-72 pointer-events-auto">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Jump to a relative..."
-              className="w-full bg-white/[0.08] border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400"
+              placeholder="Fly to a relative..."
+              className="w-full bg-black/60 backdrop-blur-md border border-white/15 rounded-full pl-8 pr-3 py-2 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-400"
             />
             {searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-[#151828] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-30">
+              <div className="absolute left-0 right-0 mt-1.5 bg-[#0f1324]/95 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-30">
                 {searchResults.map((p) => (
                   <button
                     key={p.id}
@@ -927,68 +1108,68 @@ export default function FamilyTreeTab({
                       setSelectedId(p.id);
                       setSearchQuery('');
                     }}
-                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-white/10 flex items-center justify-between"
+                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-white/10 flex items-center justify-between text-white"
                   >
-                    <span className="font-bold text-white">{p.name}</span>
-                    <span className="text-[10px] text-white/50">{p.birthYear || 'Gen ' + (p.generation + 1)}</span>
+                    <span className="font-bold">{p.name}</span>
+                    <span className="text-[10px] text-white/50">{p.birthYear || `Gen ${p.generation + 1}`}</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-white/70">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Ancestors
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-pink-400" /> Spouse
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" /> Descendants
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-orange-400" /> {bountyCount} Missing Info
-            </span>
+          {/* Right HUD Controls */}
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              title="Reset view"
+              className="w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 backdrop-blur-md border border-white/15 text-white/85 flex items-center justify-center transition"
+            >
+              <RotateCcw size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((v) => !v)}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#D4B06A] hover:bg-[#e2c282] text-[#141210] text-[11px] font-black uppercase tracking-wider shadow-lg transition"
+            >
+              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* 3D INTERACTIVE SPACE TIMELINE VIEWPORT */}
-      <div className="relative rounded-[32px] overflow-hidden border border-white/10 bg-[#040611] shadow-2xl">
-        <div
-          ref={mountRef}
-          className="w-full h-[460px] sm:h-[560px] touch-none cursor-grab active:cursor-grabbing"
-        />
-
-        {/* Floating Controls Hint */}
-        <div className="absolute top-3.5 left-3.5 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[10px] font-bold text-white/75 pointer-events-none">
-          Drag to orbit • Scroll to zoom • Tap any star
+        {/* FLOATING LEGEND PILL (Bottom-Left in Fullscreen) */}
+        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[10px] font-bold text-white/75 pointer-events-none">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Ancestors</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-400" /> Spouse</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" /> Descendants</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-400" /> {bountyCount} Missing Info</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedId(null)}
-          title="Reset camera"
-          className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 backdrop-blur-md border border-white/10 text-white/80 flex items-center justify-center transition"
-        >
-          <RotateCcw size={14} />
-        </button>
-
-        {/* SELECTED RELATIVE HOLOGRAPHIC CARD */}
+        {/* SELECTED RELATIVE RICH STORIES & FACTS DRAWER */}
         {selectedPerson && (
-          <div className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[360px] rounded-[24px] bg-[#0d1120]/92 backdrop-blur-xl border border-white/15 p-4 text-white shadow-2xl space-y-3">
-            <div className="flex items-start justify-between gap-2">
+          <div
+            className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] ${
+              isFullscreen ? 'max-h-[72vh] sm:max-h-[82vh]' : 'max-h-[65%]'
+            } rounded-[26px] bg-[#0b0f1e]/92 backdrop-blur-2xl border border-white/15 text-white shadow-2xl flex flex-col overflow-hidden`}
+          >
+            {/* Drawer Header */}
+            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-black truncate">{selectedPerson.name}</h2>
+                  <h2 className="text-base sm:text-lg font-black truncate">{selectedPerson.name}</h2>
                   {!selectedPerson.hasPhoto && !selectedPerson.bio && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[9px] font-black uppercase">
                       <Award size={10} /> Historian Bounty
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-white/60 mt-1">
+                <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-white/65 mt-1">
+                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
+                    Gen {selectedPerson.generation + 1}
+                  </span>
                   {(selectedPerson.birthYear || selectedPerson.deathYear) && (
                     <span className="inline-flex items-center gap-1">
                       <Calendar size={11} className="text-amber-400" />
@@ -1013,84 +1194,204 @@ export default function FamilyTreeTab({
               </button>
             </div>
 
-            {/* Bio or Era Snapshot */}
-            <p className="text-xs text-white/80 leading-relaxed bg-white/[0.05] rounded-xl p-2.5 border border-white/5">
-              {selectedPerson.bio || getEraFact(selectedPerson.birthYear)}
-            </p>
+            {/* Scrollable Body: Bio, Facts, Stories & Connections */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
+              {/* Bio & Era Context */}
+              <div className="space-y-1.5">
+                {selectedPerson.bio && (
+                  <p className="text-xs text-white/90 leading-relaxed">
+                    {selectedPerson.bio}
+                  </p>
+                )}
+                <p className="text-[11px] text-amber-200/80 bg-amber-400/10 border border-amber-400/20 rounded-xl px-3 py-2">
+                  ✨ {getEraFact(selectedPerson.birthYear)}
+                </p>
+              </div>
 
-            {/* Quick-Jump Relationship Links */}
-            <div className="flex flex-wrap gap-1.5">
-              {selectedPerson.parentIds.map((pid) =>
-                peopleMap[pid] ? (
-                  <button
-                    key={pid}
-                    type="button"
-                    onClick={() => setSelectedId(pid)}
-                    className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[10px] font-bold hover:bg-amber-400/25 transition"
-                  >
-                    ↑ {peopleMap[pid].name}
-                  </button>
-                ) : null
+              {/* Key Facts & Traits */}
+              {activeFacts.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
+                    <Star size={10} className="text-amber-400" /> Known Facts
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeFacts.map((fact, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-white/90"
+                      >
+                        {fact}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               )}
-              {selectedPerson.spouseIds.map((sid) =>
-                peopleMap[sid] ? (
+
+              {/* Family Stories & Quotes */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
+                    <BookOpen size={10} className="text-cyan-400" /> Stories & Quotes ({narrativeStories.length})
+                  </p>
                   <button
-                    key={sid}
                     type="button"
-                    onClick={() => setSelectedId(sid)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-400/15 border border-pink-400/30 text-pink-200 text-[10px] font-bold hover:bg-pink-400/25 transition"
+                    onClick={() => setIsAddingStory((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D4B06A]/20 hover:bg-[#D4B06A]/35 text-amber-300 text-[10px] font-black uppercase transition"
                   >
-                    <Heart size={9} fill="currentColor" /> {peopleMap[sid].name}
+                    <Plus size={10} /> {isAddingStory ? 'Cancel' : 'Add Fact / Story'}
                   </button>
-                ) : null
-              )}
-              {selectedPerson.childIds.map((cid) =>
-                peopleMap[cid] ? (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => setSelectedId(cid)}
-                    className="px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold hover:bg-cyan-400/25 transition"
+                </div>
+
+                {isAddingStory && (
+                  <form
+                    onSubmit={handleAddStory}
+                    className="p-3 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2"
                   >
-                    ↓ {peopleMap[cid].name}
-                  </button>
-                ) : null
-              )}
+                    <div className="flex gap-1.5">
+                      {(['story', 'fact', 'quote'] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setStoryType(t)}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition ${
+                            storyType === t
+                              ? 'bg-[#D4B06A] text-[#141210]'
+                              : 'bg-white/10 text-white/60 hover:text-white'
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={storyText}
+                      onChange={(e) => setStoryText(e.target.value)}
+                      placeholder={
+                        storyType === 'fact'
+                          ? 'Add a fun fact (e.g. Served in the Air Force)...'
+                          : storyType === 'quote'
+                          ? 'Add a favorite saying or quote...'
+                          : 'Share a story or memory about them...'
+                      }
+                      className="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400 resize-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!storyText.trim()}
+                      className="w-full py-2 rounded-xl bg-[#D4B06A] hover:bg-[#e2c282] text-[#141210] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-40"
+                    >
+                      <Send size={12} /> Save to Star
+                    </button>
+                  </form>
+                )}
+
+                {narrativeStories.length === 0 ? (
+                  <p className="text-[11px] text-white/45 italic">
+                    No stories added yet. Tap "Add Fact / Story" to preserve a memory!
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {narrativeStories.map((st) => (
+                      <div
+                        key={st.id}
+                        className="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-1"
+                      >
+                        <p
+                          className={`text-xs leading-relaxed ${
+                            st.type === 'quote' ? 'italic text-amber-200' : 'text-white/85'
+                          }`}
+                        >
+                          {st.text}
+                        </p>
+                        <p className="text-[10px] text-white/40 font-semibold">
+                          — {st.author} • {st.createdAt}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick-Jump Relationship Links */}
+              <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
+                {selectedPerson.parentIds.map((pid) =>
+                  peopleMap[pid] ? (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() => setSelectedId(pid)}
+                      className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[10px] font-bold hover:bg-amber-400/25 transition"
+                    >
+                      ↑ {peopleMap[pid].name}
+                    </button>
+                  ) : null
+                )}
+                {selectedPerson.spouseIds.map((sid) =>
+                  peopleMap[sid] ? (
+                    <button
+                      key={sid}
+                      type="button"
+                      onClick={() => setSelectedId(sid)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-400/15 border border-pink-400/30 text-pink-200 text-[10px] font-bold hover:bg-pink-400/25 transition"
+                    >
+                      <Heart size={9} fill="currentColor" /> {peopleMap[sid].name}
+                    </button>
+                  ) : null
+                )}
+                {selectedPerson.childIds.map((cid) =>
+                  peopleMap[cid] ? (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => setSelectedId(cid)}
+                      className="px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold hover:bg-cyan-400/25 transition"
+                    >
+                      ↓ {peopleMap[cid].name}
+                    </button>
+                  ) : null
+                )}
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Generation Strip (Easy Tap Navigation for Mobile) */}
-      <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[28px] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs flex items-center gap-2">
-            <GitBranch size={14} className="text-[#ff4d00]" /> Tap Any Star to Fly There
-          </h3>
-          <span className="text-[10px] font-bold text-slate-400">
-            {people.length} Family Members
-          </span>
+      {/* Generation Strip (Shown below preview when not in Fullscreen) */}
+      {!isFullscreen && (
+        <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[28px] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs flex items-center gap-2">
+              <GitBranch size={14} className="text-[#ff4d00]" /> Tap Any Star to Launch Fullscreen
+            </h3>
+            <span className="text-[10px] font-bold text-slate-400">
+              {people.length} Family Members
+            </span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
+            {people.map((p) => {
+              const active = p.id === selectedId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(p.id);
+                    setIsFullscreen(true);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                    active
+                      ? 'bg-[#1C1C2E] text-amber-400 shadow-md'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
-          {people.map((p) => {
-            const active = p.id === selectedId;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setSelectedId(p.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
-                  active
-                    ? 'bg-[#1C1C2E] text-amber-400 shadow-md'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {p.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
