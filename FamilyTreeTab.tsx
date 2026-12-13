@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import {
   Sparkles,
   Search,
-  Upload,
   X,
   GitBranch,
   MapPin,
@@ -20,6 +19,8 @@ import {
   Star,
   Camera,
   Loader2,
+  Clock,
+  FileText,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -36,6 +37,13 @@ export interface FamilyStory {
   createdAt: string;
 }
 
+export interface LifeEvent {
+  type: string;
+  date?: string;
+  place?: string;
+  detail?: string;
+}
+
 export interface TreePerson {
   id: string;
   name: string;
@@ -49,11 +57,14 @@ export interface TreePerson {
   bio?: string;
   facts?: string[];
   stories?: FamilyStory[];
+  notes?: string[];
+  events?: LifeEvent[];
+  sources?: string[];
   photoUrl?: string;
   hasPhoto?: boolean;
 }
 
-// Sample Millerite Constellation (auto-replaced if public/family-tree.ged exists or you import a .ged file)
+// Fallback sample tree (auto-replaced when family-tree.ged loads from Supabase Storage)
 const SAMPLE_MILLER_TREE: TreePerson[] = [
   {
     id: 'I1',
@@ -236,15 +247,38 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
   },
 ];
 
-// Lightweight GEDCOM (.ged) parser for Ancestry.com exports
+const EVENT_LABELS: Record<string, string> = {
+  RESI: 'Residence',
+  CENS: 'Census',
+  OCCU: 'Occupation',
+  EDUC: 'Education',
+  MILI: 'Military Service',
+  EMIG: 'Emigration',
+  IMMI: 'Immigration',
+  NATU: 'Naturalization',
+  BURI: 'Burial',
+  BAPM: 'Baptism',
+  CHR: 'Christening',
+  GRAD: 'Graduation',
+  RETI: 'Retirement',
+  EVEN: 'Life Event',
+};
+
+// GEDCOM (.ged) parser extracting relationships, notes, residences, life events & sources
 function parseGedcom(text: string): TreePerson[] {
   const lines = text.split(/\r?\n/);
   const individuals: Record<string, TreePerson> = {};
   const families: Record<string, { husb?: string; wife?: string; children: string[] }> = {};
+  const sourceTitles: Record<string, string> = {};
+  const sharedNotes: Record<string, string> = {};
+  const personSourceRefs: Record<string, Set<string>> = {};
+  const personNoteRefs: Record<string, string[]> = {};
 
-  let currentType: 'INDI' | 'FAM' | null = null;
+  let currentType: 'INDI' | 'FAM' | 'SOUR' | 'NOTE' | null = null;
   let currentId = '';
   let currentSubTag = '';
+  let activeEvent: LifeEvent | null = null;
+  let activeNoteIndex = -1;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -259,6 +293,9 @@ function parseGedcom(text: string): TreePerson[] {
 
     if (level === 0) {
       currentSubTag = '';
+      activeEvent = null;
+      activeNoteIndex = -1;
+
       if (tag === 'INDI' && pointer) {
         currentType = 'INDI';
         currentId = pointer;
@@ -271,26 +308,86 @@ function parseGedcom(text: string): TreePerson[] {
           childIds: [],
           facts: [],
           stories: [],
+          notes: [],
+          events: [],
+          sources: [],
           hasPhoto: false,
         };
+        personSourceRefs[currentId] = new Set();
+        personNoteRefs[currentId] = [];
       } else if (tag === 'FAM' && pointer) {
         currentType = 'FAM';
         currentId = pointer;
         families[currentId] = { children: [] };
+      } else if (tag === 'SOUR' && pointer) {
+        currentType = 'SOUR';
+        currentId = pointer;
+        sourceTitles[currentId] = '';
+      } else if (tag === 'NOTE' && pointer) {
+        currentType = 'NOTE';
+        currentId = pointer;
+        sharedNotes[currentId] = value.trim();
       } else {
         currentType = null;
       }
       continue;
     }
 
+    // Top-level Source records (0 @S1@ SOUR)
+    if (currentType === 'SOUR' && currentId) {
+      if (level === 1 && tag === 'TITL') {
+        currentSubTag = 'TITL';
+        sourceTitles[currentId] = value.trim();
+      } else if (level === 2 && currentSubTag === 'TITL' && (tag === 'CONT' || tag === 'CONC')) {
+        sourceTitles[currentId] += (tag === 'CONT' ? ' ' : '') + value;
+      }
+      continue;
+    }
+
+    // Top-level Shared Note records (0 @N1@ NOTE)
+    if (currentType === 'NOTE' && currentId) {
+      if (level === 1 && (tag === 'CONT' || tag === 'CONC')) {
+        sharedNotes[currentId] += (tag === 'CONT' ? '\n' : '') + value;
+      }
+      continue;
+    }
+
+    // Individual records (0 @I1@ INDI)
     if (currentType === 'INDI' && individuals[currentId]) {
       const person = individuals[currentId];
+
       if (level === 1) {
         currentSubTag = tag;
+        activeEvent = null;
+        activeNoteIndex = -1;
+
         if (tag === 'NAME') {
           person.name = value.replace(/\//g, '').trim() || 'Unknown Relative';
-        } else if (tag === 'OCCU' && value) {
-          person.facts = [...(person.facts || []), value.trim()];
+        } else if (tag === 'NOTE') {
+          const refMatch = value.match(/^@([^@]+)@$/);
+          if (refMatch) {
+            personNoteRefs[currentId].push(refMatch[1]);
+          } else if (value.trim()) {
+            person.notes!.push(value.trim());
+            activeNoteIndex = person.notes!.length - 1;
+          }
+        } else if (tag === 'SOUR') {
+          const refMatch = value.match(/^@([^@]+)@$/);
+          if (refMatch) {
+            personSourceRefs[currentId].add(refMatch[1]);
+          } else if (value.trim()) {
+            person.sources!.push(value.trim());
+          }
+        } else if (EVENT_LABELS[tag]) {
+          activeEvent = {
+            type: EVENT_LABELS[tag],
+            detail: value.trim() || undefined,
+          };
+          person.events!.push(activeEvent);
+
+          if (tag === 'OCCU' && value.trim()) {
+            person.facts!.push(value.trim());
+          }
         }
       } else if (level === 2) {
         if (currentSubTag === 'BIRT' && tag === 'DATE') {
@@ -301,6 +398,17 @@ function parseGedcom(text: string): TreePerson[] {
         } else if (currentSubTag === 'DEAT' && tag === 'DATE') {
           const yr = value.match(/\d{4}/);
           person.deathYear = yr ? yr[0] : value;
+        } else if (currentSubTag === 'NOTE' && activeNoteIndex >= 0 && (tag === 'CONT' || tag === 'CONC')) {
+          person.notes![activeNoteIndex] += (tag === 'CONT' ? '\n' : '') + value;
+        } else if (tag === 'SOUR') {
+          const refMatch = value.match(/^@([^@]+)@$/);
+          if (refMatch) {
+            personSourceRefs[currentId].add(refMatch[1]);
+          }
+        } else if (activeEvent) {
+          if (tag === 'DATE') activeEvent.date = value.trim();
+          else if (tag === 'PLAC') activeEvent.place = value.trim();
+          else if (tag === 'TYPE' && value.trim()) activeEvent.type = value.trim();
         }
       }
     } else if (currentType === 'FAM' && families[currentId]) {
@@ -312,6 +420,28 @@ function parseGedcom(text: string): TreePerson[] {
     }
   }
 
+  // Resolve @S...@ source titles and @N...@ shared notes onto each person
+  Object.values(individuals).forEach((person) => {
+    const resolvedSources = Array.from(personSourceRefs[person.id] || [])
+      .map((sid) => sourceTitles[sid])
+      .filter(Boolean);
+    person.sources = Array.from(new Set([...(person.sources || []), ...resolvedSources]));
+
+    const resolvedNotes = (personNoteRefs[person.id] || [])
+      .map((nid) => sharedNotes[nid])
+      .filter(Boolean);
+    person.notes = [...(person.notes || []), ...resolvedNotes];
+
+    person.events = (person.events || [])
+      .filter((ev) => ev.date || ev.place || ev.detail)
+      .sort((a, b) => {
+        const ya = parseInt(a.date?.match(/\d{4}/)?.[0] || '9999', 10);
+        const yb = parseInt(b.date?.match(/\d{4}/)?.[0] || '9999', 10);
+        return ya - yb;
+      });
+  });
+
+  // Link family relationships
   Object.values(families).forEach((fam) => {
     const parents = [fam.husb, fam.wife].filter(Boolean) as string[];
     if (fam.husb && fam.wife && individuals[fam.husb] && individuals[fam.wife]) {
@@ -334,6 +464,7 @@ function parseGedcom(text: string): TreePerson[] {
     });
   });
 
+  // Compute generation depth
   const list = Object.values(individuals);
   const roots = list.filter((p) => p.parentIds.length === 0);
   const visited = new Set<string>();
@@ -409,7 +540,6 @@ function createPortraitSprite(
     const center = size / 2;
     const radius = size / 2 - 14;
 
-    // Outer glow halo
     ctx.save();
     ctx.shadowColor = ringColor;
     ctx.shadowBlur = isSelected ? 22 : 14;
@@ -419,7 +549,6 @@ function createPortraitSprite(
     ctx.fill();
     ctx.restore();
 
-    // Clipped circular portrait (center-cropped cover)
     if (img) {
       ctx.save();
       ctx.beginPath();
@@ -434,7 +563,6 @@ function createPortraitSprite(
       ctx.restore();
     }
 
-    // Glowing ring border
     ctx.beginPath();
     ctx.arc(center, center, radius, 0, Math.PI * 2);
     ctx.strokeStyle = isSelected ? '#ffffff' : ringColor;
@@ -544,26 +672,37 @@ export default function FamilyTreeTab({
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
   const orbitRef = useRef({ theta: 0.55, phi: 1.22, radius: 26 });
 
-  // Auto-load public/family-tree.ged if present
+  // Auto-load family-tree.ged from Supabase Storage backend
   useEffect(() => {
-    fetch('/family-tree.ged')
-      .then((res) => (res.ok ? res.text() : null))
-      .then((text) => {
-        if (!text || !text.includes('0 HEAD')) return;
+    const loadTreeFromBackend = async () => {
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase.storage
+          .from('family-tree')
+          .download('family-tree.ged');
+
+        if (error || !data) return;
+
+        const text = await data.text();
+        if (!text.includes('0 HEAD')) return;
+
         const parsed = parseGedcom(text);
         if (parsed.length > 0) {
           setPeople(parsed);
           setSelectedId(parsed[0].id);
           setIsCustomTree(true);
         }
-      })
-      .catch(() => {});
-  }, []);
+      } catch (err) {
+        console.error('Failed to load family tree from backend:', err);
+      }
+    };
+
+    loadTreeFromBackend();
+  }, [supabase]);
 
   // Load saved family stories & ancestor portraits from Supabase (if tables exist)
   useEffect(() => {
@@ -867,7 +1006,6 @@ export default function FamilyTreeTab({
         glowMap = starGlowGold;
       }
 
-      // Soft star corona behind every node
       const corona = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowMap,
@@ -885,7 +1023,6 @@ export default function FamilyTreeTab({
       scene.add(corona);
 
       if (photoUrl) {
-        // Render crisp circular portrait orb + invisible hit sphere for accurate tapping
         const portraitSprite = createPortraitSprite(photoUrl, hexStr, isSelected);
         portraitSprite.position.copy(pos);
         scene.add(portraitSprite);
@@ -899,7 +1036,6 @@ export default function FamilyTreeTab({
         scene.add(hitMesh);
         nodeMeshes.push(hitMesh);
       } else {
-        // Glowing 3D star sphere
         const mat = new THREE.MeshStandardMaterial({
           color,
           emissive: color,
@@ -1069,30 +1205,11 @@ export default function FamilyTreeTab({
     };
   }, [people, positions, genRings, selectedId, ancestorIds, descendantIds, spouseIds, customPhotos, isFullscreen]);
 
-  const handleGedcomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const parsed = parseGedcom(String(reader.result || ''));
-      if (parsed.length > 0) {
-        setPeople(parsed);
-        setSelectedId(parsed[0].id);
-        setIsCustomTree(true);
-      } else {
-        alert('Could not find family records in that .ged file.');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !selectedPerson) return;
 
     const personId = selectedPerson.id;
-    // Show instant local preview on the 3D star right away
     const localPreviewUrl = URL.createObjectURL(file);
     setCustomPhotos((prev) => ({ ...prev, [personId]: localPreviewUrl }));
 
@@ -1119,7 +1236,6 @@ export default function FamilyTreeTab({
       if (publicUrl) {
         setCustomPhotos((prev) => ({ ...prev, [personId]: publicUrl }));
 
-        // Save to Supabase table so all family members see the portrait
         await supabase.from('family_tree_photos').upsert(
           [
             {
@@ -1222,20 +1338,6 @@ export default function FamilyTreeTab({
               >
                 <Maximize2 size={14} /> Fullscreen
               </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
-              >
-                <Upload size={13} /> Import .ged
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".ged,.gedcom"
-                hidden
-                onChange={handleGedcomUpload}
-              />
               <a
                 href={ancestryTreeUrl}
                 target="_blank"
@@ -1429,7 +1531,7 @@ export default function FamilyTreeTab({
               </button>
             </div>
 
-            {/* Scrollable Body: Bio, Facts, Stories & Connections */}
+            {/* Scrollable Body: Bio, Facts, Events, Notes, Sources, Stories & Connections */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
               {/* Bio & Era Context */}
               <div className="space-y-1.5">
@@ -1456,6 +1558,78 @@ export default function FamilyTreeTab({
                         className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-white/90"
                       >
                         {fact}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Life Events & Residences (from Ancestry GEDCOM) */}
+              {selectedPerson.events && selectedPerson.events.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
+                    <Clock size={10} className="text-amber-400" /> Life Timeline & Residences
+                  </p>
+                  <div className="space-y-1.5">
+                    {selectedPerson.events.map((ev, idx) => (
+                      <div
+                        key={idx}
+                        className="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-white/95">{ev.type}</span>
+                          {ev.detail && (
+                            <span className="text-white/75"> — {ev.detail}</span>
+                          )}
+                          {ev.place && (
+                            <p className="text-[11px] text-white/55 truncate mt-0.5">
+                              {ev.place}
+                            </p>
+                          )}
+                        </div>
+                        {ev.date && (
+                          <span className="text-[10px] font-bold text-amber-300 shrink-0">
+                            {ev.date}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Profile Notes (from Ancestry GEDCOM) */}
+              {selectedPerson.notes && selectedPerson.notes.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
+                    <FileText size={10} className="text-cyan-400" /> Archive Notes
+                  </p>
+                  <div className="space-y-1.5">
+                    {selectedPerson.notes.map((note, idx) => (
+                      <p
+                        key={idx}
+                        className="text-xs text-white/80 leading-relaxed whitespace-pre-wrap bg-white/[0.05] border border-white/10 rounded-xl p-2.5"
+                      >
+                        {note}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Record Citations / Sources (from Ancestry GEDCOM) */}
+              {selectedPerson.sources && selectedPerson.sources.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45">
+                    Historical Sources ({selectedPerson.sources.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedPerson.sources.slice(0, 8).map((src, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] text-white/70"
+                      >
+                        {src}
                       </span>
                     ))}
                   </div>
