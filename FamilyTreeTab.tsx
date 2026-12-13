@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import {
   Sparkles,
@@ -8,7 +8,7 @@ import {
   MapPin,
   Calendar,
   ExternalLink,
-  RotateCcw,
+  Home,
   Heart,
   Maximize2,
   Minimize2,
@@ -24,6 +24,8 @@ import {
   UserCheck,
   ZoomIn,
   ZoomOut,
+  Move,
+  Rotate3d,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -855,6 +857,13 @@ export default function FamilyTreeTab({
   const [infoTab, setInfoTab] = useState<'overview' | 'records' | 'stories'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Navigation Mode: 'scan' (pan left/right/up/down) vs 'orbit' (3D rotate)
+  const [navMode, setNavMode] = useState<'scan' | 'orbit'>('scan');
+  const navModeRef = useRef<'scan' | 'orbit'>('scan');
+  useEffect(() => {
+    navModeRef.current = navMode;
+  }, [navMode]);
+
   // Story / Fact Composer State
   const [isAddingStory, setIsAddingStory] = useState(false);
   const [storyType, setStoryType] = useState<'story' | 'fact' | 'quote'>('story');
@@ -868,7 +877,7 @@ export default function FamilyTreeTab({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
-  const orbitRef = useRef({ theta: 0.22, phi: 1.38, radius: 22 });
+  const orbitRef = useRef({ theta: 0.14, phi: 1.42, radius: 22 });
   const hasCenteredOnUserRef = useRef(false);
 
   // 1. Fetch logged-in user's name from Supabase profiles
@@ -1047,8 +1056,8 @@ export default function FamilyTreeTab({
     return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
   }, [selectedId, peopleMap]);
 
-  // 3D Curved Gallery Layout
-  const { positions, genTiers } = useMemo(() => {
+  // 3D Curved Gallery Layout + Full-Map Bounds
+  const { positions, genTiers, mapBounds } = useMemo(() => {
     const byGen: Record<number, TreePerson[]> = {};
     people.forEach((p) => {
       if (!byGen[p.generation]) byGen[p.generation] = [];
@@ -1062,6 +1071,11 @@ export default function FamilyTreeTab({
 
     const coords: Record<string, THREE.Vector3> = {};
     const tiers: { gen: number; y: number; width: number }[] = [];
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
 
     gens.forEach((g) => {
       const group = byGen[g];
@@ -1096,24 +1110,53 @@ export default function FamilyTreeTab({
         if (unit.length === 2) {
           coords[unit[0].id] = new THREE.Vector3(cx - 2.1, y, cz);
           coords[unit[1].id] = new THREE.Vector3(cx + 2.1, y, cz);
+          minX = Math.min(minX, cx - 4);
+          maxX = Math.max(maxX, cx + 4);
         } else {
           coords[unit[0].id] = new THREE.Vector3(cx, y, cz);
+          minX = Math.min(minX, cx - 2);
+          maxX = Math.max(maxX, cx + 2);
         }
+        minY = Math.min(minY, y - 3);
+        maxY = Math.max(maxY, y + 3);
       });
     });
 
-    return { positions: coords, genTiers: tiers };
+    const spanX = isFinite(maxX - minX) ? maxX - minX : 24;
+    const spanY = isFinite(maxY - minY) ? maxY - minY : 24;
+    const centerX = isFinite(minX + maxX) ? (minX + maxX) / 2 : 0;
+    const centerY = isFinite(minY + maxY) ? (minY + maxY) / 2 : 0;
+    const fitRadius = Math.max(30, Math.min(130, Math.max(spanX * 0.92, spanY * 1.32)));
+
+    return {
+      positions: coords,
+      genTiers: tiers,
+      mapBounds: { centerX, centerY, fitRadius, maxRadius: Math.max(90, fitRadius * 1.4) },
+    };
   }, [people, peopleMap]);
+
+  // Home button: zoom out to full map of everyone
+  const handleGoHome = useCallback(() => {
+    setSelectedId(null);
+    cameraTargetRef.current.set(mapBounds.centerX, mapBounds.centerY, 0);
+    orbitRef.current = {
+      theta: 0,
+      phi: 1.48,
+      radius: mapBounds.fitRadius,
+    };
+  }, [mapBounds]);
 
   useEffect(() => {
     if (selectedId && positions[selectedId]) {
       cameraTargetRef.current.copy(positions[selectedId]);
-    } else {
-      cameraTargetRef.current.set(0, 0, 0);
+      // Gently bring camera closer if we were zoomed way out on the full map
+      if (orbitRef.current.radius > 28) {
+        orbitRef.current.radius = 22;
+      }
     }
   }, [selectedId, positions]);
 
-  // Build & animate the Neutral Frosted 3D Glass Scene with Pinch-to-Zoom
+  // Build & animate the Neutral Frosted 3D Glass Scene with Scan + Orbit + Pinch-to-Zoom
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -1122,9 +1165,9 @@ export default function FamilyTreeTab({
     const height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0d0f14, 0.008);
+    scene.fog = new THREE.FogExp2(0x0d0f14, 0.0045);
 
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 260);
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 420);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -1133,19 +1176,19 @@ export default function FamilyTreeTab({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // 1. Clean Architectural Studio Lighting (Neutral White + Warm Accent Rim)
+    // 1. Clean Architectural Studio Lighting
     scene.add(new THREE.AmbientLight(0xf1f5f9, 0.95));
 
-    const keyLight = new THREE.PointLight(0xffffff, 2.6, 130);
-    keyLight.position.set(18, 22, 28);
+    const keyLight = new THREE.PointLight(0xffffff, 2.6, 180);
+    keyLight.position.set(18, 22, 32);
     scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0xcbd5e1, 1.8, 120);
-    fillLight.position.set(-22, -8, 22);
+    const fillLight = new THREE.PointLight(0xcbd5e1, 1.8, 160);
+    fillLight.position.set(-22, -8, 26);
     scene.add(fillLight);
 
-    const accentRim = new THREE.PointLight(0xff4d00, 1.6, 100);
-    accentRim.position.set(0, 20, -24);
+    const accentRim = new THREE.PointLight(0xff4d00, 1.6, 140);
+    accentRim.position.set(0, 20, -28);
     scene.add(accentRim);
 
     // 2. Subtle Studio Glass Bokeh Orbs
@@ -1175,16 +1218,16 @@ export default function FamilyTreeTab({
     const partCount = 260;
     const partArr = new Float32Array(partCount * 3);
     for (let i = 0; i < partCount * 3; i++) {
-      partArr[i] = (Math.random() - 0.5) * 110;
+      partArr[i] = (Math.random() - 0.5) * 140;
     }
     partGeo.setAttribute('position', new THREE.BufferAttribute(partArr, 3));
     const particles = new THREE.Points(
       partGeo,
       new THREE.PointsMaterial({
         color: 0xe2e8f0,
-        size: 0.12,
+        size: 0.13,
         transparent: true,
-        opacity: 0.4,
+        opacity: 0.38,
       })
     );
     scene.add(particles);
@@ -1213,7 +1256,7 @@ export default function FamilyTreeTab({
       const isDesc = descendantIds.has(p.id);
       const isSpouse = spouseIds.has(p.id);
 
-      let accentHex = '#cbd5e1'; // Clean neutral silver default
+      let accentHex = '#cbd5e1';
       let accentNum = 0x94a3b8;
       let isAccentCard = false;
       let badgeText = `Gen ${p.generation + 1}`;
@@ -1229,17 +1272,17 @@ export default function FamilyTreeTab({
         isAccentCard = true;
         badgeText = relationshipToViewer || `Gen ${p.generation + 1}`;
       } else if (isAnc) {
-        accentHex = '#e5b567'; // Warm champagne gold
+        accentHex = '#e5b567';
         accentNum = 0xe5b567;
         isAccentCard = true;
         badgeText = 'Ancestor';
       } else if (isDesc) {
-        accentHex = '#f8fafc'; // Crisp frosted white
+        accentHex = '#f8fafc';
         accentNum = 0xe2e8f0;
         isAccentCard = false;
         badgeText = 'Descendant';
       } else if (isSpouse) {
-        accentHex = '#e07a5f'; // Muted terracotta-rose
+        accentHex = '#e07a5f';
         accentNum = 0xe07a5f;
         isAccentCard = true;
         badgeText = 'Spouse';
@@ -1247,14 +1290,13 @@ export default function FamilyTreeTab({
 
       const cardGroup = new THREE.Group();
       cardGroup.position.copy(pos);
-      cardGroup.rotation.y = Math.max(-0.34, Math.min(0.34, -pos.x * 0.018));
+      cardGroup.rotation.y = Math.max(-0.34, Math.min(0.34, -pos.x * 0.015));
       cardGroup.userData = { personId: p.id };
 
       if (isSelected) {
         cardGroup.scale.setScalar(1.15);
       }
 
-      // A. Subtle Frosted Orb behind top edge
       const orbMat = new THREE.MeshStandardMaterial({
         color: accentNum,
         emissive: accentNum,
@@ -1269,7 +1311,6 @@ export default function FamilyTreeTab({
       backOrb.scale.set(1.12, 0.85, 0.6);
       cardGroup.add(backOrb);
 
-      // B. Physical 3D Clear Frosted Glass Slab
       const glassMat = new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
         emissive: isSelected ? 0xff4d00 : 0x1e293b,
@@ -1285,7 +1326,6 @@ export default function FamilyTreeTab({
       const glassBlock = new THREE.Mesh(glassBlockGeo, glassMat);
       cardGroup.add(glassBlock);
 
-      // C. Crisp Frosted Glass UI Face (Front & Back)
       const subtitle = p.birthYear
         ? `${p.birthYear}${p.deathYear ? ` – ${p.deathYear}` : ''}`
         : p.birthPlace || `Generation ${p.generation + 1}`;
@@ -1314,7 +1354,6 @@ export default function FamilyTreeTab({
       backFace.rotation.y = Math.PI;
       cardGroup.add(backFace);
 
-      // D. Soft Glow Aura behind selected / logged-in card
       if (isSelected || isMe) {
         const aura = new THREE.Sprite(
           new THREE.SpriteMaterial({
@@ -1333,7 +1372,7 @@ export default function FamilyTreeTab({
       clickableGroups.push(cardGroup);
       floatingCards.push({ group: cardGroup, baseY: pos.y, phase: idx * 0.75 });
 
-      // 5. 3D Glassy Fiber-Optic Tube for Spouses
+      // Spouse Tube
       p.spouseIds.forEach((sid) => {
         const pairKey = [p.id, sid].sort().join('-');
         if (drawnSpousePairs.has(pairKey) || !positions[sid]) return;
@@ -1358,7 +1397,7 @@ export default function FamilyTreeTab({
         scene.add(new THREE.Mesh(tubeGeo, tubeMat));
       });
 
-      // 6. 3D Fiber-Optic Tubes for Parent -> Child Bloodlines
+      // Parent -> Child Bloodline Tubes
       p.parentIds.forEach((pid) => {
         const pPos = positions[pid];
         if (!pPos) return;
@@ -1397,7 +1436,7 @@ export default function FamilyTreeTab({
       });
     });
 
-    // Multi-Touch Pinch-to-Zoom + Single-Finger Orbit + Click Raycasting
+    // Multi-Touch Pinch-to-Zoom + Left/Right Scan (Pan) + 3D Orbit + Click Raycasting
     const activePointers = new Map<number, { x: number; y: number }>();
     let prevPinchDist: number | null = null;
     let moved = false;
@@ -1422,7 +1461,7 @@ export default function FamilyTreeTab({
         prevY = e.clientY;
         prevPinchDist = null;
       } else if (activePointers.size === 2) {
-        moved = true; // Prevent accidental tap when pinching
+        moved = true;
         prevPinchDist = getPinchDistance();
       }
     };
@@ -1438,23 +1477,38 @@ export default function FamilyTreeTab({
           const delta = prevPinchDist - dist;
           orbitRef.current.radius = Math.max(
             9,
-            Math.min(56, orbitRef.current.radius + delta * 0.085)
+            Math.min(mapBounds.maxRadius, orbitRef.current.radius + delta * 0.1)
           );
         }
         prevPinchDist = dist;
         return;
       }
 
-      // Single-finger / mouse orbit
+      // Single-finger / mouse Scan (Pan) OR 3D Orbit
       if (activePointers.size === 1) {
         const dx = e.clientX - prevX;
         const dy = e.clientY - prevY;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-        orbitRef.current.theta -= dx * 0.0065;
-        orbitRef.current.phi = Math.max(
-          0.42,
-          Math.min(Math.PI - 0.42, orbitRef.current.phi - dy * 0.0065)
-        );
+
+        if (navModeRef.current === 'scan') {
+          // Smooth left/right/up/down scanning across the 3D family map
+          const panSpeed = orbitRef.current.radius * 0.0022;
+          const theta = orbitRef.current.theta;
+          const rightX = Math.cos(theta);
+          const rightZ = -Math.sin(theta);
+
+          cameraTargetRef.current.x -= dx * panSpeed * rightX;
+          cameraTargetRef.current.z -= dx * panSpeed * rightZ;
+          cameraTargetRef.current.y += dy * panSpeed;
+        } else {
+          // 3D Orbit rotation
+          orbitRef.current.theta -= dx * 0.0065;
+          orbitRef.current.phi = Math.max(
+            0.42,
+            Math.min(Math.PI - 0.42, orbitRef.current.phi - dy * 0.0065)
+          );
+        }
+
         prevX = e.clientX;
         prevY = e.clientY;
       }
@@ -1495,7 +1549,7 @@ export default function FamilyTreeTab({
       e.preventDefault();
       orbitRef.current.radius = Math.max(
         9,
-        Math.min(56, orbitRef.current.radius + e.deltaY * 0.025)
+        Math.min(mapBounds.maxRadius, orbitRef.current.radius + e.deltaY * 0.03)
       );
     };
 
@@ -1529,7 +1583,7 @@ export default function FamilyTreeTab({
       particles.rotation.y = t * 0.012;
 
       const { theta, phi, radius } = orbitRef.current;
-      currentLookAt.lerp(cameraTargetRef.current, 0.075);
+      currentLookAt.lerp(cameraTargetRef.current, 0.12);
       camera.position.set(
         currentLookAt.x + radius * Math.sin(phi) * Math.sin(theta),
         currentLookAt.y + radius * Math.cos(phi),
@@ -1554,6 +1608,7 @@ export default function FamilyTreeTab({
     people,
     positions,
     genTiers,
+    mapBounds.maxRadius,
     selectedId,
     loggedInPersonId,
     ancestorIds,
@@ -1565,7 +1620,10 @@ export default function FamilyTreeTab({
   ]);
 
   const adjustZoom = (delta: number) => {
-    orbitRef.current.radius = Math.max(9, Math.min(56, orbitRef.current.radius + delta));
+    orbitRef.current.radius = Math.max(
+      9,
+      Math.min(mapBounds.maxRadius, orbitRef.current.radius + delta)
+    );
   };
 
   const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1705,7 +1763,7 @@ export default function FamilyTreeTab({
                 Millerites <span className="text-[#ff4d00]">Roots</span>
               </h1>
               <p className="text-white/60 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-                Drag to orbit, pinch with two fingers to zoom, and tap any frosted 3D card to view records, stories, and how you’re related.
+                Drag left &amp; right to scan across generations, pinch to zoom, tap Home for the full map, or tap any 3D glass card for records &amp; stories.
               </p>
             </div>
           </div>
@@ -1774,13 +1832,13 @@ export default function FamilyTreeTab({
 
         {/* TOP FROSTED-GLASS HUD BAR */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none z-20">
-          <div className="relative w-48 sm:w-72 pointer-events-auto">
+          <div className="relative w-40 sm:w-64 pointer-events-auto">
             <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Fly to a relative..."
+              placeholder="Find relative..."
               className="w-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 rounded-full pl-9 pr-3 py-2 text-xs font-medium text-white placeholder:text-white/45 shadow-lg focus:outline-none focus:border-[#ff4d00]"
             />
             {searchResults.length > 0 && (
@@ -1806,51 +1864,67 @@ export default function FamilyTreeTab({
           </div>
 
           <div className="flex items-center gap-1.5 pointer-events-auto">
+            {/* HOME: Full Map of Everyone */}
+            <button
+              type="button"
+              onClick={handleGoHome}
+              title="Home: Full Map of Everyone"
+              className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/[0.12] hover:bg-white/20 backdrop-blur-2xl border border-white/20 text-white text-[11px] font-bold shadow-lg transition"
+            >
+              <Home size={13} className="text-[#ff4d00]" />
+              <span className="hidden sm:inline">Full Map</span>
+            </button>
+
             {loggedInPersonId && (
               <button
                 type="button"
                 onClick={() => setSelectedId(loggedInPersonId)}
                 title="Jump back to me"
-                className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white text-[11px] font-bold shadow-lg transition"
+                className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white text-[11px] font-bold shadow-lg transition"
               >
                 <UserCheck size={13} className="text-[#ff4d00]" />
-                <span className="hidden sm:inline">Me</span>
+                <span className="hidden md:inline">Me</span>
               </button>
             )}
+
+            {/* Toggle Scan (Pan Left/Right) vs 3D Orbit */}
             <button
               type="button"
-              onClick={() => adjustZoom(-4)}
+              onClick={() => setNavMode((m) => (m === 'scan' ? 'orbit' : 'scan'))}
+              title={navMode === 'scan' ? 'Scanning mode (drag left/right). Tap to switch to 3D Orbit' : '3D Orbit mode. Tap to switch to Scan left/right'}
+              className={`inline-flex items-center gap-1 px-2.5 h-9 rounded-full backdrop-blur-2xl border text-[11px] font-bold shadow-lg transition ${
+                navMode === 'scan'
+                  ? 'bg-white/[0.08] border-white/15 text-white hover:bg-white/15'
+                  : 'bg-[#ff4d00]/25 border-[#ff4d00]/50 text-orange-200'
+              }`}
+            >
+              {navMode === 'scan' ? <Move size={13} /> : <Rotate3d size={13} />}
+              <span className="hidden md:inline">{navMode === 'scan' ? 'Scan' : 'Orbit'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => adjustZoom(-5)}
               title="Zoom in"
-              className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 items-center justify-center shadow-lg transition"
             >
               <ZoomIn size={14} />
             </button>
             <button
               type="button"
-              onClick={() => adjustZoom(4)}
+              onClick={() => adjustZoom(5)}
               title="Zoom out"
-              className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 items-center justify-center shadow-lg transition"
             >
               <ZoomOut size={14} />
             </button>
             <button
               type="button"
-              onClick={() => {
-                setSelectedId(null);
-                orbitRef.current = { theta: 0.22, phi: 1.38, radius: 24 };
-              }}
-              title="Reset view"
-              className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
-            >
-              <RotateCcw size={14} />
-            </button>
-            <button
-              type="button"
               onClick={() => setIsFullscreen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black uppercase tracking-wider shadow-lg transition"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black uppercase tracking-wider shadow-lg transition"
             >
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
+              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
             </button>
           </div>
         </div>
