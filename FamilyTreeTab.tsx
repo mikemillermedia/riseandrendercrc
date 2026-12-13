@@ -1614,7 +1614,7 @@ export default function FamilyTreeTab({
   const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
   const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
 
-  // Uniform-size Tree Card for both 3-Gen Tree & Orbit
+  // Uniform-size "Photo in Glass" Card for 3-Gen Tree & Orbit
   const renderTreeNodeCard = (
     person: TreePerson,
     options?: {
@@ -1646,7 +1646,7 @@ export default function FamilyTreeTab({
             setFocusId(person.id);
           }
         }}
-        className={`relative flex flex-col items-center justify-center text-center backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] w-[134px] h-[168px] shrink-0 rounded-[22px] p-2.5 ${
+        className={`relative flex flex-col justify-end items-center text-center backdrop-blur-2xl border overflow-hidden transition-all duration-300 active:scale-[0.97] w-[134px] h-[168px] shrink-0 rounded-[22px] p-2.5 ${
           isFocused
             ? isDarkGlass
               ? 'bg-white/[0.14] border-[#ff4d00]/80 text-white shadow-[0_0_24px_rgba(255,77,0,0.28)]'
@@ -1654,63 +1654,83 @@ export default function FamilyTreeTab({
             : `${glassCard} hover:scale-[1.02]`
         }`}
       >
+        {/* TOP-HALF "PHOTO IN GLASS" LAYER */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[58%] overflow-hidden"
+          style={{
+            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 100%)',
+          }}
+        >
+          {photo ? (
+            <img
+              src={photo}
+              alt={person.name}
+              className="w-full h-full object-cover object-top scale-[1.03]"
+            />
+          ) : (
+            <div
+              className={`w-full h-full flex items-center justify-center pb-3 text-2xl font-black tracking-tight ${
+                isFocused
+                  ? 'bg-gradient-to-b from-[#ff4d00]/30 to-transparent text-[#ff4d00]'
+                  : isDarkGlass
+                  ? 'bg-gradient-to-b from-white/15 to-transparent text-white/75'
+                  : 'bg-gradient-to-b from-slate-300/60 to-transparent text-slate-600'
+              }`}
+            >
+              {getInitials(person.name)}
+            </div>
+          )}
+
+          {/* Subtle Liquid-Glass Specular Sheen Over Photo */}
+          <div className="absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/15" />
+        </div>
+
+        {/* Top Inner Glass Rim Highlight */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent z-10" />
+
         {isMe && (
-          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase tracking-wider shadow">
+          <span className="absolute top-2 left-2 z-20 px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase tracking-wider shadow">
             YOU
           </span>
         )}
 
-        <div
-          className={`w-11 h-11 text-xs mb-1.5 rounded-full overflow-hidden flex items-center justify-center font-black shrink-0 ${
-            isFocused
-              ? isDarkGlass
-                ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/20 text-white'
-                : 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/15 text-slate-900'
-              : isDarkGlass
-              ? 'ring-2 ring-white/25 bg-white/10 text-white'
-              : 'ring-2 ring-white bg-slate-200/80 text-slate-700'
-          }`}
-        >
-          {photo ? (
-            <img src={photo} alt={person.name} className="w-full h-full object-cover" />
-          ) : (
-            getInitials(person.name)
+        {/* BOTTOM TEXT CONTENT */}
+        <div className="relative z-10 w-full flex flex-col items-center pt-1">
+          <p className="text-[11px] font-black tracking-tight leading-tight line-clamp-2 w-full drop-shadow-sm">
+            {person.name}
+          </p>
+
+          {relLabel && !isMe && (
+            <span className="mt-1 px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold truncate max-w-full">
+              {relLabel}
+            </span>
+          )}
+
+          <p className={`text-[10px] font-semibold mt-0.5 truncate max-w-full ${mutedText}`}>
+            {person.birthYear
+              ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
+              : `Gen ${person.generation + 1}`}
+          </p>
+
+          {ageLabel && (
+            <p className={`text-[9px] font-bold ${mutedText}`}>
+              {ageLabel}
+            </p>
+          )}
+
+          {isFocused && (
+            <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
+              Tap for Card
+            </span>
+          )}
+
+          {isSpouseCard && person.parentIds.length > 0 && (
+            <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold uppercase tracking-wider">
+              Tap for Parents
+            </span>
           )}
         </div>
-
-        <p className="text-[11px] font-black tracking-tight leading-tight line-clamp-2 w-full">
-          {person.name}
-        </p>
-
-        {relLabel && !isMe && (
-          <span className="mt-1 px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold truncate max-w-full">
-            {relLabel}
-          </span>
-        )}
-
-        <p className={`text-[10px] font-semibold mt-0.5 truncate max-w-full ${mutedText}`}>
-          {person.birthYear
-            ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
-            : `Gen ${person.generation + 1}`}
-        </p>
-
-        {ageLabel && (
-          <p className={`text-[9px] font-bold ${mutedText}`}>
-            {ageLabel}
-          </p>
-        )}
-
-        {isFocused && (
-          <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
-            Tap for Card
-          </span>
-        )}
-
-        {isSpouseCard && person.parentIds.length > 0 && (
-          <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold uppercase tracking-wider">
-            Tap for Parents
-          </span>
-        )}
       </button>
     );
   };
@@ -2256,19 +2276,58 @@ export default function FamilyTreeTab({
                 onTouchEnd={(e) => handleCardTouchEnd(e, false)}
                 className={`relative rounded-[32px] border backdrop-blur-3xl overflow-hidden touch-pan-y flex flex-col transition-all duration-300 ${glassCard}`}
               >
+                {/* TOP "PHOTO IN GLASS" HERO HEADER */}
                 <div
                   onTouchEnd={(e) => {
                     e.stopPropagation();
                     handleCardTouchEnd(e, true);
                   }}
-                  className="px-4 pt-4 pb-3.5 flex flex-col items-center text-center"
+                  className="relative px-4 pt-36 pb-3.5 flex flex-col items-center text-center overflow-hidden"
                 >
+                  {/* Full-Bleed Top-Half Fading Photo */}
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={isUploadingPhoto}
+                    title="Tap to upload or change photo"
+                    className="group absolute inset-x-0 top-0 h-44 w-full overflow-hidden focus:outline-none"
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                    }}
+                  >
+                    {focusPhotoUrl ? (
+                      <img
+                        src={focusPhotoUrl}
+                        alt={focusPerson.name}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div
+                        className={`w-full h-full flex items-center justify-center pb-6 text-5xl font-black ${
+                          isDarkGlass
+                            ? 'bg-gradient-to-b from-[#ff4d00]/25 via-white/10 to-transparent text-white/60'
+                            : 'bg-gradient-to-b from-[#ff4d00]/15 via-slate-300/60 to-transparent text-slate-600'
+                        }`}
+                      >
+                        {getInitials(focusPerson.name)}
+                      </div>
+                    )}
+                    {/* Glass Sheen */}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/20" />
+                  </button>
+
+                  {/* Top-Left Relationship Badge */}
                   <div
-                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-3.5 text-[11px] font-bold ${glassSub}`}
+                    className={`absolute top-3.5 left-3.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border backdrop-blur-xl text-[10px] font-bold shadow ${
+                      isDarkGlass
+                        ? 'bg-black/45 border-white/20 text-white'
+                        : 'bg-white/75 border-white text-slate-900'
+                    }`}
                   >
                     {focusPerson.id === loggedInPersonId ? (
                       <>
-                        <span className="px-2 py-0.5 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase">
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase">
                           YOU
                         </span>
                         <span>Logged In</span>
@@ -2276,40 +2335,35 @@ export default function FamilyTreeTab({
                     ) : (
                       <>
                         <span className="w-2 h-2 rounded-full bg-[#ff4d00]" />
-                        <span>{relationshipToViewer || `Generation ${focusPerson.generation + 1}`}</span>
+                        <span>{relationshipToViewer || `Gen ${focusPerson.generation + 1}`}</span>
                       </>
                     )}
                   </div>
 
+                  {/* Top-Right Change Photo Glass Button */}
                   <button
                     type="button"
                     onClick={() => photoInputRef.current?.click()}
                     disabled={isUploadingPhoto}
-                    title="Tap to upload or change photo"
-                    className="relative w-20 h-20 rounded-full overflow-hidden mb-3 group ring-4 ring-[#ff4d00]/35 shadow-xl flex items-center justify-center bg-black/15"
+                    title="Change photo"
+                    className={`absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full border backdrop-blur-xl flex items-center justify-center shadow transition active:scale-95 ${
+                      isDarkGlass
+                        ? 'bg-black/45 border-white/20 text-white hover:bg-black/65'
+                        : 'bg-white/75 border-white text-slate-900 hover:bg-white'
+                    }`}
                   >
-                    {focusPhotoUrl ? (
-                      <img
-                        src={focusPhotoUrl}
-                        alt={focusPerson.name}
-                        className="w-full h-full object-cover"
-                      />
+                    {isUploadingPhoto ? (
+                      <Loader2 size={14} className="animate-spin" />
                     ) : (
-                      <span className="text-2xl font-black">{getInitials(focusPerson.name)}</span>
+                      <Camera size={14} />
                     )}
-                    <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      {isUploadingPhoto ? (
-                        <Loader2 size={18} className="animate-spin text-white" />
-                      ) : (
-                        <Camera size={18} className="text-white" />
-                      )}
-                    </div>
                   </button>
 
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-tight">
+                  {/* Name & Birthday Sitting Over the Faded Glass Base */}
+                  <h1 className="relative z-10 text-xl sm:text-2xl font-black tracking-tight leading-tight drop-shadow-sm">
                     {focusPerson.name}
                   </h1>
-                  <p className={`text-xs font-semibold mt-1 ${mutedText}`}>
+                  <p className={`relative z-10 text-xs font-semibold mt-1 ${mutedText}`}>
                     {[
                       formatBirthday(focusPerson),
                       getAgeLabel(focusPerson),
@@ -2319,8 +2373,9 @@ export default function FamilyTreeTab({
                       .join(' • ') || `Generation ${focusPerson.generation + 1}`}
                   </p>
 
+                  {/* 4 Segmented Pill Tabs */}
                   <div
-                    className={`mt-3.5 w-full grid grid-cols-4 p-1 rounded-full border ${
+                    className={`relative z-10 mt-3.5 w-full grid grid-cols-4 p-1 rounded-full border ${
                       isDarkGlass ? 'bg-black/25 border-white/10' : 'bg-slate-200/65 border-white'
                     }`}
                   >
