@@ -20,6 +20,8 @@ import {
   ChevronRight,
   Layers,
   GitBranch,
+  Image as ImageIcon,
+  UserPlus,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -37,10 +39,31 @@ export interface FamilyStory {
 }
 
 export interface LifeEvent {
+  id?: string;
   type: string;
   date?: string;
   place?: string;
   detail?: string;
+  source?: string;
+}
+
+export interface GalleryPhoto {
+  id: string;
+  url: string;
+  caption?: string;
+  year?: string;
+  uploadedBy?: string;
+}
+
+export interface CustomMemberRow {
+  id: string;
+  name: string;
+  birth_year?: string;
+  death_year?: string;
+  birth_place?: string;
+  bio?: string;
+  relation_type: 'spouse' | 'sibling' | 'child' | 'parent';
+  related_to_id: string;
 }
 
 export interface TreePerson {
@@ -53,6 +76,7 @@ export interface TreePerson {
   parentIds: string[];
   spouseIds: string[];
   childIds: string[];
+  extraSiblingIds?: string[];
   bio?: string;
   facts?: string[];
   stories?: FamilyStory[];
@@ -269,6 +293,16 @@ const EVENT_LABELS: Record<string, string> = {
   RETI: 'Retirement',
   EVEN: 'Life Event',
 };
+
+const CUSTOM_RECORD_TYPES = [
+  'Residence',
+  'Occupation',
+  'Education',
+  'Marriage',
+  'Military Service',
+  'Milestone',
+  'Document / Certificate',
+];
 
 function parseGedcom(text: string): TreePerson[] {
   const lines = text.split(/\r?\n/);
@@ -500,6 +534,7 @@ function getRelationshipLabel(
   if (!fromId || !map[fromId] || !map[toId]) return null;
   if (fromId === toId) return 'You';
   if (map[fromId].spouseIds.includes(toId)) return 'Your Spouse';
+  if (map[fromId].extraSiblingIds?.includes(toId)) return 'Your Sibling';
 
   const getAncestors = (startId: string) => {
     const dist = new Map<string, number>();
@@ -614,15 +649,24 @@ export default function FamilyTreeTab({
   userId,
   ancestryTreeUrl = 'https://www.ancestry.com/',
 }: FamilyTreeTabProps) {
-  const [people, setPeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
+  const [basePeople, setBasePeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
+  const [customMembers, setCustomMembers] = useState<CustomMemberRow[]>([]);
   const [viewMode, setViewMode] = useState<'tree' | 'cards'>('tree');
   const [isDarkGlass, setIsDarkGlass] = useState<boolean>(true);
   const [loggedInUserName, setLoggedInUserName] = useState<string>('');
   const [focusId, setFocusId] = useState<string>('I7');
-  const [infoTab, setInfoTab] = useState<'overview' | 'records' | 'stories'>('overview');
+  const [infoTab, setInfoTab] = useState<'overview' | 'photos' | 'records' | 'stories'>('overview');
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [swipeFeedback, setSwipeFeedback] = useState<string | null>(null);
+
+  // Add Relative Modal State (Spouse, Sibling, Child, Parent)
+  const [addMemberType, setAddMemberType] = useState<'spouse' | 'sibling' | 'child' | 'parent' | null>(null);
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberBirthYear, setNewMemberBirthYear] = useState('');
+  const [newMemberBirthPlace, setNewMemberBirthPlace] = useState('');
+  const [newMemberBio, setNewMemberBio] = useState('');
+  const [isSavingMember, setIsSavingMember] = useState(false);
 
   // Story / Fact Composer State
   const [isAddingStory, setIsAddingStory] = useState(false);
@@ -630,11 +674,28 @@ export default function FamilyTreeTab({
   const [storyText, setStoryText] = useState('');
   const [customStories, setCustomStories] = useState<Record<string, FamilyStory[]>>({});
 
-  // Portrait Photo Upload State
+  // Custom Records Composer State
+  const [isAddingRecord, setIsAddingRecord] = useState(false);
+  const [recordType, setRecordType] = useState<string>('Residence');
+  const [recordDate, setRecordDate] = useState('');
+  const [recordPlace, setRecordPlace] = useState('');
+  const [recordDetail, setRecordDetail] = useState('');
+  const [recordSource, setRecordSource] = useState('');
+  const [customRecords, setCustomRecords] = useState<Record<string, LifeEvent[]>>({});
+
+  // Portrait & Photo Collection State
   const [customPhotos, setCustomPhotos] = useState<Record<string, string>>({});
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [galleryByPerson, setGalleryByPerson] = useState<Record<string, GalleryPhoto[]>>({});
+  const [isAddingGalleryPhoto, setIsAddingGalleryPhoto] = useState(false);
+  const [galleryCaption, setGalleryCaption] = useState('');
+  const [galleryYear, setGalleryYear] = useState('');
+  const [galleryFile, setGalleryFile] = useState<File | null>(null);
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhoto | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const hasCenteredOnUserRef = useRef(false);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const cardScrollRef = useRef<HTMLDivElement | null>(null);
@@ -688,7 +749,7 @@ export default function FamilyTreeTab({
         const parsed = parseGedcom(text);
         if (parsed.length > 0) {
           hasCenteredOnUserRef.current = false;
-          setPeople(parsed);
+          setBasePeople(parsed);
         }
       } catch (err) {
         console.error('Failed to load family tree from backend:', err);
@@ -698,9 +759,17 @@ export default function FamilyTreeTab({
     loadTreeFromBackend();
   }, [supabase]);
 
-  // 3. Load saved stories & portraits from Supabase
+  // 3. Load saved members, stories, portraits, records, and photo collections from Supabase
   useEffect(() => {
     if (!supabase) return;
+
+    supabase
+      .from('family_tree_members')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .then(({ data, error }: any) => {
+        if (!error && data) setCustomMembers(data);
+      });
 
     supabase
       .from('family_tree_stories')
@@ -736,7 +805,123 @@ export default function FamilyTreeTab({
         });
         setCustomPhotos(map);
       });
+
+    supabase
+      .from('family_tree_records')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }: any) => {
+        if (error || !data) return;
+        const grouped: Record<string, LifeEvent[]> = {};
+        data.forEach((row: any) => {
+          if (!grouped[row.person_id]) grouped[row.person_id] = [];
+          grouped[row.person_id].push({
+            id: row.id,
+            type: row.record_type || 'Life Event',
+            date: row.event_date || undefined,
+            place: row.place || undefined,
+            detail: row.detail || undefined,
+            source: row.source_title || undefined,
+          });
+        });
+        setCustomRecords(grouped);
+      });
+
+    supabase
+      .from('family_tree_gallery')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }: any) => {
+        if (error || !data) return;
+        const grouped: Record<string, GalleryPhoto[]> = {};
+        data.forEach((row: any) => {
+          if (!grouped[row.person_id]) grouped[row.person_id] = [];
+          grouped[row.person_id].push({
+            id: row.id,
+            url: row.photo_url,
+            caption: row.caption || undefined,
+            year: row.year || undefined,
+            uploadedBy: row.uploaded_by_name || undefined,
+          });
+        });
+        setGalleryByPerson(grouped);
+      });
   }, [supabase]);
+
+  // Merge GEDCOM basePeople + customMembers added in-app
+  const people = useMemo(() => {
+    const map: Record<string, TreePerson> = {};
+    basePeople.forEach((p) => {
+      map[p.id] = {
+        ...p,
+        parentIds: [...p.parentIds],
+        spouseIds: [...p.spouseIds],
+        childIds: [...p.childIds],
+        extraSiblingIds: [...(p.extraSiblingIds || [])],
+      };
+    });
+
+    customMembers.forEach((cm) => {
+      const target = map[cm.related_to_id];
+      const newPerson: TreePerson = {
+        id: cm.id,
+        name: cm.name,
+        birthYear: cm.birth_year || undefined,
+        deathYear: cm.death_year || undefined,
+        birthPlace: cm.birth_place || undefined,
+        bio: cm.bio || undefined,
+        generation: target ? target.generation : 0,
+        parentIds: [],
+        spouseIds: [],
+        childIds: [],
+        extraSiblingIds: [],
+        facts: [],
+        stories: [],
+        notes: [],
+        events: [],
+        sources: [],
+        hasPhoto: false,
+      };
+      map[cm.id] = newPerson;
+
+      if (!target) return;
+
+      if (cm.relation_type === 'spouse') {
+        newPerson.generation = target.generation;
+        if (!target.spouseIds.includes(cm.id)) target.spouseIds.push(cm.id);
+        if (!newPerson.spouseIds.includes(target.id)) newPerson.spouseIds.push(target.id);
+      } else if (cm.relation_type === 'sibling') {
+        newPerson.generation = target.generation;
+        if (target.parentIds.length > 0) {
+          target.parentIds.forEach((pid) => {
+            if (map[pid]) {
+              if (!newPerson.parentIds.includes(pid)) newPerson.parentIds.push(pid);
+              if (!map[pid].childIds.includes(cm.id)) map[pid].childIds.push(cm.id);
+            }
+          });
+        } else {
+          // Even if target has no parents in GEDCOM, link them directly as siblings
+          if (!target.extraSiblingIds!.includes(cm.id)) target.extraSiblingIds!.push(cm.id);
+          if (!newPerson.extraSiblingIds!.includes(target.id)) newPerson.extraSiblingIds!.push(target.id);
+        }
+      } else if (cm.relation_type === 'child') {
+        newPerson.generation = target.generation + 1;
+        if (!newPerson.parentIds.includes(target.id)) newPerson.parentIds.push(target.id);
+        if (!target.childIds.includes(cm.id)) target.childIds.push(cm.id);
+        const spouseId = target.spouseIds[0];
+        if (spouseId && map[spouseId]) {
+          if (!newPerson.parentIds.includes(spouseId)) newPerson.parentIds.push(spouseId);
+          if (!map[spouseId].childIds.includes(cm.id)) map[spouseId].childIds.push(cm.id);
+        }
+      } else if (cm.relation_type === 'parent') {
+        newPerson.generation = Math.max(0, target.generation - 1);
+        if (!target.parentIds.includes(cm.id)) target.parentIds.push(cm.id);
+        if (!newPerson.childIds.includes(target.id)) newPerson.childIds.push(target.id);
+      }
+    });
+
+    return Object.values(map);
+  }, [basePeople, customMembers]);
 
   const peopleMap = useMemo(() => {
     const map: Record<string, TreePerson> = {};
@@ -808,7 +993,6 @@ export default function FamilyTreeTab({
     });
     const gp = Array.from(gpMap.values()).slice(0, 4);
 
-    // Pick the deepest ancestor branch so "View Earlier Generations" never hits a dead end if another branch goes further back
     const earlierTarget =
       gp.find((g) => g.parentIds.length > 0) ||
       par.find((p) => p.parentIds.length > 0) ||
@@ -822,6 +1006,11 @@ export default function FamilyTreeTab({
           sibSet.set(cid, peopleMap[cid]);
         }
       });
+    });
+    (focusPerson.extraSiblingIds || []).forEach((sid) => {
+      if (sid !== focusPerson.id && peopleMap[sid]) {
+        sibSet.set(sid, peopleMap[sid]);
+      }
     });
 
     const sp = focusPerson.spouseIds.map((id) => peopleMap[id]).filter(Boolean);
@@ -846,7 +1035,6 @@ export default function FamilyTreeTab({
     }
   };
 
-  // Home button: return to logged-in user (or tree root) in 3-Gen Tree view
   const handleGoHome = () => {
     const homeId = loggedInPersonId || people[0]?.id;
     if (homeId) setFocusId(homeId);
@@ -876,7 +1064,6 @@ export default function FamilyTreeTab({
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
 
-    // Horizontal Swipe (works anywhere on the card): Left = Siblings, Right = Spouse
     if (absX > 65 && absX > absY * 1.4) {
       if (dx < 0 && siblings.length > 0) {
         navigateToPerson(siblings[0].id, `← ${siblings[0].name}`);
@@ -888,7 +1075,6 @@ export default function FamilyTreeTab({
       return;
     }
 
-    // Vertical Swipe (only on the top profile header so scrolling never gets stuck)
     if (allowVertical && absY > 75 && absY > absX * 1.5) {
       if (dy < 0 && parents.length > 0) {
         navigateToPerson(parents[0].id, `↑ ${parents[0].name}`);
@@ -898,6 +1084,45 @@ export default function FamilyTreeTab({
     }
   };
 
+  // Add a new Spouse, Sibling, Child, or Parent onto the tree
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!focusPerson || !addMemberType || !newMemberName.trim()) return;
+
+    const newRow: CustomMemberRow = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: newMemberName.trim(),
+      birth_year: newMemberBirthYear.trim() || undefined,
+      birth_place: newMemberBirthPlace.trim() || undefined,
+      bio: newMemberBio.trim() || undefined,
+      relation_type: addMemberType,
+      related_to_id: focusPerson.id,
+    };
+
+    setIsSavingMember(true);
+    setCustomMembers((prev) => [...prev, newRow]);
+
+    if (supabase) {
+      const { error } = await supabase.from('family_tree_members').insert([
+        {
+          ...newRow,
+          added_by: userId || null,
+        },
+      ]);
+      if (error) console.error('Failed to save family member:', error.message);
+    }
+
+    setIsSavingMember(false);
+    setNewMemberName('');
+    setNewMemberBirthYear('');
+    setNewMemberBirthPlace('');
+    setNewMemberBio('');
+    setAddMemberType(null);
+    setSwipeFeedback(`Added ${newRow.name}`);
+    setTimeout(() => setSwipeFeedback(null), 1200);
+  };
+
+  // Upload primary profile portrait
   const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !focusPerson) return;
@@ -942,6 +1167,125 @@ export default function FamilyTreeTab({
     }
   };
 
+  // Upload photo into person's multi-photo collection
+  const handleAddGalleryPhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!focusPerson || !galleryFile) return;
+
+    const personId = focusPerson.id;
+    const localUrl = URL.createObjectURL(galleryFile);
+    const tempId = `local-gal-${Date.now()}`;
+
+    const optimistic: GalleryPhoto = {
+      id: tempId,
+      url: localUrl,
+      caption: galleryCaption.trim() || undefined,
+      year: galleryYear.trim() || undefined,
+      uploadedBy: loggedInUserName || 'Family',
+    };
+
+    setGalleryByPerson((prev) => ({
+      ...prev,
+      [personId]: [optimistic, ...(prev[personId] || [])],
+    }));
+
+    setIsUploadingGallery(true);
+    try {
+      if (supabase) {
+        const ext = galleryFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const safeId = personId.replace(/[^a-zA-Z0-9_-]/g, '');
+        const filePath = `tree-gallery/${safeId}-${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(filePath, galleryFile, { upsert: true });
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
+        const publicUrl = urlData?.publicUrl;
+
+        if (publicUrl) {
+          const { data: inserted } = await supabase
+            .from('family_tree_gallery')
+            .insert([
+              {
+                person_id: personId,
+                photo_url: publicUrl,
+                caption: optimistic.caption || null,
+                year: optimistic.year || null,
+                uploaded_by: userId || null,
+                uploaded_by_name: optimistic.uploadedBy,
+              },
+            ])
+            .select()
+            .single();
+
+          setGalleryByPerson((prev) => ({
+            ...prev,
+            [personId]: (prev[personId] || []).map((item) =>
+              item.id === tempId
+                ? { ...item, id: inserted?.id || tempId, url: publicUrl }
+                : item
+            ),
+          }));
+        }
+      }
+    } catch (err: any) {
+      console.error('Gallery upload error:', err);
+      alert('Photo shown locally, but could not save to cloud: ' + (err?.message || 'Upload error'));
+    } finally {
+      setIsUploadingGallery(false);
+      setGalleryFile(null);
+      setGalleryCaption('');
+      setGalleryYear('');
+      setIsAddingGalleryPhoto(false);
+    }
+  };
+
+  // Add a custom Record / Life Event
+  const handleAddRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!focusPerson || (!recordDate.trim() && !recordPlace.trim() && !recordDetail.trim())) return;
+
+    const newEv: LifeEvent = {
+      id: `local-rec-${Date.now()}`,
+      type: recordType,
+      date: recordDate.trim() || undefined,
+      place: recordPlace.trim() || undefined,
+      detail: recordDetail.trim() || undefined,
+      source: recordSource.trim() || undefined,
+    };
+
+    setCustomRecords((prev) => ({
+      ...prev,
+      [focusPerson.id]: [newEv, ...(prev[focusPerson.id] || [])],
+    }));
+
+    setRecordDate('');
+    setRecordPlace('');
+    setRecordDetail('');
+    setRecordSource('');
+    setIsAddingRecord(false);
+
+    if (supabase) {
+      const { error } = await supabase.from('family_tree_records').insert([
+        {
+          person_id: focusPerson.id,
+          record_type: newEv.type,
+          event_date: newEv.date || null,
+          place: newEv.place || null,
+          detail: newEv.detail || null,
+          source_title: newEv.source || null,
+          added_by_name: loggedInUserName || 'Family',
+          user_id: userId || null,
+        },
+      ]);
+      if (error) console.error('Failed to save record:', error.message);
+    }
+  };
+
+  // Add a Story, Fact, or Quote
   const handleAddStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!focusPerson || !storyText.trim()) return;
@@ -992,10 +1336,26 @@ export default function FamilyTreeTab({
     : [];
 
   const narrativeStories = activeStories.filter((s) => s.type !== 'fact');
+
+  const activeEvents = focusPerson
+    ? [...(customRecords[focusPerson.id] || []), ...(focusPerson.events || [])]
+    : [];
+
+  const activeSources = focusPerson
+    ? Array.from(
+        new Set([
+          ...(customRecords[focusPerson.id] || [])
+            .map((r) => r.source)
+            .filter((s): s is string => Boolean(s)),
+          ...(focusPerson.sources || []),
+        ])
+      )
+    : [];
+
+  const activeGallery = focusPerson ? galleryByPerson[focusPerson.id] || [] : [];
+
   const recordCount = focusPerson
-    ? (focusPerson.events?.length || 0) +
-      (focusPerson.notes?.length || 0) +
-      (focusPerson.sources?.length || 0)
+    ? activeEvents.length + (focusPerson.notes?.length || 0) + activeSources.length
     : 0;
 
   // Theme tokens for Dark Glass vs Light Glass
@@ -1010,6 +1370,10 @@ export default function FamilyTreeTab({
   const glassPill = isDarkGlass
     ? 'bg-white/[0.1] hover:bg-white/[0.18] border-white/15 text-white'
     : 'bg-white/75 hover:bg-white border-slate-200/90 text-slate-800 shadow-sm';
+
+  const inputClass = isDarkGlass
+    ? 'w-full rounded-xl px-3 py-2 text-xs border bg-black/35 border-white/15 text-white placeholder:text-white/40 focus:outline-none focus:border-[#ff4d00]'
+    : 'w-full rounded-xl px-3 py-2 text-xs border bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#ff4d00]';
 
   const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
   const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
@@ -1035,7 +1399,6 @@ export default function FamilyTreeTab({
           if (isFocused) {
             setViewMode('cards');
           } else {
-            // Re-center 3-Gen Tree on tapped person (shows their own parents)
             setFocusId(person.id);
           }
         }}
@@ -1131,7 +1494,7 @@ export default function FamilyTreeTab({
           : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.16) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
       }}
     >
-      {/* Hidden Portrait File Input */}
+      {/* Hidden File Inputs */}
       <input
         ref={photoInputRef}
         type="file"
@@ -1139,8 +1502,19 @@ export default function FamilyTreeTab({
         hidden
         onChange={handlePortraitUpload}
       />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) setGalleryFile(f);
+          e.target.value = '';
+        }}
+      />
 
-      {/* CLEAN SUB-TOOLBAR (Sits safely below Hub Top Bar) */}
+      {/* CLEAN SUB-TOOLBAR */}
       <header
         className={`shrink-0 px-4 py-2.5 border-b backdrop-blur-2xl flex items-center justify-between gap-2 z-30 ${
           isDarkGlass
@@ -1148,7 +1522,6 @@ export default function FamilyTreeTab({
             : 'bg-white/55 border-slate-200/70 text-slate-900'
         }`}
       >
-        {/* Left: Mode Pill Switcher (Cards vs 3-Gen Tree) */}
         <div
           className={`inline-flex items-center p-1 rounded-full border backdrop-blur-xl shrink-0 ${
             isDarkGlass ? 'bg-white/[0.08] border-white/15' : 'bg-slate-200/70 border-white'
@@ -1182,7 +1555,6 @@ export default function FamilyTreeTab({
           </button>
         </div>
 
-        {/* Right: Home, Dark/Light Glass Toggle, Search */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -1266,12 +1638,11 @@ export default function FamilyTreeTab({
         </div>
       )}
 
-      {/* MAIN SCROLLABLE CONTENT (Smooth native scrolling + bottom safe zone) */}
+      {/* MAIN SCROLLABLE CONTENT */}
       <main className="flex-1 overflow-y-auto overscroll-none px-4 pt-5 pb-44 custom-scrollbar">
         {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
         {viewMode === 'tree' && focusPerson && (
           <div className="max-w-md mx-auto flex flex-col items-center">
-            {/* Step Up to Earlier Generations */}
             <div className="mb-4">
               {nextEarlierTarget ? (
                 <button
@@ -1288,7 +1659,6 @@ export default function FamilyTreeTab({
               )}
             </div>
 
-            {/* TIERS 1 & 2: GRANDPARENTS CONNECTED DIRECTLY TO EACH PARENT */}
             {parents.length > 0 && (
               <div className="w-full flex flex-col items-center">
                 <div
@@ -1304,7 +1674,6 @@ export default function FamilyTreeTab({
 
                     return (
                       <div key={par.id} className="w-full flex flex-col items-center">
-                        {/* This Parent's Own Parents (Grandparents) */}
                         {parParents.length > 0 && (
                           <div className="w-full flex flex-col items-center">
                             <div
@@ -1324,19 +1693,16 @@ export default function FamilyTreeTab({
                           </div>
                         )}
 
-                        {/* Parent Card */}
                         {renderTreeNodeCard(par)}
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Branch Connector: Parents -> Focused Person */}
                 {parents.length === 2 && (
                   <div className="w-1/2 h-5 border-x-2 border-b-2 border-[#ff4d00]/75 rounded-b-xl" />
                 )}
 
-                {/* Vertical Line Landing Directly on Focused Person */}
                 <div className="w-full grid grid-cols-2 gap-4">
                   {spouses[0] ? (
                     <div className="flex justify-center">
@@ -1351,7 +1717,6 @@ export default function FamilyTreeTab({
               </div>
             )}
 
-            {/* TIER 3: FOCUSED PERSON + SPOUSE */}
             <div className="w-full flex flex-col items-center">
               {spouses[0] ? (
                 <div className="w-full grid grid-cols-2 gap-4 justify-items-center relative items-stretch">
@@ -1374,27 +1739,44 @@ export default function FamilyTreeTab({
                 </div>
               )}
 
-              {/* Siblings Quick-Switch Pills */}
-              {siblings.length > 0 && (
-                <div className="flex flex-wrap justify-center items-center gap-1.5 mt-4">
-                  <span className={`text-[10px] font-bold uppercase tracking-wider mr-1 ${subtleText}`}>
-                    Siblings:
-                  </span>
-                  {siblings.map((sib) => (
-                    <button
-                      key={sib.id}
-                      type="button"
-                      onClick={() => setFocusId(sib.id)}
-                      className={`px-3 py-1 rounded-full border text-[11px] font-bold backdrop-blur-xl transition ${glassPill}`}
-                    >
-                      {sib.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Quick Add Spouse / Sibling right from 3-Gen Tree */}
+              <div className="flex flex-wrap justify-center items-center gap-1.5 mt-4">
+                {siblings.length > 0 && (
+                  <>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider mr-1 ${subtleText}`}>
+                      Siblings:
+                    </span>
+                    {siblings.map((sib) => (
+                      <button
+                        key={sib.id}
+                        type="button"
+                        onClick={() => setFocusId(sib.id)}
+                        className={`px-3 py-1 rounded-full border text-[11px] font-bold backdrop-blur-xl transition ${glassPill}`}
+                      >
+                        {sib.name}
+                      </button>
+                    ))}
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAddMemberType('sibling')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${glassPill}`}
+                >
+                  <UserPlus size={10} className="text-[#ff4d00]" /> + Sibling
+                </button>
+                {!spouses[0] && (
+                  <button
+                    type="button"
+                    onClick={() => setAddMemberType('spouse')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${glassPill}`}
+                  >
+                    <Heart size={10} className="text-[#ff4d00]" /> + Spouse
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Step Down to Children */}
             {children.length > 0 && (
               <div className="flex flex-col items-center mt-2">
                 <div className="w-0.5 h-5 bg-gradient-to-b from-[#ff4d00]/60 to-transparent rounded-full mb-1" />
@@ -1440,13 +1822,13 @@ export default function FamilyTreeTab({
               }`}
             />
 
-            {/* FRONT LIQUID-GLASS CARD (Smooth native scroll + Horizontal swipe) */}
+            {/* FRONT LIQUID-GLASS CARD */}
             <div
               onTouchStart={handleCardTouchStart}
               onTouchEnd={(e) => handleCardTouchEnd(e, false)}
               className={`relative rounded-[32px] border backdrop-blur-3xl overflow-hidden touch-pan-y flex flex-col transition-all duration-300 ${glassCard}`}
             >
-              {/* Top Profile Header (Also supports Swipe Up/Down) */}
+              {/* Top Profile Header */}
               <div
                 onTouchEnd={(e) => {
                   e.stopPropagation();
@@ -1472,7 +1854,7 @@ export default function FamilyTreeTab({
                   )}
                 </div>
 
-                {/* Circular Portrait with Upload Trigger */}
+                {/* Circular Portrait */}
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
@@ -1512,18 +1894,18 @@ export default function FamilyTreeTab({
                     .join(' • ') || `Generation ${focusPerson.generation + 1}`}
                 </p>
 
-                {/* Segmented Pill Tabs */}
+                {/* 4 Segmented Pill Tabs: Overview | Photos | Records | Stories */}
                 <div
-                  className={`mt-3.5 w-full grid grid-cols-3 p-1 rounded-full border ${
+                  className={`mt-3.5 w-full grid grid-cols-4 p-1 rounded-full border ${
                     isDarkGlass ? 'bg-black/25 border-white/10' : 'bg-slate-200/65 border-white'
                   }`}
                 >
-                  {(['overview', 'records', 'stories'] as const).map((tab) => (
+                  {(['overview', 'photos', 'records', 'stories'] as const).map((tab) => (
                     <button
                       key={tab}
                       type="button"
                       onClick={() => setInfoTab(tab)}
-                      className={`py-1.5 rounded-full text-[11px] font-extrabold transition ${
+                      className={`py-1.5 rounded-full text-[10px] font-extrabold transition truncate px-1 ${
                         infoTab === tab
                           ? 'bg-white text-slate-900 shadow'
                           : isDarkGlass
@@ -1533,6 +1915,8 @@ export default function FamilyTreeTab({
                     >
                       {tab === 'overview'
                         ? 'Overview'
+                        : tab === 'photos'
+                        ? `Photos (${activeGallery.length})`
                         : tab === 'records'
                         ? `Records (${recordCount})`
                         : `Stories (${narrativeStories.length})`}
@@ -1541,8 +1925,9 @@ export default function FamilyTreeTab({
                 </div>
               </div>
 
-              {/* Card Body (No nested scroll trap — scrolls smoothly with the page) */}
+              {/* Card Body */}
               <div ref={cardScrollRef} className="px-4 pb-5 space-y-3.5">
+                {/* ---------------- OVERVIEW TAB ---------------- */}
                 {infoTab === 'overview' && (
                   <>
                     <div className="text-center space-y-2">
@@ -1568,12 +1953,23 @@ export default function FamilyTreeTab({
                       </p>
                     </div>
 
-                    {/* 4-Way Swipe & Tap Navigation Grid */}
+                    {/* 4-Way Family Grid with Direct "+" Add Buttons */}
                     <div className="grid grid-cols-2 gap-2.5">
+                      {/* PARENTS */}
                       <div className={`p-2.5 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
-                          <ChevronUp size={11} className="text-[#ff4d00]" /> Parents
-                        </p>
+                        <div className="flex items-center justify-between">
+                          <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                            <ChevronUp size={11} className="text-[#ff4d00]" /> Parents
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setAddMemberType('parent')}
+                            title="Add Parent"
+                            className="w-5 h-5 rounded-full bg-[#ff4d00]/15 hover:bg-[#ff4d00]/30 text-[#ff4d00] flex items-center justify-center transition"
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
                         {parents.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {parents.map((par) => (
@@ -1592,10 +1988,21 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
+                      {/* CHILDREN */}
                       <div className={`p-2.5 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
-                          <ChevronDown size={11} className="text-[#ff4d00]" /> Children
-                        </p>
+                        <div className="flex items-center justify-between">
+                          <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                            <ChevronDown size={11} className="text-[#ff4d00]" /> Children
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setAddMemberType('child')}
+                            title="Add Child"
+                            className="w-5 h-5 rounded-full bg-[#ff4d00]/15 hover:bg-[#ff4d00]/30 text-[#ff4d00] flex items-center justify-center transition"
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
                         {children.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {children.map((ch) => (
@@ -1614,13 +2021,24 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
+                      {/* SIBLINGS */}
                       <div className={`p-2.5 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
-                          <ChevronLeft size={11} className="text-[#ff4d00]" /> Siblings
-                        </p>
+                        <div className="flex items-center justify-between">
+                          <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                            <ChevronLeft size={11} className="text-[#ff4d00]" /> Siblings
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setAddMemberType('sibling')}
+                            title="Add Sibling"
+                            className="w-5 h-5 rounded-full bg-[#ff4d00]/15 hover:bg-[#ff4d00]/30 text-[#ff4d00] flex items-center justify-center transition"
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
                         {siblings.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
-                            {siblings.slice(0, 3).map((sib) => (
+                            {siblings.slice(0, 4).map((sib) => (
                               <button
                                 key={sib.id}
                                 type="button"
@@ -1636,10 +2054,21 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
+                      {/* SPOUSE */}
                       <div className={`p-2.5 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
-                          <ChevronRight size={11} className="text-[#ff4d00]" /> Spouse
-                        </p>
+                        <div className="flex items-center justify-between">
+                          <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                            <ChevronRight size={11} className="text-[#ff4d00]" /> Spouse
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setAddMemberType('spouse')}
+                            title="Add Spouse"
+                            className="w-5 h-5 rounded-full bg-[#ff4d00]/15 hover:bg-[#ff4d00]/30 text-[#ff4d00] flex items-center justify-center transition"
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
                         {spouses.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {spouses.map((sp) => (
@@ -1663,24 +2092,197 @@ export default function FamilyTreeTab({
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
                       <button
                         type="button"
-                        onClick={() => setInfoTab('records')}
+                        onClick={() => setInfoTab('photos')}
                         className={`py-2 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${glassPill}`}
                       >
-                        <FileText size={13} className="text-[#ff4d00]" /> View Records
+                        <ImageIcon size={13} className="text-[#ff4d00]" /> Photo Album
                       </button>
                       <button
                         type="button"
                         onClick={() => photoInputRef.current?.click()}
                         className={`py-2 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${glassPill}`}
                       >
-                        <Camera size={13} className="text-[#ff4d00]" /> {focusPhotoUrl ? 'Change Photo' : 'Add Photo'}
+                        <Camera size={13} className="text-[#ff4d00]" /> {focusPhotoUrl ? 'Change Avatar' : 'Add Avatar'}
                       </button>
                     </div>
                   </>
                 )}
 
+                {/* ---------------- PHOTO COLLECTION TAB ---------------- */}
+                {infoTab === 'photos' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
+                        <ImageIcon size={11} className="text-[#ff4d00]" /> Photo Collection
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingGalleryPhoto((v) => !v)}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-[11px] font-bold transition ${glassPill}`}
+                      >
+                        <Plus size={11} /> {isAddingGalleryPhoto ? 'Cancel' : 'Add Photo'}
+                      </button>
+                    </div>
+
+                    {isAddingGalleryPhoto && (
+                      <form
+                        onSubmit={handleAddGalleryPhoto}
+                        className={`p-3 rounded-2xl border space-y-2.5 ${glassSub}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => galleryInputRef.current?.click()}
+                          className={`w-full py-4 rounded-xl border border-dashed flex flex-col items-center justify-center gap-1 text-xs font-bold transition ${
+                            isDarkGlass
+                              ? 'border-white/25 hover:border-[#ff4d00] bg-black/20'
+                              : 'border-slate-300 hover:border-[#ff4d00] bg-white/60'
+                          }`}
+                        >
+                          <Camera size={18} className="text-[#ff4d00]" />
+                          <span>{galleryFile ? galleryFile.name : 'Tap to Choose Photo'}</span>
+                        </button>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={galleryYear}
+                            onChange={(e) => setGalleryYear(e.target.value)}
+                            placeholder="Year"
+                            className={inputClass}
+                          />
+                          <input
+                            type="text"
+                            value={galleryCaption}
+                            onChange={(e) => setGalleryCaption(e.target.value)}
+                            placeholder="Caption (e.g. Reunion 1998)"
+                            className={`${inputClass} col-span-2`}
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={!galleryFile || isUploadingGallery}
+                          className="w-full py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                        >
+                          {isUploadingGallery ? (
+                            <>
+                              <Loader2 size={13} className="animate-spin" /> Uploading...
+                            </>
+                          ) : (
+                            <>
+                              <Send size={12} /> Save to Collection
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    )}
+
+                    {activeGallery.length === 0 ? (
+                      <p className={`text-xs italic text-center py-6 ${subtleText}`}>
+                        No photos in {focusPerson.name.split(' ')[0]}'s collection yet. Tap "Add Photo" to start one!
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {activeGallery.map((ph) => (
+                          <button
+                            key={ph.id}
+                            type="button"
+                            onClick={() => setLightboxPhoto(ph)}
+                            className={`group relative rounded-2xl overflow-hidden border aspect-square text-left ${glassSub}`}
+                          >
+                            <img
+                              src={ph.url}
+                              alt={ph.caption || focusPerson.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            {(ph.caption || ph.year) && (
+                              <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white">
+                                {ph.year && (
+                                  <span className="text-[9px] font-black text-[#ff4d00] block">
+                                    {ph.year}
+                                  </span>
+                                )}
+                                {ph.caption && (
+                                  <p className="text-[10px] font-semibold truncate">{ph.caption}</p>
+                                )}
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ---------------- RECORDS TAB ---------------- */}
                 {infoTab === 'records' && (
                   <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
+                        <FileText size={11} className="text-[#ff4d00]" /> Family Records
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingRecord((v) => !v)}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-[11px] font-bold transition ${glassPill}`}
+                      >
+                        <Plus size={11} /> {isAddingRecord ? 'Cancel' : 'Add Record'}
+                      </button>
+                    </div>
+
+                    {isAddingRecord && (
+                      <form onSubmit={handleAddRecord} className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <select
+                          value={recordType}
+                          onChange={(e) => setRecordType(e.target.value)}
+                          className={inputClass}
+                        >
+                          {CUSTOM_RECORD_TYPES.map((rt) => (
+                            <option key={rt} value={rt} className="text-slate-900">
+                              {rt}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={recordDate}
+                            onChange={(e) => setRecordDate(e.target.value)}
+                            placeholder="Year / Date"
+                            className={inputClass}
+                          />
+                          <input
+                            type="text"
+                            value={recordPlace}
+                            onChange={(e) => setRecordPlace(e.target.value)}
+                            placeholder="City, State"
+                            className={`${inputClass} col-span-2`}
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={recordDetail}
+                          onChange={(e) => setRecordDetail(e.target.value)}
+                          placeholder="Details (e.g. Graduated from NC A&T)"
+                          className={inputClass}
+                        />
+                        <input
+                          type="text"
+                          value={recordSource}
+                          onChange={(e) => setRecordSource(e.target.value)}
+                          placeholder="Source / Document (optional)"
+                          className={inputClass}
+                        />
+                        <button
+                          type="submit"
+                          disabled={!recordDate.trim() && !recordPlace.trim() && !recordDetail.trim()}
+                          className="w-full py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                        >
+                          <Send size={12} /> Save Record
+                        </button>
+                      </form>
+                    )}
+
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className={`p-3 rounded-2xl border ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
@@ -1712,11 +2314,11 @@ export default function FamilyTreeTab({
                       <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
                         <Clock size={11} className="text-[#ff4d00]" /> Life Events & Residences
                       </p>
-                      {focusPerson.events && focusPerson.events.length > 0 ? (
+                      {activeEvents.length > 0 ? (
                         <div className="space-y-1.5">
-                          {focusPerson.events.map((ev, idx) => (
+                          {activeEvents.map((ev, idx) => (
                             <div
-                              key={idx}
+                              key={ev.id || idx}
                               className={`px-3 py-2 rounded-2xl border text-xs flex items-start justify-between gap-2 ${glassSub}`}
                             >
                               <div className="min-w-0">
@@ -1737,7 +2339,7 @@ export default function FamilyTreeTab({
                           ))}
                         </div>
                       ) : (
-                        <p className={`text-xs italic ${subtleText}`}>No life events listed in file.</p>
+                        <p className={`text-xs italic ${subtleText}`}>No life events listed yet.</p>
                       )}
                     </div>
 
@@ -1759,11 +2361,11 @@ export default function FamilyTreeTab({
 
                     <div className="space-y-1.5">
                       <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
-                        Historical Sources ({focusPerson.sources?.length || 0})
+                        Historical Sources ({activeSources.length})
                       </p>
-                      {focusPerson.sources && focusPerson.sources.length > 0 ? (
+                      {activeSources.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {focusPerson.sources.map((src, idx) => (
+                          {activeSources.map((src, idx) => (
                             <span
                               key={idx}
                               className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${glassSub}`}
@@ -1779,6 +2381,7 @@ export default function FamilyTreeTab({
                   </div>
                 )}
 
+                {/* ---------------- STORIES TAB ---------------- */}
                 {infoTab === 'stories' && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -1825,11 +2428,7 @@ export default function FamilyTreeTab({
                               ? 'Add a favorite quote...'
                               : 'Share a story or memory...'
                           }
-                          className={`w-full rounded-xl p-2.5 text-xs border focus:outline-none focus:border-[#ff4d00] resize-none ${
-                            isDarkGlass
-                              ? 'bg-black/35 border-white/15 text-white placeholder:text-white/40'
-                              : 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400'
-                          }`}
+                          className={`${inputClass} resize-none`}
                         />
                         <button
                           type="submit"
@@ -1866,6 +2465,129 @@ export default function FamilyTreeTab({
           </div>
         )}
       </main>
+
+      {/* ADD RELATIVE GLASS MODAL (Spouse, Sibling, Child, Parent) */}
+      {addMemberType && focusPerson && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setAddMemberType(null)}
+        >
+          <form
+            onSubmit={handleAddMember}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3.5 shadow-2xl ${
+              isDarkGlass
+                ? 'bg-[#141720]/95 border-white/20 text-white'
+                : 'bg-white/95 border-slate-200 text-slate-900'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black capitalize">
+                  Add {addMemberType}
+                </h3>
+                <p className={`text-[11px] font-medium ${mutedText}`}>
+                  Connected to {focusPerson.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddMemberType(null)}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <input
+                type="text"
+                required
+                autoFocus
+                value={newMemberName}
+                onChange={(e) => setNewMemberName(e.target.value)}
+                placeholder="Full Name (e.g. Jordan Miller)"
+                className={inputClass}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newMemberBirthYear}
+                  onChange={(e) => setNewMemberBirthYear(e.target.value)}
+                  placeholder="Birth Year (e.g. 1992)"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={newMemberBirthPlace}
+                  onChange={(e) => setNewMemberBirthPlace(e.target.value)}
+                  placeholder="Birthplace"
+                  className={inputClass}
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={newMemberBio}
+                onChange={(e) => setNewMemberBio(e.target.value)}
+                placeholder="Short bio or note (optional)"
+                className={`${inputClass} resize-none`}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={!newMemberName.trim() || isSavingMember}
+              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-40"
+            >
+              {isSavingMember ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <UserPlus size={14} />
+              )}
+              Save to Family Tree
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* FULLSCREEN PHOTO LIGHTBOX */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/90 backdrop-blur-xl flex flex-col items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+          >
+            <X size={18} />
+          </button>
+          <img
+            src={lightboxPhoto.url}
+            alt={lightboxPhoto.caption || 'Family photo'}
+            className="max-w-full max-h-[75vh] rounded-2xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+          {(lightboxPhoto.caption || lightboxPhoto.year) && (
+            <div className="mt-4 text-center text-white max-w-md">
+              {lightboxPhoto.year && (
+                <span className="text-xs font-black text-[#ff4d00] uppercase tracking-wider">
+                  {lightboxPhoto.year}
+                </span>
+              )}
+              {lightboxPhoto.caption && (
+                <p className="text-sm font-semibold mt-0.5">{lightboxPhoto.caption}</p>
+              )}
+              {lightboxPhoto.uploadedBy && (
+                <p className="text-[11px] text-white/50 mt-1">
+                  Added by {lightboxPhoto.uploadedBy}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
