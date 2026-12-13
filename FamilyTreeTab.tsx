@@ -2,14 +2,11 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   Search,
   X,
-  MapPin,
-  Calendar,
   ExternalLink,
   Heart,
   BookOpen,
   Plus,
   Send,
-  Star,
   Camera,
   Loader2,
   Clock,
@@ -855,7 +852,7 @@ export default function FamilyTreeTab({
       return;
     }
 
-    // Vertical Swipe: Only trigger if card scroll is at top/bottom edge so scrolling never gets hijacked
+    // Vertical Swipe: Only trigger if card scroll is at top/bottom edge
     const scroller = cardScrollRef.current;
     const atTop = !scroller || scroller.scrollTop <= 2;
     const atBottom =
@@ -863,10 +860,8 @@ export default function FamilyTreeTab({
 
     if (absY > 85 && absY > absX * 1.5) {
       if (dy < 0 && atBottom && parents.length > 0) {
-        // Swipe Up -> Parents
         navigateToPerson(parents[0].id, `↑ ${parents[0].name}`);
       } else if (dy > 0 && atTop && children.length > 0) {
-        // Swipe Down -> Children
         navigateToPerson(children[0].id, `↓ ${children[0].name}`);
       }
     }
@@ -1011,8 +1006,8 @@ export default function FamilyTreeTab({
         } ${
           isFocused
             ? isDarkGlass
-              ? 'bg-white/[0.14] border-[#ff4d00]/80 shadow-[0_0_32px_rgba(255,77,0,0.28)]'
-              : 'bg-white/85 border-[#ff4d00] shadow-[0_12px_32px_rgba(255,77,0,0.18)]'
+              ? 'bg-white/[0.14] border-[#ff4d00]/80 text-white shadow-[0_0_32px_rgba(255,77,0,0.28)]'
+              : 'bg-white/85 border-[#ff4d00] text-slate-900 shadow-[0_12px_32px_rgba(255,77,0,0.18)]'
             : `${glassCard} hover:scale-[1.02]`
         }`}
       >
@@ -1027,7 +1022,9 @@ export default function FamilyTreeTab({
             isFeatured ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-14 h-14 sm:w-16 sm:h-16'
           } rounded-full overflow-hidden mb-2.5 flex items-center justify-center font-black text-lg shrink-0 ${
             isFocused
-              ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/15'
+              ? isDarkGlass
+                ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/20 text-white'
+                : 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/15 text-slate-900'
               : isDarkGlass
               ? 'ring-2 ring-white/25 bg-white/10 text-white'
               : 'ring-2 ring-white bg-slate-200/80 text-slate-700'
@@ -1059,7 +1056,7 @@ export default function FamilyTreeTab({
 
   return (
     <div
-      className="fixed inset-0 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
+      className="fixed inset-0 z-[15] flex flex-col overflow-hidden transition-colors duration-500 pt-[74px] sm:pt-[82px]"
       style={{
         background: isDarkGlass
           ? 'radial-gradient(ellipse at 82% 22%, rgba(255, 77, 0, 0.24) 0%, transparent 48%), radial-gradient(ellipse at 18% 78%, rgba(255, 120, 40, 0.16) 0%, transparent 46%), #0b0d14'
@@ -1075,30 +1072,24 @@ export default function FamilyTreeTab({
         onChange={handlePortraitUpload}
       />
 
-      {/* TOP APPLE GLASS HEADER (No Close Button — Mode Toggle, Theme Toggle, Search) */}
+      {/* CLEAN SUB-TOOLBAR (Sits safely below Hub Top Bar) */}
       <header
-        className={`shrink-0 px-4 pt-3.5 pb-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 z-30 ${
+        className={`shrink-0 px-4 py-2.5 border-b backdrop-blur-2xl flex items-center justify-between gap-2 z-30 ${
           isDarkGlass
             ? 'bg-black/25 border-white/10 text-white'
             : 'bg-white/55 border-slate-200/70 text-slate-900'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs sm:text-sm font-black tracking-wider uppercase truncate">
-            Millerites <span className="text-[#ff4d00]">•</span> Roots
-          </span>
-        </div>
-
-        {/* Center Pill Switcher: Cards vs 3-Gen Tree */}
+        {/* Left: Mode Pill Switcher (Cards vs 3-Gen Tree) */}
         <div
-          className={`inline-flex items-center p-1 rounded-full border backdrop-blur-xl ${
+          className={`inline-flex items-center p-1 rounded-full border backdrop-blur-xl shrink-0 ${
             isDarkGlass ? 'bg-white/[0.08] border-white/15' : 'bg-slate-200/70 border-white'
           }`}
         >
           <button
             type="button"
             onClick={() => setViewMode('cards')}
-            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
               viewMode === 'cards'
                 ? 'bg-[#ff4d00] text-white shadow'
                 : isDarkGlass
@@ -1106,12 +1097,12 @@ export default function FamilyTreeTab({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Layers size={11} /> Cards
+            <Layers size={12} /> Cards
           </button>
           <button
             type="button"
             onClick={() => setViewMode('tree')}
-            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
               viewMode === 'tree'
                 ? 'bg-[#ff4d00] text-white shadow'
                 : isDarkGlass
@@ -1119,11 +1110,11 @@ export default function FamilyTreeTab({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <GitBranch size={11} /> 3-Gen Tree
+            <GitBranch size={12} /> 3-Gen Tree
           </button>
         </div>
 
-        {/* Right Actions: Me, Theme Toggle, Search */}
+        {/* Right: Me, Dark/Light Glass Toggle, Search */}
         <div className="flex items-center gap-1.5 shrink-0">
           {loggedInPersonId && (
             <button
@@ -1208,8 +1199,8 @@ export default function FamilyTreeTab({
         </div>
       )}
 
-      {/* MAIN SCROLLABLE CONTENT (Extra bottom padding so Hub bottom nav never overlaps) */}
-      <main className="flex-1 overflow-y-auto px-4 pt-4 pb-28 custom-scrollbar">
+      {/* MAIN SCROLLABLE CONTENT (Extra bottom safe zone for Hub nav pill & Walkie button) */}
+      <main className="flex-1 overflow-y-auto px-4 pt-5 pb-44 custom-scrollbar">
         {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
         {viewMode === 'tree' && focusPerson && (
           <div className="max-w-xl mx-auto flex flex-col items-center gap-4">
@@ -1228,13 +1219,12 @@ export default function FamilyTreeTab({
               </span>
             )}
 
-            {/* TIER 1: GRANDPARENTS (Up to 2 generations back) */}
+            {/* TIER 1: GRANDPARENTS */}
             {grandparents.length > 0 && (
               <div className="w-full flex flex-col items-center">
                 <div className="flex flex-wrap justify-center gap-3 w-full">
                   {grandparents.map((gp) => renderTreeNodeCard(gp))}
                 </div>
-                {/* Connecting Vertical Stem */}
                 <div className="w-0.5 h-6 bg-gradient-to-b from-white/40 to-[#ff4d00]/70 rounded-full my-1" />
               </div>
             )}
@@ -1257,7 +1247,6 @@ export default function FamilyTreeTab({
                 {!spouses[0] && siblings[0] && renderTreeNodeCard(siblings[0])}
               </div>
 
-              {/* Extra Siblings Pills if more than 1 */}
               {siblings.length > (spouses[0] ? 0 : 1) && (
                 <div className="flex flex-wrap justify-center gap-1.5 mt-3">
                   {siblings.slice(spouses[0] ? 0 : 1).map((sib) => (
@@ -1288,7 +1277,6 @@ export default function FamilyTreeTab({
               </div>
             )}
 
-            {/* Quick Ancestry Link */}
             <a
               href={ancestryTreeUrl}
               target="_blank"
@@ -1303,9 +1291,8 @@ export default function FamilyTreeTab({
         {/* ======================== VIEW 2: STACKED GLASS CARDS ======================== */}
         {viewMode === 'cards' && focusPerson && (
           <div className="max-w-md mx-auto relative pt-5">
-            {/* Swipe Toast Feedback */}
             {swipeFeedback && (
-              <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-xl animate-in fade-in zoom-in-95 duration-150">
+              <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-xl animate-in fade-in zoom-in-95 duration-150">
                 {swipeFeedback}
               </div>
             )}
@@ -1330,7 +1317,6 @@ export default function FamilyTreeTab({
             >
               {/* Top Profile Header */}
               <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center">
-                {/* Relationship / You Pill */}
                 <div
                   className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-4 text-[11px] font-bold ${glassSub}`}
                 >
@@ -1375,7 +1361,6 @@ export default function FamilyTreeTab({
                   </div>
                 </button>
 
-                {/* Bold Apple Typography */}
                 <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
                   {focusPerson.name}
                 </h1>
@@ -1390,7 +1375,7 @@ export default function FamilyTreeTab({
                     .join(' • ') || `Generation ${focusPerson.generation + 1}`}
                 </p>
 
-                {/* Segmented Pill Tabs: Overview | Records | Stories */}
+                {/* Segmented Pill Tabs */}
                 <div
                   className={`mt-4 w-full grid grid-cols-3 p-1 rounded-full border ${
                     isDarkGlass ? 'bg-black/25 border-white/10' : 'bg-slate-200/65 border-white'
@@ -1403,9 +1388,7 @@ export default function FamilyTreeTab({
                       onClick={() => setInfoTab(tab)}
                       className={`py-1.5 rounded-full text-xs font-extrabold transition ${
                         infoTab === tab
-                          ? isDarkGlass
-                            ? 'bg-white text-slate-900 shadow'
-                            : 'bg-white text-slate-900 shadow'
+                          ? 'bg-white text-slate-900 shadow'
                           : isDarkGlass
                           ? 'text-white/70 hover:text-white'
                           : 'text-slate-600 hover:text-slate-900'
@@ -1428,7 +1411,6 @@ export default function FamilyTreeTab({
               >
                 {infoTab === 'overview' && (
                   <>
-                    {/* Bio & Era Fact */}
                     <div className="text-center space-y-2">
                       {focusPerson.bio && (
                         <p className="text-xs sm:text-sm font-medium leading-relaxed opacity-90">
@@ -1452,9 +1434,8 @@ export default function FamilyTreeTab({
                       </p>
                     </div>
 
-                    {/* 4-Way Swipe & Tap Navigation Grid (Parents, Children, Siblings, Spouse) */}
+                    {/* 4-Way Swipe & Tap Navigation Grid */}
                     <div className="grid grid-cols-2 gap-2.5">
-                      {/* UP: Parents */}
                       <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
                           <ChevronUp size={11} className="text-[#ff4d00]" /> Swipe Up: Parents
@@ -1477,7 +1458,6 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
-                      {/* DOWN: Children */}
                       <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
                           <ChevronDown size={11} className="text-[#ff4d00]" /> Swipe Down: Children
@@ -1500,7 +1480,6 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
-                      {/* LEFT: Siblings */}
                       <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
                           <ChevronLeft size={11} className="text-[#ff4d00]" /> Swipe Left: Siblings
@@ -1523,7 +1502,6 @@ export default function FamilyTreeTab({
                         )}
                       </div>
 
-                      {/* RIGHT: Spouse */}
                       <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
                           <ChevronRight size={11} className="text-[#ff4d00]" /> Swipe Right: Spouse
@@ -1548,7 +1526,6 @@ export default function FamilyTreeTab({
                       </div>
                     </div>
 
-                    {/* Quick Action Footer Buttons */}
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
                       <button
                         type="button"
