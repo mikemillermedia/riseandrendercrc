@@ -1,17 +1,11 @@
-import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import * as THREE from 'three';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
-  Sparkles,
   Search,
   X,
-  GitBranch,
   MapPin,
   Calendar,
   ExternalLink,
-  Home,
   Heart,
-  Maximize2,
-  Minimize2,
   BookOpen,
   Plus,
   Send,
@@ -20,12 +14,15 @@ import {
   Loader2,
   Clock,
   FileText,
-  Users,
   UserCheck,
-  ZoomIn,
-  ZoomOut,
-  Move,
-  Rotate3d,
+  Sun,
+  Moon,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  GitBranch,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -55,7 +52,7 @@ export interface TreePerson {
   birthYear?: string;
   deathYear?: string;
   birthPlace?: string;
-  generation: number; // 0 = oldest (top), higher = younger (bottom)
+  generation: number; // 0 = oldest, higher = younger
   parentIds: string[];
   spouseIds: string[];
   childIds: string[];
@@ -197,7 +194,7 @@ const SAMPLE_MILLER_TREE: TreePerson[] = [
     spouseIds: [],
     childIds: [],
     bio: 'Weekly Spotlight legend.',
-    facts: ['Community Leader'],
+    facts: ['Community Leader', 'Creative'],
     stories: [],
     hasPhoto: false,
   },
@@ -495,7 +492,7 @@ function parseGedcom(text: string): TreePerson[] {
     });
   });
 
-  return list.slice(0, 180);
+  return list.slice(0, 220);
 }
 
 function getRelationshipLabel(
@@ -603,245 +600,16 @@ function getEraFact(yearStr?: string): string {
   return 'Born in the Digital Generation — smartphones, streaming, and building the future.';
 }
 
-function createGlowTexture(innerRgba: string, midRgba: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-  grad.addColorStop(0, innerRgba);
-  grad.addColorStop(0.45, midRgba);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-// High-resolution Frosted Neutral Liquid-Glass Card Texture
-function createLiquidGlassCardTexture(options: {
-  name: string;
-  subtitle: string;
-  badgeText: string;
-  accentHex: string;
-  photoUrl?: string;
-  isSelected: boolean;
-  isAccentCard: boolean;
-}): THREE.CanvasTexture {
-  const W = 512;
-  const H = 640;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-
-  const initials = options.name
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  const renderCard = (img?: HTMLImageElement) => {
-    ctx.clearRect(0, 0, W, H);
-
-    const pad = 16;
-    const cw = W - pad * 2;
-    const ch = H - pad * 2;
-
-    // 1. Clean Frosted Neutral Glass Base
-    ctx.save();
-    drawRoundedRect(ctx, pad, pad, cw, ch, 46);
-    const bgGrad = ctx.createLinearGradient(pad, pad, pad + cw, pad + ch);
-    bgGrad.addColorStop(0, options.isSelected ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.14)');
-    bgGrad.addColorStop(0.5, 'rgba(30, 34, 46, 0.58)');
-    bgGrad.addColorStop(1, 'rgba(18, 20, 28, 0.72)');
-    ctx.fillStyle = bgGrad;
-    ctx.fill();
-    ctx.clip();
-
-    // 2. Subtle Top Glass Refraction Bleed
-    const topGlow = ctx.createRadialGradient(W / 2, 100, 10, W / 2, 100, 250);
-    topGlow.addColorStop(0, options.isAccentCard ? options.accentHex + '42' : 'rgba(255, 255, 255, 0.16)');
-    topGlow.addColorStop(0.6, options.isAccentCard ? options.accentHex + '10' : 'rgba(255, 255, 255, 0.03)');
-    topGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = topGlow;
-    ctx.fillRect(0, 0, W, H);
-
-    // 3. Crisp Diagonal Glass Specular Reflection
-    const sheen = ctx.createLinearGradient(0, 0, W * 0.9, H * 0.52);
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
-    sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0.06)');
-    sheen.addColorStop(0.33, 'rgba(255, 255, 255, 0)');
-    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(pad, pad, cw, ch);
-
-    // 4. Frosted Top Badge Pill
-    ctx.save();
-    drawRoundedRect(ctx, W / 2 - 114, 44, 228, 40, 20);
-    ctx.fillStyle = options.isAccentCard ? options.accentHex + '2A' : 'rgba(255, 255, 255, 0.10)';
-    ctx.fill();
-    ctx.strokeStyle = options.isAccentCard ? options.accentHex + '99' : 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.fillStyle = options.isAccentCard ? '#ffffff' : 'rgba(241, 245, 249, 0.9)';
-    ctx.font = '800 17px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(options.badgeText.toUpperCase(), W / 2, 65);
-    ctx.restore();
-
-    // 5. Circular Glass Avatar Frame
-    const cx = W / 2;
-    const cy = 225;
-    const ar = 104;
-
-    ctx.save();
-    ctx.shadowColor = options.isSelected ? options.accentHex : 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = options.isSelected ? 32 : 20;
-    ctx.beginPath();
-    ctx.arc(cx, cy, ar, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(20, 23, 32, 0.85)';
-    ctx.fill();
-    ctx.restore();
-
-    if (img) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, ar - 6, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const sc = Math.max((ar * 2) / img.width, (ar * 2) / img.height);
-      const dw = img.width * sc;
-      const dh = img.height * sc;
-      ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
-      ctx.restore();
-    } else {
-      ctx.save();
-      const avGrad = ctx.createLinearGradient(cx - ar, cy - ar, cx + ar, cy + ar);
-      avGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-      avGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
-      ctx.beginPath();
-      ctx.arc(cx, cy, ar - 6, 0, Math.PI * 2);
-      ctx.fillStyle = avGrad;
-      ctx.fill();
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 76px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(initials || 'M', cx, cy + 4);
-      ctx.restore();
-    }
-
-    // Avatar Rim
-    ctx.beginPath();
-    ctx.arc(cx, cy, ar, 0, Math.PI * 2);
-    ctx.strokeStyle = options.isSelected
-      ? options.accentHex
-      : options.isAccentCard
-      ? options.accentHex + 'CC'
-      : 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = options.isSelected ? 7 : 4.5;
-    ctx.stroke();
-
-    // 6. Crisp Name Typography
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 38px system-ui, -apple-system, sans-serif';
-
-    const words = options.name.split(' ');
-    let line1 = '';
-    let line2 = '';
-    for (const w of words) {
-      if ((line1 + ' ' + w).trim().length <= 16) {
-        line1 = (line1 + ' ' + w).trim();
-      } else {
-        line2 = (line2 + ' ' + w).trim();
-      }
-    }
-    if (line2.length > 18) line2 = line2.slice(0, 16) + '…';
-
-    if (line2) {
-      ctx.fillText(line1, W / 2, 392);
-      ctx.fillText(line2, W / 2, 438);
-    } else {
-      ctx.fillText(line1 || options.name, W / 2, 412);
-    }
-
-    // 7. Subtitle
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
-    ctx.font = '600 23px system-ui, -apple-system, sans-serif';
-    ctx.fillText(options.subtitle, W / 2, 495);
-
-    // 8. Minimal Bottom Glass Accent Bar
-    ctx.save();
-    if (options.isAccentCard || options.isSelected) {
-      ctx.shadowColor = options.accentHex;
-      ctx.shadowBlur = 16;
-    }
-    drawRoundedRect(ctx, W / 2 - 58, H - 66, 116, 10, 5);
-    ctx.fillStyle =
-      options.isAccentCard || options.isSelected
-        ? options.accentHex
-        : 'rgba(255, 255, 255, 0.25)';
-    ctx.fill();
-    ctx.restore();
-
-    ctx.restore();
-
-    // 9. Crisp Outer Frosted Glass Border
-    drawRoundedRect(ctx, pad, pad, cw, ch, 46);
-    const borderGrad = ctx.createLinearGradient(pad, pad, pad + cw, pad + ch);
-    borderGrad.addColorStop(0, options.isSelected ? options.accentHex : 'rgba(255, 255, 255, 0.65)');
-    borderGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
-    borderGrad.addColorStop(1, options.isSelected ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.12)');
-    ctx.strokeStyle = borderGrad;
-    ctx.lineWidth = options.isSelected ? 7 : 3.5;
-    ctx.stroke();
-
-    texture.needsUpdate = true;
-  };
-
-  renderCard();
-
-  if (options.photoUrl) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => renderCard(img);
-    img.src = options.photoUrl;
-  }
-
-  return texture;
+function getInitials(name: string): string {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || 'M'
+  );
 }
 
 export default function FamilyTreeTab({
@@ -850,19 +618,14 @@ export default function FamilyTreeTab({
   ancestryTreeUrl = 'https://www.ancestry.com/',
 }: FamilyTreeTabProps) {
   const [people, setPeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
-  const [isCustomTree, setIsCustomTree] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [viewMode, setViewMode] = useState<'tree' | 'cards'>('tree'); // Starts on 3-Gen Tree
+  const [isDarkGlass, setIsDarkGlass] = useState<boolean>(true);
   const [loggedInUserName, setLoggedInUserName] = useState<string>('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string>('I7');
   const [infoTab, setInfoTab] = useState<'overview' | 'records' | 'stories'>('overview');
+  const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Navigation Mode: 'scan' (pan left/right/up/down) vs 'orbit' (3D rotate)
-  const [navMode, setNavMode] = useState<'scan' | 'orbit'>('scan');
-  const navModeRef = useRef<'scan' | 'orbit'>('scan');
-  useEffect(() => {
-    navModeRef.current = navMode;
-  }, [navMode]);
+  const [swipeFeedback, setSwipeFeedback] = useState<string | null>(null);
 
   // Story / Fact Composer State
   const [isAddingStory, setIsAddingStory] = useState(false);
@@ -874,11 +637,10 @@ export default function FamilyTreeTab({
   const [customPhotos, setCustomPhotos] = useState<Record<string, string>>({});
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-  const mountRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
-  const orbitRef = useRef({ theta: 0.14, phi: 1.42, radius: 22 });
   const hasCenteredOnUserRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const cardScrollRef = useRef<HTMLDivElement | null>(null);
 
   // 1. Fetch logged-in user's name from Supabase profiles
   useEffect(() => {
@@ -918,7 +680,6 @@ export default function FamilyTreeTab({
         if (parsed.length > 0) {
           hasCenteredOnUserRef.current = false;
           setPeople(parsed);
-          setIsCustomTree(true);
         }
       } catch (err) {
         console.error('Failed to load family tree from backend:', err);
@@ -968,14 +729,6 @@ export default function FamilyTreeTab({
       });
   }, [supabase]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isFullscreen]);
-
   const peopleMap = useMemo(() => {
     const map: Record<string, TreePerson> = {};
     people.forEach((p) => (map[p.id] = p));
@@ -1004,633 +757,126 @@ export default function FamilyTreeTab({
     return firstOnly ? firstOnly.id : null;
   }, [loggedInUserName, people]);
 
+  // Auto-center on the logged-in user on load
   useEffect(() => {
     if (hasCenteredOnUserRef.current || people.length === 0) return;
     if (loggedInPersonId) {
-      setSelectedId(loggedInPersonId);
+      setFocusId(loggedInPersonId);
       hasCenteredOnUserRef.current = true;
-    } else if (!selectedId) {
-      setSelectedId(people[0].id);
+    } else if (!peopleMap[focusId]) {
+      setFocusId(people[0].id);
     }
-  }, [loggedInPersonId, people, selectedId]);
+  }, [loggedInPersonId, people, peopleMap, focusId]);
 
-  const selectedPerson = selectedId ? peopleMap[selectedId] || null : null;
-  const selectedPhotoUrl = selectedPerson
-    ? customPhotos[selectedPerson.id] || selectedPerson.photoUrl || null
+  const focusPerson = peopleMap[focusId] || people[0] || null;
+  const focusPhotoUrl = focusPerson
+    ? customPhotos[focusPerson.id] || focusPerson.photoUrl || null
     : null;
 
   const relationshipToViewer = useMemo(() => {
-    if (!selectedPerson || !loggedInPersonId) return null;
-    return getRelationshipLabel(loggedInPersonId, selectedPerson.id, peopleMap);
-  }, [selectedPerson, loggedInPersonId, peopleMap]);
+    if (!focusPerson || !loggedInPersonId) return null;
+    return getRelationshipLabel(loggedInPersonId, focusPerson.id, peopleMap);
+  }, [focusPerson, loggedInPersonId, peopleMap]);
 
-  const { ancestorIds, descendantIds, spouseIds } = useMemo(() => {
-    const anc = new Set<string>();
-    const desc = new Set<string>();
-    const sp = new Set<string>();
-    if (!selectedId || !peopleMap[selectedId]) {
-      return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
+  // Family connections for the focused person
+  const { parents, grandparents, siblings, spouses, children } = useMemo(() => {
+    if (!focusPerson) {
+      return { parents: [], grandparents: [], siblings: [], spouses: [], children: [] };
     }
-
-    peopleMap[selectedId].spouseIds.forEach((sid) => sp.add(sid));
-
-    const walkAnc = (id: string) => {
-      peopleMap[id]?.parentIds.forEach((pid) => {
-        if (!anc.has(pid)) {
-          anc.add(pid);
-          walkAnc(pid);
-        }
+    const par = focusPerson.parentIds.map((id) => peopleMap[id]).filter(Boolean);
+    const gpMap = new Map<string, TreePerson>();
+    par.forEach((p) => {
+      p.parentIds.forEach((gpid) => {
+        if (peopleMap[gpid]) gpMap.set(gpid, peopleMap[gpid]);
       });
-    };
-    const walkDesc = (id: string) => {
-      peopleMap[id]?.childIds.forEach((cid) => {
-        if (!desc.has(cid)) {
-          desc.add(cid);
-          walkDesc(cid);
-        }
-      });
-    };
-
-    walkAnc(selectedId);
-    walkDesc(selectedId);
-    return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
-  }, [selectedId, peopleMap]);
-
-  // 3D Curved Gallery Layout + Full-Map Bounds
-  const { positions, genTiers, mapBounds } = useMemo(() => {
-    const byGen: Record<number, TreePerson[]> = {};
-    people.forEach((p) => {
-      if (!byGen[p.generation]) byGen[p.generation] = [];
-      byGen[p.generation].push(p);
     });
+    const gp = Array.from(gpMap.values()).slice(0, 4);
 
-    const gens = Object.keys(byGen)
-      .map(Number)
-      .sort((a, b) => a - b);
-    const midGen = gens.length > 0 ? (gens[0] + gens[gens.length - 1]) / 2 : 0;
-
-    const coords: Record<string, THREE.Vector3> = {};
-    const tiers: { gen: number; y: number; width: number }[] = [];
-
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    gens.forEach((g) => {
-      const group = byGen[g];
-      const y = (midGen - g) * 7.8;
-
-      const placed = new Set<string>();
-      const units: TreePerson[][] = [];
-      group.forEach((p) => {
-        if (placed.has(p.id)) return;
-        const partner = p.spouseIds
-          .map((sid) => peopleMap[sid])
-          .find((s) => s && s.generation === g && !placed.has(s.id));
-        if (partner) {
-          placed.add(p.id);
-          placed.add(partner.id);
-          units.push([p, partner]);
-        } else {
-          placed.add(p.id);
-          units.push([p]);
+    const sibSet = new Map<string, TreePerson>();
+    par.forEach((p) => {
+      p.childIds.forEach((cid) => {
+        if (cid !== focusPerson.id && peopleMap[cid]) {
+          sibSet.set(cid, peopleMap[cid]);
         }
-      });
-
-      const unitSpacing = 8.4;
-      const totalW = Math.max(10, (units.length - 1) * unitSpacing);
-      tiers.push({ gen: g, y, width: totalW + 10 });
-
-      units.forEach((unit, idx) => {
-        const cx = units.length === 1 ? 0 : -totalW / 2 + idx * unitSpacing;
-        const normX = totalW > 0 ? cx / (totalW / 2) : 0;
-        const cz = -normX * normX * 4.5 + (g - midGen) * 1.1;
-
-        if (unit.length === 2) {
-          coords[unit[0].id] = new THREE.Vector3(cx - 2.1, y, cz);
-          coords[unit[1].id] = new THREE.Vector3(cx + 2.1, y, cz);
-          minX = Math.min(minX, cx - 4);
-          maxX = Math.max(maxX, cx + 4);
-        } else {
-          coords[unit[0].id] = new THREE.Vector3(cx, y, cz);
-          minX = Math.min(minX, cx - 2);
-          maxX = Math.max(maxX, cx + 2);
-        }
-        minY = Math.min(minY, y - 3);
-        maxY = Math.max(maxY, y + 3);
       });
     });
 
-    const spanX = isFinite(maxX - minX) ? maxX - minX : 24;
-    const spanY = isFinite(maxY - minY) ? maxY - minY : 24;
-    const centerX = isFinite(minX + maxX) ? (minX + maxX) / 2 : 0;
-    const centerY = isFinite(minY + maxY) ? (minY + maxY) / 2 : 0;
-    const fitRadius = Math.max(30, Math.min(130, Math.max(spanX * 0.92, spanY * 1.32)));
+    const sp = focusPerson.spouseIds.map((id) => peopleMap[id]).filter(Boolean);
+    const ch = focusPerson.childIds.map((id) => peopleMap[id]).filter(Boolean);
 
     return {
-      positions: coords,
-      genTiers: tiers,
-      mapBounds: { centerX, centerY, fitRadius, maxRadius: Math.max(90, fitRadius * 1.4) },
+      parents: par,
+      grandparents: gp,
+      siblings: Array.from(sibSet.values()),
+      spouses: sp,
+      children: ch,
     };
-  }, [people, peopleMap]);
+  }, [focusPerson, peopleMap]);
 
-  // Home button: zoom out to full map of everyone
-  const handleGoHome = useCallback(() => {
-    setSelectedId(null);
-    cameraTargetRef.current.set(mapBounds.centerX, mapBounds.centerY, 0);
-    orbitRef.current = {
-      theta: 0,
-      phi: 1.48,
-      radius: mapBounds.fitRadius,
+  const navigateToPerson = (id: string, feedback?: string) => {
+    setFocusId(id);
+    setInfoTab('overview');
+    if (feedback) {
+      setSwipeFeedback(feedback);
+      setTimeout(() => setSwipeFeedback(null), 950);
+    }
+  };
+
+  // Touch Swipe Gestures for Stacked Cards Mode
+  const handleCardTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now(),
     };
-  }, [mapBounds]);
+  };
 
-  useEffect(() => {
-    if (selectedId && positions[selectedId]) {
-      cameraTargetRef.current.copy(positions[selectedId]);
-      // Gently bring camera closer if we were zoomed way out on the full map
-      if (orbitRef.current.radius > 28) {
-        orbitRef.current.radius = 22;
+  const handleCardTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    const elapsed = Date.now() - touchStartRef.current.time;
+    touchStartRef.current = null;
+
+    if (elapsed > 700) return;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    // Horizontal Swipe: Left = Siblings, Right = Spouse (or Sibling)
+    if (absX > 65 && absX > absY * 1.35) {
+      if (dx < 0 && siblings.length > 0) {
+        navigateToPerson(siblings[0].id, `← ${siblings[0].name}`);
+      } else if (dx > 0 && spouses.length > 0) {
+        navigateToPerson(spouses[0].id, `→ ${spouses[0].name}`);
+      } else if (dx > 0 && siblings.length > 0) {
+        navigateToPerson(siblings[siblings.length - 1].id, `→ ${siblings[siblings.length - 1].name}`);
+      }
+      return;
+    }
+
+    // Vertical Swipe: Only trigger if card scroll is at top/bottom edge so scrolling never gets hijacked
+    const scroller = cardScrollRef.current;
+    const atTop = !scroller || scroller.scrollTop <= 2;
+    const atBottom =
+      !scroller || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+
+    if (absY > 85 && absY > absX * 1.5) {
+      if (dy < 0 && atBottom && parents.length > 0) {
+        // Swipe Up -> Parents
+        navigateToPerson(parents[0].id, `↑ ${parents[0].name}`);
+      } else if (dy > 0 && atTop && children.length > 0) {
+        // Swipe Down -> Children
+        navigateToPerson(children[0].id, `↓ ${children[0].name}`);
       }
     }
-  }, [selectedId, positions]);
-
-  // Build & animate the Neutral Frosted 3D Glass Scene with Scan + Orbit + Pinch-to-Zoom
-  useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
-
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0d0f14, 0.0045);
-
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 420);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-
-    // 1. Clean Architectural Studio Lighting
-    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.95));
-
-    const keyLight = new THREE.PointLight(0xffffff, 2.6, 180);
-    keyLight.position.set(18, 22, 32);
-    scene.add(keyLight);
-
-    const fillLight = new THREE.PointLight(0xcbd5e1, 1.8, 160);
-    fillLight.position.set(-22, -8, 26);
-    scene.add(fillLight);
-
-    const accentRim = new THREE.PointLight(0xff4d00, 1.6, 140);
-    accentRim.position.set(0, 20, -28);
-    scene.add(accentRim);
-
-    // 2. Subtle Studio Glass Bokeh Orbs
-    const whiteGlowTex = createGlowTexture('rgba(255, 255, 255, 0.12)', 'rgba(226, 232, 240, 0.03)');
-    const orangeGlowTex = createGlowTexture('rgba(255, 77, 0, 0.18)', 'rgba(255, 77, 0, 0.04)');
-
-    [
-      { pos: [-24, 14, -34], scale: 52, map: whiteGlowTex },
-      { pos: [26, -8, -36], scale: 56, map: whiteGlowTex },
-      { pos: [0, 18, -40], scale: 44, map: orangeGlowTex },
-    ].forEach((n) => {
-      const s = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: n.map,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        })
-      );
-      s.position.set(n.pos[0], n.pos[1], n.pos[2]);
-      s.scale.set(n.scale, n.scale, 1);
-      scene.add(s);
-    });
-
-    // 3. Minimal Neutral Dust Particles
-    const partGeo = new THREE.BufferGeometry();
-    const partCount = 260;
-    const partArr = new Float32Array(partCount * 3);
-    for (let i = 0; i < partCount * 3; i++) {
-      partArr[i] = (Math.random() - 0.5) * 140;
-    }
-    partGeo.setAttribute('position', new THREE.BufferAttribute(partArr, 3));
-    const particles = new THREE.Points(
-      partGeo,
-      new THREE.PointsMaterial({
-        color: 0xe2e8f0,
-        size: 0.13,
-        transparent: true,
-        opacity: 0.38,
-      })
-    );
-    scene.add(particles);
-
-    // 4. Frosted 3D Glass Monolith Cards
-    const clickableGroups: THREE.Object3D[] = [];
-    const floatingCards: { group: THREE.Group; baseY: number; phase: number }[] = [];
-    const drawnSpousePairs = new Set<string>();
-
-    const cardW = 3.2;
-    const cardH = 4.0;
-    const cardDepth = 0.18;
-
-    const glassBlockGeo = new THREE.BoxGeometry(cardW, cardH, cardDepth);
-    const frontPlaneGeo = new THREE.PlaneGeometry(cardW * 0.98, cardH * 0.98);
-    const orbGeo = new THREE.SphereGeometry(0.82, 24, 24);
-
-    people.forEach((p, idx) => {
-      const pos = positions[p.id];
-      if (!pos) return;
-
-      const photoUrl = customPhotos[p.id] || p.photoUrl;
-      const isSelected = p.id === selectedId;
-      const isMe = p.id === loggedInPersonId;
-      const isAnc = ancestorIds.has(p.id);
-      const isDesc = descendantIds.has(p.id);
-      const isSpouse = spouseIds.has(p.id);
-
-      let accentHex = '#cbd5e1';
-      let accentNum = 0x94a3b8;
-      let isAccentCard = false;
-      let badgeText = `Gen ${p.generation + 1}`;
-
-      if (isMe) {
-        accentHex = '#ff4d00';
-        accentNum = 0xff4d00;
-        isAccentCard = true;
-        badgeText = 'You';
-      } else if (isSelected) {
-        accentHex = '#ff4d00';
-        accentNum = 0xff4d00;
-        isAccentCard = true;
-        badgeText = relationshipToViewer || `Gen ${p.generation + 1}`;
-      } else if (isAnc) {
-        accentHex = '#e5b567';
-        accentNum = 0xe5b567;
-        isAccentCard = true;
-        badgeText = 'Ancestor';
-      } else if (isDesc) {
-        accentHex = '#f8fafc';
-        accentNum = 0xe2e8f0;
-        isAccentCard = false;
-        badgeText = 'Descendant';
-      } else if (isSpouse) {
-        accentHex = '#e07a5f';
-        accentNum = 0xe07a5f;
-        isAccentCard = true;
-        badgeText = 'Spouse';
-      }
-
-      const cardGroup = new THREE.Group();
-      cardGroup.position.copy(pos);
-      cardGroup.rotation.y = Math.max(-0.34, Math.min(0.34, -pos.x * 0.015));
-      cardGroup.userData = { personId: p.id };
-
-      if (isSelected) {
-        cardGroup.scale.setScalar(1.15);
-      }
-
-      const orbMat = new THREE.MeshStandardMaterial({
-        color: accentNum,
-        emissive: accentNum,
-        emissiveIntensity: isSelected ? 1.15 : isAccentCard ? 0.55 : 0.18,
-        roughness: 0.2,
-        metalness: 0.1,
-        transparent: true,
-        opacity: isAccentCard || isSelected ? 0.9 : 0.45,
-      });
-      const backOrb = new THREE.Mesh(orbGeo, orbMat);
-      backOrb.position.set(0, cardH * 0.44, -0.5);
-      backOrb.scale.set(1.12, 0.85, 0.6);
-      cardGroup.add(backOrb);
-
-      const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        emissive: isSelected ? 0xff4d00 : 0x1e293b,
-        emissiveIntensity: isSelected ? 0.16 : 0.04,
-        roughness: 0.08,
-        metalness: 0.05,
-        transmission: 0.72,
-        thickness: 0.5,
-        ior: 1.45,
-        transparent: true,
-        opacity: 0.55,
-      });
-      const glassBlock = new THREE.Mesh(glassBlockGeo, glassMat);
-      cardGroup.add(glassBlock);
-
-      const subtitle = p.birthYear
-        ? `${p.birthYear}${p.deathYear ? ` – ${p.deathYear}` : ''}`
-        : p.birthPlace || `Generation ${p.generation + 1}`;
-
-      const cardTex = createLiquidGlassCardTexture({
-        name: p.name,
-        subtitle,
-        badgeText,
-        accentHex,
-        photoUrl,
-        isSelected,
-        isAccentCard,
-      });
-
-      const faceMat = new THREE.MeshBasicMaterial({
-        map: cardTex,
-        transparent: true,
-      });
-
-      const frontFace = new THREE.Mesh(frontPlaneGeo, faceMat);
-      frontFace.position.z = cardDepth / 2 + 0.015;
-      cardGroup.add(frontFace);
-
-      const backFace = new THREE.Mesh(frontPlaneGeo, faceMat);
-      backFace.position.z = -(cardDepth / 2 + 0.015);
-      backFace.rotation.y = Math.PI;
-      cardGroup.add(backFace);
-
-      if (isSelected || isMe) {
-        const aura = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: orangeGlowTex,
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          })
-        );
-        aura.position.set(0, 0, -0.65);
-        aura.scale.set(6.8, 7.8, 1);
-        cardGroup.add(aura);
-      }
-
-      scene.add(cardGroup);
-      clickableGroups.push(cardGroup);
-      floatingCards.push({ group: cardGroup, baseY: pos.y, phase: idx * 0.75 });
-
-      // Spouse Tube
-      p.spouseIds.forEach((sid) => {
-        const pairKey = [p.id, sid].sort().join('-');
-        if (drawnSpousePairs.has(pairKey) || !positions[sid]) return;
-        drawnSpousePairs.add(pairKey);
-
-        const isActive =
-          p.id === selectedId ||
-          sid === selectedId ||
-          (ancestorIds.has(p.id) && ancestorIds.has(sid));
-
-        const sPos = positions[sid];
-        const curve = new THREE.LineCurve3(
-          new THREE.Vector3(pos.x, pos.y, pos.z - 0.25),
-          new THREE.Vector3(sPos.x, sPos.y, sPos.z - 0.25)
-        );
-        const tubeGeo = new THREE.TubeGeometry(curve, 12, isActive ? 0.08 : 0.045, 8, false);
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: isActive ? 0xff4d00 : 0x64748b,
-          transparent: true,
-          opacity: isActive ? 0.9 : 0.35,
-        });
-        scene.add(new THREE.Mesh(tubeGeo, tubeMat));
-      });
-
-      // Parent -> Child Bloodline Tubes
-      p.parentIds.forEach((pid) => {
-        const pPos = positions[pid];
-        if (!pPos) return;
-
-        const isAncArc =
-          (p.id === selectedId && ancestorIds.has(pid)) ||
-          (ancestorIds.has(p.id) && ancestorIds.has(pid));
-        const isDescArc =
-          (pid === selectedId && descendantIds.has(p.id)) ||
-          (descendantIds.has(pid) && descendantIds.has(p.id));
-
-        const start = new THREE.Vector3(pPos.x, pPos.y - cardH / 2, pPos.z - 0.2);
-        const end = new THREE.Vector3(pos.x, pos.y + cardH / 2, pos.z - 0.2);
-        const midY = (start.y + end.y) / 2;
-        const curve = new THREE.CubicBezierCurve3(
-          start,
-          new THREE.Vector3(start.x, midY, start.z - 0.6),
-          new THREE.Vector3(end.x, midY, end.z - 0.6),
-          end
-        );
-
-        const isHighlighted = isAncArc || isDescArc;
-        const tubeGeo = new THREE.TubeGeometry(
-          curve,
-          24,
-          isHighlighted ? 0.075 : 0.035,
-          8,
-          false
-        );
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: isAncArc ? 0xff4d00 : isDescArc ? 0xe2e8f0 : 0x475569,
-          transparent: true,
-          opacity: isHighlighted ? 0.9 : 0.3,
-        });
-        scene.add(new THREE.Mesh(tubeGeo, tubeMat));
-      });
-    });
-
-    // Multi-Touch Pinch-to-Zoom + Left/Right Scan (Pan) + 3D Orbit + Click Raycasting
-    const activePointers = new Map<number, { x: number; y: number }>();
-    let prevPinchDist: number | null = null;
-    let moved = false;
-    let prevX = 0;
-    let prevY = 0;
-    const currentLookAt = new THREE.Vector3().copy(cameraTargetRef.current);
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-
-    const getPinchDistance = () => {
-      const pts = Array.from(activePointers.values());
-      if (pts.length < 2) return null;
-      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-      if (activePointers.size === 1) {
-        moved = false;
-        prevX = e.clientX;
-        prevY = e.clientY;
-        prevPinchDist = null;
-      } else if (activePointers.size === 2) {
-        moved = true;
-        prevPinchDist = getPinchDistance();
-      }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!activePointers.has(e.pointerId)) return;
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-      // Two-finger pinch-to-zoom
-      if (activePointers.size === 2) {
-        const dist = getPinchDistance();
-        if (dist !== null && prevPinchDist !== null) {
-          const delta = prevPinchDist - dist;
-          orbitRef.current.radius = Math.max(
-            9,
-            Math.min(mapBounds.maxRadius, orbitRef.current.radius + delta * 0.1)
-          );
-        }
-        prevPinchDist = dist;
-        return;
-      }
-
-      // Single-finger / mouse Scan (Pan) OR 3D Orbit
-      if (activePointers.size === 1) {
-        const dx = e.clientX - prevX;
-        const dy = e.clientY - prevY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-
-        if (navModeRef.current === 'scan') {
-          // Smooth left/right/up/down scanning across the 3D family map
-          const panSpeed = orbitRef.current.radius * 0.0022;
-          const theta = orbitRef.current.theta;
-          const rightX = Math.cos(theta);
-          const rightZ = -Math.sin(theta);
-
-          cameraTargetRef.current.x -= dx * panSpeed * rightX;
-          cameraTargetRef.current.z -= dx * panSpeed * rightZ;
-          cameraTargetRef.current.y += dy * panSpeed;
-        } else {
-          // 3D Orbit rotation
-          orbitRef.current.theta -= dx * 0.0065;
-          orbitRef.current.phi = Math.max(
-            0.42,
-            Math.min(Math.PI - 0.42, orbitRef.current.phi - dy * 0.0065)
-          );
-        }
-
-        prevX = e.clientX;
-        prevY = e.clientY;
-      }
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const wasSingle = activePointers.size === 1;
-      activePointers.delete(e.pointerId);
-
-      if (activePointers.size < 2) {
-        prevPinchDist = null;
-      }
-      if (activePointers.size === 1) {
-        const remaining = Array.from(activePointers.values())[0];
-        prevX = remaining.x;
-        prevY = remaining.y;
-      }
-
-      if (wasSingle && !moved) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(clickableGroups, true);
-        if (hits.length > 0) {
-          let obj: THREE.Object3D | null = hits[0].object;
-          while (obj && !obj.userData?.personId) {
-            obj = obj.parent;
-          }
-          if (obj?.userData?.personId) {
-            setSelectedId(obj.userData.personId);
-          }
-        }
-      }
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      orbitRef.current.radius = Math.max(
-        9,
-        Math.min(mapBounds.maxRadius, orbitRef.current.radius + e.deltaY * 0.03)
-      );
-    };
-
-    const dom = renderer.domElement;
-    dom.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
-    dom.addEventListener('wheel', onWheel, { passive: false });
-
-    const onResize = () => {
-      if (!container) return;
-      const w = container.clientWidth || window.innerWidth;
-      const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
-
-    let animId = 0;
-    const clock = new THREE.Clock();
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
-
-      floatingCards.forEach((fc) => {
-        fc.group.position.y = fc.baseY + Math.sin(t * 1.1 + fc.phase) * 0.12;
-      });
-
-      particles.rotation.y = t * 0.012;
-
-      const { theta, phi, radius } = orbitRef.current;
-      currentLookAt.lerp(cameraTargetRef.current, 0.12);
-      camera.position.set(
-        currentLookAt.x + radius * Math.sin(phi) * Math.sin(theta),
-        currentLookAt.y + radius * Math.cos(phi),
-        currentLookAt.z + radius * Math.sin(phi) * Math.cos(theta)
-      );
-      camera.lookAt(currentLookAt);
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      dom.removeEventListener('wheel', onWheel);
-      window.removeEventListener('resize', onResize);
-      renderer.dispose();
-    };
-  }, [
-    people,
-    positions,
-    genTiers,
-    mapBounds.maxRadius,
-    selectedId,
-    loggedInPersonId,
-    ancestorIds,
-    descendantIds,
-    spouseIds,
-    customPhotos,
-    isFullscreen,
-    relationshipToViewer,
-  ]);
-
-  const adjustZoom = (delta: number) => {
-    orbitRef.current.radius = Math.max(
-      9,
-      Math.min(mapBounds.maxRadius, orbitRef.current.radius + delta)
-    );
   };
 
   const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedPerson) return;
+    if (!file || !focusPerson) return;
 
-    const personId = selectedPerson.id;
+    const personId = focusPerson.id;
     const localPreviewUrl = URL.createObjectURL(file);
     setCustomPhotos((prev) => ({ ...prev, [personId]: localPreviewUrl }));
 
@@ -1656,15 +902,8 @@ export default function FamilyTreeTab({
 
       if (publicUrl) {
         setCustomPhotos((prev) => ({ ...prev, [personId]: publicUrl }));
-
         await supabase.from('family_tree_photos').upsert(
-          [
-            {
-              person_id: personId,
-              photo_url: publicUrl,
-              uploaded_by: userId || null,
-            },
-          ],
+          [{ person_id: personId, photo_url: publicUrl, uploaded_by: userId || null }],
           { onConflict: 'person_id' }
         );
       }
@@ -1679,7 +918,7 @@ export default function FamilyTreeTab({
 
   const handleAddStory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPerson || !storyText.trim()) return;
+    if (!focusPerson || !storyText.trim()) return;
 
     const newEntry: FamilyStory = {
       id: `local-${Date.now()}`,
@@ -1691,7 +930,7 @@ export default function FamilyTreeTab({
 
     setCustomStories((prev) => ({
       ...prev,
-      [selectedPerson.id]: [newEntry, ...(prev[selectedPerson.id] || [])],
+      [focusPerson.id]: [newEntry, ...(prev[focusPerson.id] || [])],
     }));
     setStoryText('');
     setIsAddingStory(false);
@@ -1699,7 +938,7 @@ export default function FamilyTreeTab({
     if (supabase && userId) {
       await supabase.from('family_tree_stories').insert([
         {
-          person_id: selectedPerson.id,
+          person_id: focusPerson.id,
           user_id: userId,
           author_name: loggedInUserName || 'Family Member',
           entry_type: storyType,
@@ -1712,94 +951,121 @@ export default function FamilyTreeTab({
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return people.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6);
+    return people.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 7);
   }, [searchQuery, people]);
 
-  const activeStories = selectedPerson
-    ? [...(customStories[selectedPerson.id] || []), ...(selectedPerson.stories || [])]
+  const activeStories = focusPerson
+    ? [...(customStories[focusPerson.id] || []), ...(focusPerson.stories || [])]
     : [];
 
-  const activeFacts = selectedPerson
+  const activeFacts = focusPerson
     ? [
-        ...(selectedPerson.facts || []),
+        ...(focusPerson.facts || []),
         ...activeStories.filter((s) => s.type === 'fact').map((s) => s.text),
       ]
     : [];
 
   const narrativeStories = activeStories.filter((s) => s.type !== 'fact');
-  const recordCount = selectedPerson
-    ? (selectedPerson.events?.length || 0) +
-      (selectedPerson.notes?.length || 0) +
-      (selectedPerson.sources?.length || 0)
+  const recordCount = focusPerson
+    ? (focusPerson.events?.length || 0) +
+      (focusPerson.notes?.length || 0) +
+      (focusPerson.sources?.length || 0)
     : 0;
+
+  // Theme tokens for Dark Glass vs Light Glass
+  const glassCard = isDarkGlass
+    ? 'bg-white/[0.08] border-white/20 text-white shadow-[0_24px_60px_rgba(0,0,0,0.55)]'
+    : 'bg-white/65 border-white/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.08)]';
+
+  const glassSub = isDarkGlass
+    ? 'bg-white/[0.07] border-white/15 text-white'
+    : 'bg-white/60 border-slate-200/80 text-slate-900';
+
+  const glassPill = isDarkGlass
+    ? 'bg-white/[0.1] hover:bg-white/[0.18] border-white/15 text-white'
+    : 'bg-white/75 hover:bg-white border-slate-200/90 text-slate-800 shadow-sm';
+
+  const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
+  const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
+
+  // Helper to render a compact 3-Gen Tree card
+  const renderTreeNodeCard = (person: TreePerson, isFeatured = false) => {
+    const photo = customPhotos[person.id] || person.photoUrl;
+    const isMe = person.id === loggedInPersonId;
+    const isFocused = person.id === focusPerson?.id;
+
+    return (
+      <button
+        key={person.id}
+        type="button"
+        onClick={() => {
+          if (isFocused) {
+            setViewMode('cards');
+          } else {
+            // Re-center 3-Gen Tree on tapped person first
+            setFocusId(person.id);
+          }
+        }}
+        className={`relative flex flex-col items-center text-center rounded-[26px] backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] ${
+          isFeatured ? 'p-4 sm:p-5 w-full max-w-[195px]' : 'p-3.5 sm:p-4 w-full max-w-[175px]'
+        } ${
+          isFocused
+            ? isDarkGlass
+              ? 'bg-white/[0.14] border-[#ff4d00]/80 shadow-[0_0_32px_rgba(255,77,0,0.28)]'
+              : 'bg-white/85 border-[#ff4d00] shadow-[0_12px_32px_rgba(255,77,0,0.18)]'
+            : `${glassCard} hover:scale-[1.02]`
+        }`}
+      >
+        {isMe && (
+          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase tracking-wider shadow">
+            YOU
+          </span>
+        )}
+
+        <div
+          className={`${
+            isFeatured ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-14 h-14 sm:w-16 sm:h-16'
+          } rounded-full overflow-hidden mb-2.5 flex items-center justify-center font-black text-lg shrink-0 ${
+            isFocused
+              ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/15'
+              : isDarkGlass
+              ? 'ring-2 ring-white/25 bg-white/10 text-white'
+              : 'ring-2 ring-white bg-slate-200/80 text-slate-700'
+          }`}
+        >
+          {photo ? (
+            <img src={photo} alt={person.name} className="w-full h-full object-cover" />
+          ) : (
+            getInitials(person.name)
+          )}
+        </div>
+
+        <p className="text-xs sm:text-sm font-black tracking-tight leading-tight line-clamp-2">
+          {person.name}
+        </p>
+        <p className={`text-[10px] sm:text-[11px] font-semibold mt-1 truncate max-w-full ${mutedText}`}>
+          {person.birthYear
+            ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
+            : `Gen ${person.generation + 1}`}
+        </p>
+        {isFocused && (
+          <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[9px] font-extrabold uppercase tracking-wider">
+            Tap for Card
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div
-      className={`max-w-5xl mx-auto relative space-y-5 ${
-        isFullscreen ? 'z-[70]' : 'z-10 animate-in fade-in duration-500'
-      }`}
+      className="fixed inset-0 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
+      style={{
+        background: isDarkGlass
+          ? 'radial-gradient(ellipse at 82% 22%, rgba(255, 77, 0, 0.24) 0%, transparent 48%), radial-gradient(ellipse at 18% 78%, rgba(255, 120, 40, 0.16) 0%, transparent 46%), #0b0d14'
+          : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.16) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
+      }}
     >
-      {/* CLEAN NEUTRAL GLASS HEADER BENTO (Hidden in Fullscreen) */}
-      {!isFullscreen && (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <div className="md:col-span-8 bg-[#12151d]/90 backdrop-blur-2xl border border-white/12 text-white shadow-[0_14px_40px_rgba(0,0,0,0.22)] rounded-[32px] p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-14 -top-14 w-56 h-56 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -left-10 -bottom-14 w-48 h-48 bg-[#ff4d00]/12 rounded-full blur-3xl pointer-events-none" />
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 relative z-10">
-              <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 text-white/90 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-1.5 rounded-full">
-                <Sparkles size={12} className="text-[#ff4d00]" /> 3D Glass Archive
-              </span>
-              <a
-                href={ancestryTreeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-white/80 bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full transition-colors"
-              >
-                Open Ancestry <ExternalLink size={11} />
-              </a>
-            </div>
-            <div className="relative z-10">
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-1.5">
-                Millerites <span className="text-[#ff4d00]">Roots</span>
-              </h1>
-              <p className="text-white/60 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-                Drag left &amp; right to scan across generations, pinch to zoom, tap Home for the full map, or tap any 3D glass card for records &amp; stories.
-              </p>
-            </div>
-          </div>
-
-          <div className="md:col-span-4 bg-[#181b24]/95 backdrop-blur-2xl border border-white/12 text-white shadow-[0_14px_40px_rgba(0,0,0,0.22)] rounded-[32px] p-6 flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-[#ff4d00]/15 rounded-full blur-2xl pointer-events-none" />
-            <div className="flex items-center justify-between relative z-10">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/80 bg-white/10 border border-white/15 px-3 py-1 rounded-full">
-                {isCustomTree ? 'Live Ancestry Tree' : 'Family Preview'}
-              </span>
-              <Users size={15} className="text-white/50" />
-            </div>
-
-            <div className="my-4 relative z-10">
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black tracking-tight">{people.length}</span>
-                <span className="text-xs text-white/60 font-medium">3D Glass Cards</span>
-              </div>
-              <p className="text-[11px] text-white/50 font-medium mt-1">
-                {loggedInPersonId
-                  ? `Centered on ${peopleMap[loggedInPersonId]?.name}`
-                  : `Spanning ${genTiers.length} generations`}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              className="relative z-10 w-full py-2.5 px-4 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition shadow-lg shadow-orange-500/20"
-            >
-              <Maximize2 size={13} /> Enter 3D Fullscreen
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Hidden Portrait File Input */}
       <input
         ref={photoInputRef}
@@ -1809,52 +1075,129 @@ export default function FamilyTreeTab({
         onChange={handlePortraitUpload}
       />
 
-      {/* IMMERSIVE 3D FROSTED GLASS VIEWPORT */}
-      <div
-        className={
-          isFullscreen
-            ? 'fixed inset-0 z-[70] flex flex-col bg-[#0d0f14]'
-            : 'relative rounded-[32px] overflow-hidden border border-white/15 bg-[#0d0f14] shadow-[0_18px_50px_rgba(0,0,0,0.32)]'
-        }
-        style={{
-          background:
-            'radial-gradient(ellipse at 25% 15%, rgba(255, 255, 255, 0.08) 0%, transparent 50%), radial-gradient(ellipse at 80% 80%, rgba(255, 77, 0, 0.08) 0%, transparent 50%), #0d0f14',
-        }}
+      {/* TOP APPLE GLASS HEADER (No Close Button — Mode Toggle, Theme Toggle, Search) */}
+      <header
+        className={`shrink-0 px-4 pt-3.5 pb-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 z-30 ${
+          isDarkGlass
+            ? 'bg-black/25 border-white/10 text-white'
+            : 'bg-white/55 border-slate-200/70 text-slate-900'
+        }`}
       >
-        <div
-          ref={mountRef}
-          className={
-            isFullscreen
-              ? 'w-full h-full touch-none cursor-grab active:cursor-grabbing'
-              : 'w-full h-[500px] sm:h-[580px] touch-none cursor-grab active:cursor-grabbing'
-          }
-        />
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs sm:text-sm font-black tracking-wider uppercase truncate">
+            Millerites <span className="text-[#ff4d00]">•</span> Roots
+          </span>
+        </div>
 
-        {/* TOP FROSTED-GLASS HUD BAR */}
-        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none z-20">
-          <div className="relative w-40 sm:w-64 pointer-events-auto">
-            <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50" />
+        {/* Center Pill Switcher: Cards vs 3-Gen Tree */}
+        <div
+          className={`inline-flex items-center p-1 rounded-full border backdrop-blur-xl ${
+            isDarkGlass ? 'bg-white/[0.08] border-white/15' : 'bg-slate-200/70 border-white'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode('cards')}
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+              viewMode === 'cards'
+                ? 'bg-[#ff4d00] text-white shadow'
+                : isDarkGlass
+                ? 'text-white/70 hover:text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers size={11} /> Cards
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('tree')}
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+              viewMode === 'tree'
+                ? 'bg-[#ff4d00] text-white shadow'
+                : isDarkGlass
+                ? 'text-white/70 hover:text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GitBranch size={11} /> 3-Gen Tree
+          </button>
+        </div>
+
+        {/* Right Actions: Me, Theme Toggle, Search */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {loggedInPersonId && (
+            <button
+              type="button"
+              onClick={() => navigateToPerson(loggedInPersonId)}
+              title="Jump to me"
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+            >
+              <UserCheck size={14} className="text-[#ff4d00]" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsDarkGlass((d) => !d)}
+            title={isDarkGlass ? 'Switch to Light Glass' : 'Switch to Dark Glass'}
+            className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+          >
+            {isDarkGlass ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSearch((s) => !s)}
+            title="Search family member"
+            className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+          >
+            {showSearch ? <X size={14} /> : <Search size={14} />}
+          </button>
+        </div>
+      </header>
+
+      {/* EXPANDABLE SEARCH OVERLAY */}
+      {showSearch && (
+        <div
+          className={`shrink-0 px-4 py-2.5 border-b backdrop-blur-2xl z-30 ${
+            isDarkGlass ? 'bg-black/45 border-white/10' : 'bg-white/75 border-slate-200/70'
+          }`}
+        >
+          <div className="max-w-md mx-auto relative">
+            <Search size={14} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${subtleText}`} />
             <input
               type="text"
+              autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find relative..."
-              className="w-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 rounded-full pl-9 pr-3 py-2 text-xs font-medium text-white placeholder:text-white/45 shadow-lg focus:outline-none focus:border-[#ff4d00]"
+              placeholder="Search any Millerite relative..."
+              className={`w-full rounded-full pl-9 pr-4 py-2 text-xs font-semibold border focus:outline-none focus:border-[#ff4d00] ${
+                isDarkGlass
+                  ? 'bg-white/10 border-white/15 text-white placeholder:text-white/45'
+                  : 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400'
+              }`}
             />
             {searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-[#151821]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-40">
+              <div
+                className={`mt-2 rounded-2xl border overflow-hidden shadow-2xl ${
+                  isDarkGlass
+                    ? 'bg-[#141720]/95 border-white/15 text-white'
+                    : 'bg-white border-slate-200 text-slate-900'
+                }`}
+              >
                 {searchResults.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => {
-                      setSelectedId(p.id);
+                      setFocusId(p.id);
                       setSearchQuery('');
+                      setShowSearch(false);
                     }}
-                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-white/10 flex items-center justify-between text-white"
+                    className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between transition ${
+                      isDarkGlass ? 'hover:bg-white/10' : 'hover:bg-slate-50'
+                    }`}
                   >
                     <span className="font-bold">{p.name}</span>
-                    <span className="text-[10px] font-semibold text-white/50">
+                    <span className={`text-[10px] font-semibold ${mutedText}`}>
                       {p.birthYear || `Gen ${p.generation + 1}`}
                     </span>
                   </button>
@@ -1862,500 +1205,556 @@ export default function FamilyTreeTab({
               </div>
             )}
           </div>
+        </div>
+      )}
 
-          <div className="flex items-center gap-1.5 pointer-events-auto">
-            {/* HOME: Full Map of Everyone */}
-            <button
-              type="button"
-              onClick={handleGoHome}
-              title="Home: Full Map of Everyone"
-              className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/[0.12] hover:bg-white/20 backdrop-blur-2xl border border-white/20 text-white text-[11px] font-bold shadow-lg transition"
-            >
-              <Home size={13} className="text-[#ff4d00]" />
-              <span className="hidden sm:inline">Full Map</span>
-            </button>
-
-            {loggedInPersonId && (
+      {/* MAIN SCROLLABLE CONTENT (Extra bottom padding so Hub bottom nav never overlaps) */}
+      <main className="flex-1 overflow-y-auto px-4 pt-4 pb-28 custom-scrollbar">
+        {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
+        {viewMode === 'tree' && focusPerson && (
+          <div className="max-w-xl mx-auto flex flex-col items-center gap-4">
+            {/* Step Up to Earlier Generations */}
+            {parents.length > 0 ? (
               <button
                 type="button"
-                onClick={() => setSelectedId(loggedInPersonId)}
-                title="Jump back to me"
-                className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white text-[11px] font-bold shadow-lg transition"
+                onClick={() => setFocusId(parents[0].id)}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs font-bold transition active:scale-95 ${glassPill}`}
               >
-                <UserCheck size={13} className="text-[#ff4d00]" />
-                <span className="hidden md:inline">Me</span>
+                <ChevronUp size={14} className="text-[#ff4d00]" /> View Earlier Generations
               </button>
+            ) : (
+              <span className={`text-[10px] font-extrabold uppercase tracking-widest ${subtleText}`}>
+                Earliest Recorded Generation
+              </span>
             )}
 
-            {/* Toggle Scan (Pan Left/Right) vs 3D Orbit */}
-            <button
-              type="button"
-              onClick={() => setNavMode((m) => (m === 'scan' ? 'orbit' : 'scan'))}
-              title={navMode === 'scan' ? 'Scanning mode (drag left/right). Tap to switch to 3D Orbit' : '3D Orbit mode. Tap to switch to Scan left/right'}
-              className={`inline-flex items-center gap-1 px-2.5 h-9 rounded-full backdrop-blur-2xl border text-[11px] font-bold shadow-lg transition ${
-                navMode === 'scan'
-                  ? 'bg-white/[0.08] border-white/15 text-white hover:bg-white/15'
-                  : 'bg-[#ff4d00]/25 border-[#ff4d00]/50 text-orange-200'
-              }`}
-            >
-              {navMode === 'scan' ? <Move size={13} /> : <Rotate3d size={13} />}
-              <span className="hidden md:inline">{navMode === 'scan' ? 'Scan' : 'Orbit'}</span>
-            </button>
+            {/* TIER 1: GRANDPARENTS (Up to 2 generations back) */}
+            {grandparents.length > 0 && (
+              <div className="w-full flex flex-col items-center">
+                <div className="flex flex-wrap justify-center gap-3 w-full">
+                  {grandparents.map((gp) => renderTreeNodeCard(gp))}
+                </div>
+                {/* Connecting Vertical Stem */}
+                <div className="w-0.5 h-6 bg-gradient-to-b from-white/40 to-[#ff4d00]/70 rounded-full my-1" />
+              </div>
+            )}
 
-            <button
-              type="button"
-              onClick={() => adjustZoom(-5)}
-              title="Zoom in"
-              className="hidden sm:flex w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 items-center justify-center shadow-lg transition"
+            {/* TIER 2: PARENTS */}
+            {parents.length > 0 && (
+              <div className="w-full flex flex-col items-center">
+                <div className="flex justify-center gap-3 w-full">
+                  {parents.map((par) => renderTreeNodeCard(par))}
+                </div>
+                <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00]/80 to-white/40 rounded-full my-1" />
+              </div>
+            )}
+
+            {/* TIER 3: FOCUSED PERSON + SIBLING / SPOUSE */}
+            <div className="w-full flex flex-col items-center">
+              <div className="flex flex-wrap justify-center gap-3 w-full">
+                {renderTreeNodeCard(focusPerson, true)}
+                {spouses[0] && renderTreeNodeCard(spouses[0])}
+                {!spouses[0] && siblings[0] && renderTreeNodeCard(siblings[0])}
+              </div>
+
+              {/* Extra Siblings Pills if more than 1 */}
+              {siblings.length > (spouses[0] ? 0 : 1) && (
+                <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+                  {siblings.slice(spouses[0] ? 0 : 1).map((sib) => (
+                    <button
+                      key={sib.id}
+                      type="button"
+                      onClick={() => setFocusId(sib.id)}
+                      className={`px-3 py-1 rounded-full border text-[11px] font-bold backdrop-blur-xl transition ${glassPill}`}
+                    >
+                      {sib.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Step Down to Children */}
+            {children.length > 0 && (
+              <div className="flex flex-col items-center mt-1">
+                <div className="w-0.5 h-5 bg-gradient-to-b from-[#ff4d00]/60 to-transparent rounded-full mb-1" />
+                <button
+                  type="button"
+                  onClick={() => setFocusId(children[0].id)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs font-bold transition active:scale-95 ${glassPill}`}
+                >
+                  <ChevronDown size={14} className="text-[#ff4d00]" /> View Children ({children.length})
+                </button>
+              </div>
+            )}
+
+            {/* Quick Ancestry Link */}
+            <a
+              href={ancestryTreeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`mt-2 inline-flex items-center gap-1 text-[11px] font-bold transition ${mutedText} hover:text-[#ff4d00]`}
             >
-              <ZoomIn size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => adjustZoom(5)}
-              title="Zoom out"
-              className="hidden sm:flex w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/15 backdrop-blur-2xl border border-white/15 text-white/90 items-center justify-center shadow-lg transition"
-            >
-              <ZoomOut size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black uppercase tracking-wider shadow-lg transition"
-            >
-              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
-            </button>
+              Open Full Ancestry Tree <ExternalLink size={11} />
+            </a>
           </div>
-        </div>
+        )}
 
-        {/* BOTTOM-LEFT LEGEND PILL */}
-        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 text-[10px] font-bold text-white/80 shadow-lg pointer-events-none z-20">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#ff4d00]" /> You / Selected</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#e5b567]" /> Ancestors</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#e07a5f]" /> Spouse</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-white/80" /> Descendants</span>
-        </div>
+        {/* ======================== VIEW 2: STACKED GLASS CARDS ======================== */}
+        {viewMode === 'cards' && focusPerson && (
+          <div className="max-w-md mx-auto relative pt-5">
+            {/* Swipe Toast Feedback */}
+            {swipeFeedback && (
+              <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-xl animate-in fade-in zoom-in-95 duration-150">
+                {swipeFeedback}
+              </div>
+            )}
 
-        {/* FROSTED NEUTRAL GLASS INFO CARD DRAWER */}
-        {selectedPerson && (
-          <div
-            className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] z-30 ${
-              isFullscreen ? 'max-h-[70vh] sm:max-h-[82vh]' : 'max-h-[74%]'
-            } rounded-[28px] bg-[#141720]/82 backdrop-blur-3xl border border-white/18 text-white shadow-[0_24px_64px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden`}
-          >
-            {/* Header */}
-            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 shrink-0 bg-gradient-to-b from-white/[0.08] to-transparent">
-              <div className="flex items-start gap-3 min-w-0">
+            {/* Visual Stack of Translucent Glass Cards Behind the Front Card */}
+            <div
+              className={`pointer-events-none absolute top-0 left-8 right-8 h-16 rounded-t-[32px] border backdrop-blur-md transition-all ${
+                isDarkGlass ? 'bg-white/[0.03] border-white/10' : 'bg-white/30 border-white/50'
+              }`}
+            />
+            <div
+              className={`pointer-events-none absolute top-2.5 left-4 right-4 h-16 rounded-t-[34px] border backdrop-blur-lg transition-all ${
+                isDarkGlass ? 'bg-white/[0.05] border-white/15' : 'bg-white/45 border-white/70'
+              }`}
+            />
+
+            {/* FRONT LIQUID-GLASS CARD (Swipeable + Tappable) */}
+            <div
+              onTouchStart={handleCardTouchStart}
+              onTouchEnd={handleCardTouchEnd}
+              className={`relative rounded-[36px] border backdrop-blur-3xl overflow-hidden flex flex-col transition-all duration-300 ${glassCard}`}
+            >
+              {/* Top Profile Header */}
+              <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center">
+                {/* Relationship / You Pill */}
+                <div
+                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-4 text-[11px] font-bold ${glassSub}`}
+                >
+                  {focusPerson.id === loggedInPersonId ? (
+                    <>
+                      <span className="px-2 py-0.5 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase">
+                        YOU
+                      </span>
+                      <span>Logged In</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-[#ff4d00]" />
+                      <span>{relationshipToViewer || `Generation ${focusPerson.generation + 1}`}</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Circular Portrait with Upload Trigger */}
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   disabled={isUploadingPhoto}
-                  title="Upload or change portrait"
-                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/20 shrink-0 group flex items-center justify-center shadow-lg"
+                  title="Tap to upload or change photo"
+                  className="relative w-24 h-24 rounded-full overflow-hidden mb-3.5 group ring-4 ring-[#ff4d00]/35 shadow-xl flex items-center justify-center bg-black/15"
                 >
-                  {selectedPhotoUrl ? (
+                  {focusPhotoUrl ? (
                     <img
-                      src={selectedPhotoUrl}
-                      alt={selectedPerson.name}
+                      src={focusPhotoUrl}
+                      alt={focusPerson.name}
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-lg font-black text-white/85">
-                      {selectedPerson.name?.[0] || 'M'}
-                    </span>
+                    <span className="text-3xl font-black">{getInitials(focusPerson.name)}</span>
                   )}
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     {isUploadingPhoto ? (
-                      <Loader2 size={16} className="animate-spin text-[#ff4d00]" />
+                      <Loader2 size={20} className="animate-spin text-white" />
                     ) : (
-                      <Camera size={16} className="text-white" />
+                      <Camera size={20} className="text-white" />
                     )}
                   </div>
                 </button>
 
-                <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-black text-white truncate">
-                    {selectedPerson.name}
-                  </h2>
+                {/* Bold Apple Typography */}
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                  {focusPerson.name}
+                </h1>
+                <p className={`text-xs sm:text-sm font-semibold mt-1 ${mutedText}`}>
+                  {[
+                    focusPerson.birthYear
+                      ? `${focusPerson.birthYear}${focusPerson.deathYear ? ` – ${focusPerson.deathYear}` : ''}`
+                      : null,
+                    focusPerson.birthPlace,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || `Generation ${focusPerson.generation + 1}`}
+                </p>
 
-                  {relationshipToViewer && (
-                    <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 border border-[#ff4d00]/40 text-orange-200 text-[10px] font-extrabold">
-                      {relationshipToViewer}
-                    </span>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/60 font-medium mt-1">
-                    {(selectedPerson.birthYear || selectedPerson.deathYear) && (
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar size={11} className="text-[#ff4d00]" />
-                        {selectedPerson.birthYear || '?'}
-                        {selectedPerson.deathYear ? ` – ${selectedPerson.deathYear}` : ''}
-                      </span>
-                    )}
-                    {selectedPerson.birthPlace && (
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <MapPin size={11} className="text-white/45" />
-                        {selectedPerson.birthPlace}
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    disabled={isUploadingPhoto}
-                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-white/75 hover:text-[#ff4d00] transition"
-                  >
-                    <Camera size={11} />
-                    {isUploadingPhoto
-                      ? 'Uploading photo...'
-                      : selectedPhotoUrl
-                      ? 'Change 3D Card Photo'
-                      : 'Add 3D Card Photo'}
-                  </button>
+                {/* Segmented Pill Tabs: Overview | Records | Stories */}
+                <div
+                  className={`mt-4 w-full grid grid-cols-3 p-1 rounded-full border ${
+                    isDarkGlass ? 'bg-black/25 border-white/10' : 'bg-slate-200/65 border-white'
+                  }`}
+                >
+                  {(['overview', 'records', 'stories'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setInfoTab(tab)}
+                      className={`py-1.5 rounded-full text-xs font-extrabold transition ${
+                        infoTab === tab
+                          ? isDarkGlass
+                            ? 'bg-white text-slate-900 shadow'
+                            : 'bg-white text-slate-900 shadow'
+                          : isDarkGlass
+                          ? 'text-white/70 hover:text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab === 'overview'
+                        ? 'Overview'
+                        : tab === 'records'
+                        ? `Records (${recordCount})`
+                        : `Stories (${narrativeStories.length})`}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center shrink-0"
+              {/* Scrollable Card Body */}
+              <div
+                ref={cardScrollRef}
+                className="px-5 pb-5 max-h-[52vh] overflow-y-auto space-y-4 custom-scrollbar"
               >
-                <X size={14} />
-              </button>
-            </div>
-
-            {/* Sub-Tabs */}
-            <div className="px-4 pt-2.5 pb-2 border-b border-white/10 flex items-center gap-1.5 shrink-0">
-              {(['overview', 'records', 'stories'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setInfoTab(tab)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                    infoTab === tab
-                      ? 'bg-[#ff4d00] text-white shadow-md'
-                      : 'bg-white/[0.08] text-white/65 hover:bg-white/15 hover:text-white'
-                  }`}
-                >
-                  {tab === 'overview'
-                    ? 'Overview'
-                    : tab === 'records'
-                    ? `Records (${recordCount})`
-                    : `Stories (${narrativeStories.length})`}
-                </button>
-              ))}
-            </div>
-
-            {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
-              {infoTab === 'overview' && (
-                <>
-                  <div className="space-y-1.5">
-                    {selectedPerson.bio && (
-                      <p className="text-xs text-white/90 leading-relaxed">{selectedPerson.bio}</p>
-                    )}
-                    <p className="text-[11px] text-white/80 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2 font-medium">
-                      ✨ {getEraFact(selectedPerson.birthYear)}
-                    </p>
-                  </div>
-
-                  {activeFacts.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
-                        <Star size={10} className="text-[#ff4d00]" /> Known Facts
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {activeFacts.map((fact, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/12 text-[11px] font-semibold text-white/90"
-                          >
-                            {fact}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="pt-2 border-t border-white/10 space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
-                      Immediate Family
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedPerson.parentIds.map((pid) =>
-                        peopleMap[pid] ? (
-                          <button
-                            key={pid}
-                            type="button"
-                            onClick={() => setSelectedId(pid)}
-                            className="px-2.5 py-1 rounded-full bg-[#e5b567]/15 border border-[#e5b567]/35 text-[#f3d39c] text-[10px] font-bold hover:bg-[#e5b567]/25 transition"
-                          >
-                            ↑ {peopleMap[pid].name}
-                          </button>
-                        ) : null
-                      )}
-                      {selectedPerson.spouseIds.map((sid) =>
-                        peopleMap[sid] ? (
-                          <button
-                            key={sid}
-                            type="button"
-                            onClick={() => setSelectedId(sid)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#e07a5f]/15 border border-[#e07a5f]/35 text-orange-200 text-[10px] font-bold hover:bg-[#e07a5f]/25 transition"
-                          >
-                            <Heart size={9} fill="currentColor" /> {peopleMap[sid].name}
-                          </button>
-                        ) : null
-                      )}
-                      {selectedPerson.childIds.map((cid) =>
-                        peopleMap[cid] ? (
-                          <button
-                            key={cid}
-                            type="button"
-                            onClick={() => setSelectedId(cid)}
-                            className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-white/85 text-[10px] font-bold hover:bg-white/20 transition"
-                          >
-                            ↓ {peopleMap[cid].name}
-                          </button>
-                        ) : null
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {infoTab === 'records' && (
-                <div className="space-y-3.5">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
-                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/45">
-                        Birth
-                      </p>
-                      <p className="text-xs font-bold text-white mt-0.5">
-                        {selectedPerson.birthYear || 'Unknown'}
-                      </p>
-                      {selectedPerson.birthPlace && (
-                        <p className="text-[10px] text-white/60 truncate">
-                          {selectedPerson.birthPlace}
+                {infoTab === 'overview' && (
+                  <>
+                    {/* Bio & Era Fact */}
+                    <div className="text-center space-y-2">
+                      {focusPerson.bio && (
+                        <p className="text-xs sm:text-sm font-medium leading-relaxed opacity-90">
+                          {focusPerson.bio}
                         </p>
                       )}
+                      {activeFacts.length > 0 && (
+                        <div className="flex flex-wrap justify-center gap-1.5">
+                          {activeFacts.map((fact, idx) => (
+                            <span
+                              key={idx}
+                              className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${glassSub}`}
+                            >
+                              {fact}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <p className={`text-[11px] font-medium px-3 py-2 rounded-2xl border ${glassSub}`}>
+                        ✨ {getEraFact(focusPerson.birthYear)}
+                      </p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
-                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/45">
-                        Generation
-                      </p>
-                      <p className="text-xs font-bold text-white mt-0.5">
-                        Generation {selectedPerson.generation + 1}
-                      </p>
-                      <p className="text-[10px] text-white/60">
-                        {selectedPerson.deathYear ? `Passed ${selectedPerson.deathYear}` : 'Living / Unlisted'}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
-                      <Clock size={10} className="text-[#ff4d00]" /> Life Events & Residences
-                    </p>
-                    {selectedPerson.events && selectedPerson.events.length > 0 ? (
-                      <div className="space-y-1.5">
-                        {selectedPerson.events.map((ev, idx) => (
-                          <div
-                            key={idx}
-                            className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs flex items-start justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <span className="font-bold text-white">{ev.type}</span>
-                              {ev.detail && <span className="text-white/75"> — {ev.detail}</span>}
-                              {ev.place && (
-                                <p className="text-[11px] text-white/55 truncate mt-0.5">
-                                  {ev.place}
-                                </p>
+                    {/* 4-Way Swipe & Tap Navigation Grid (Parents, Children, Siblings, Spouse) */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {/* UP: Parents */}
+                      <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                          <ChevronUp size={11} className="text-[#ff4d00]" /> Swipe Up: Parents
+                        </p>
+                        {parents.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {parents.map((par) => (
+                              <button
+                                key={par.id}
+                                type="button"
+                                onClick={() => navigateToPerson(par.id, `↑ ${par.name}`)}
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold truncate max-w-full transition ${glassPill}`}
+                              >
+                                {par.name.split(' ')[0]}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className={`text-[11px] italic ${subtleText}`}>None listed</p>
+                        )}
+                      </div>
+
+                      {/* DOWN: Children */}
+                      <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                          <ChevronDown size={11} className="text-[#ff4d00]" /> Swipe Down: Children
+                        </p>
+                        {children.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {children.map((ch) => (
+                              <button
+                                key={ch.id}
+                                type="button"
+                                onClick={() => navigateToPerson(ch.id, `↓ ${ch.name}`)}
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold truncate max-w-full transition ${glassPill}`}
+                              >
+                                {ch.name.split(' ')[0]}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className={`text-[11px] italic ${subtleText}`}>None listed</p>
+                        )}
+                      </div>
+
+                      {/* LEFT: Siblings */}
+                      <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                          <ChevronLeft size={11} className="text-[#ff4d00]" /> Swipe Left: Siblings
+                        </p>
+                        {siblings.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {siblings.slice(0, 3).map((sib) => (
+                              <button
+                                key={sib.id}
+                                type="button"
+                                onClick={() => navigateToPerson(sib.id, `← ${sib.name}`)}
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold truncate max-w-full transition ${glassPill}`}
+                              >
+                                {sib.name.split(' ')[0]}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className={`text-[11px] italic ${subtleText}`}>None listed</p>
+                        )}
+                      </div>
+
+                      {/* RIGHT: Spouse */}
+                      <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${mutedText}`}>
+                          <ChevronRight size={11} className="text-[#ff4d00]" /> Swipe Right: Spouse
+                        </p>
+                        {spouses.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {spouses.map((sp) => (
+                              <button
+                                key={sp.id}
+                                type="button"
+                                onClick={() => navigateToPerson(sp.id, `→ ${sp.name}`)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold truncate max-w-full transition ${glassPill}`}
+                              >
+                                <Heart size={9} fill="currentColor" className="text-[#ff4d00]" />
+                                {sp.name.split(' ')[0]}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className={`text-[11px] italic ${subtleText}`}>None listed</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Quick Action Footer Buttons */}
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setInfoTab('records')}
+                        className={`py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${glassPill}`}
+                      >
+                        <FileText size={13} className="text-[#ff4d00]" /> View Records
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        className={`py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${glassPill}`}
+                      >
+                        <Camera size={13} className="text-[#ff4d00]" /> {focusPhotoUrl ? 'Change Photo' : 'Add Photo'}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {infoTab === 'records' && (
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className={`p-3 rounded-2xl border ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                          Birth
+                        </p>
+                        <p className="text-sm font-black mt-0.5">
+                          {focusPerson.birthYear || 'Unknown'}
+                        </p>
+                        {focusPerson.birthPlace && (
+                          <p className={`text-[11px] truncate ${mutedText}`}>
+                            {focusPerson.birthPlace}
+                          </p>
+                        )}
+                      </div>
+                      <div className={`p-3 rounded-2xl border ${glassSub}`}>
+                        <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                          Generation
+                        </p>
+                        <p className="text-sm font-black mt-0.5">
+                          Generation {focusPerson.generation + 1}
+                        </p>
+                        <p className={`text-[11px] ${mutedText}`}>
+                          {focusPerson.deathYear ? `Passed ${focusPerson.deathYear}` : 'Living / Unlisted'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
+                        <Clock size={11} className="text-[#ff4d00]" /> Life Events & Residences
+                      </p>
+                      {focusPerson.events && focusPerson.events.length > 0 ? (
+                        <div className="space-y-1.5">
+                          {focusPerson.events.map((ev, idx) => (
+                            <div
+                              key={idx}
+                              className={`px-3.5 py-2.5 rounded-2xl border text-xs flex items-start justify-between gap-2 ${glassSub}`}
+                            >
+                              <div className="min-w-0">
+                                <span className="font-extrabold">{ev.type}</span>
+                                {ev.detail && <span className={mutedText}> — {ev.detail}</span>}
+                                {ev.place && (
+                                  <p className={`text-[11px] truncate mt-0.5 ${mutedText}`}>
+                                    {ev.place}
+                                  </p>
+                                )}
+                              </div>
+                              {ev.date && (
+                                <span className="text-[11px] font-extrabold text-[#ff4d00] shrink-0">
+                                  {ev.date}
+                                </span>
                               )}
                             </div>
-                            {ev.date && (
-                              <span className="text-[10px] font-bold text-[#ff4d00] shrink-0">
-                                {ev.date}
-                              </span>
-                            )}
+                          ))}
+                        </div>
+                      ) : (
+                        <p className={`text-xs italic ${subtleText}`}>No life events listed in file.</p>
+                      )}
+                    </div>
+
+                    {focusPerson.notes && focusPerson.notes.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
+                          <FileText size={11} className="text-[#ff4d00]" /> Archive Notes
+                        </p>
+                        {focusPerson.notes.map((note, idx) => (
+                          <p
+                            key={idx}
+                            className={`text-xs leading-relaxed whitespace-pre-wrap rounded-2xl border p-3 ${glassSub}`}
+                          >
+                            {note}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
+                        Historical Sources ({focusPerson.sources?.length || 0})
+                      </p>
+                      {focusPerson.sources && focusPerson.sources.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {focusPerson.sources.map((src, idx) => (
+                            <span
+                              key={idx}
+                              className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${glassSub}`}
+                            >
+                              {src}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className={`text-xs italic ${subtleText}`}>No record citations attached yet.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {infoTab === 'stories' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
+                        <BookOpen size={11} className="text-[#ff4d00]" /> Family Stories & Quotes
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingStory((v) => !v)}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-[11px] font-bold transition ${glassPill}`}
+                      >
+                        <Plus size={11} /> {isAddingStory ? 'Cancel' : 'Add Story'}
+                      </button>
+                    </div>
+
+                    {isAddingStory && (
+                      <form onSubmit={handleAddStory} className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                        <div className="flex gap-1.5">
+                          {(['story', 'fact', 'quote'] as const).map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => setStoryType(t)}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition ${
+                                storyType === t
+                                  ? 'bg-[#ff4d00] text-white'
+                                  : isDarkGlass
+                                  ? 'bg-white/10 text-white/70'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {t}
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={storyText}
+                          onChange={(e) => setStoryText(e.target.value)}
+                          placeholder={
+                            storyType === 'fact'
+                              ? 'Add a fun fact...'
+                              : storyType === 'quote'
+                              ? 'Add a favorite quote...'
+                              : 'Share a story or memory...'
+                          }
+                          className={`w-full rounded-xl p-2.5 text-xs border focus:outline-none focus:border-[#ff4d00] resize-none ${
+                            isDarkGlass
+                              ? 'bg-black/35 border-white/15 text-white placeholder:text-white/40'
+                              : 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400'
+                          }`}
+                        />
+                        <button
+                          type="submit"
+                          disabled={!storyText.trim()}
+                          className="w-full py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                        >
+                          <Send size={12} /> Save to Card
+                        </button>
+                      </form>
+                    )}
+
+                    {narrativeStories.length === 0 ? (
+                      <p className={`text-xs italic text-center py-4 ${subtleText}`}>
+                        No stories added yet. Tap "Add Story" to preserve a memory!
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {narrativeStories.map((st) => (
+                          <div key={st.id} className={`p-3.5 rounded-2xl border space-y-1 ${glassSub}`}>
+                            <p className={`text-xs leading-relaxed ${st.type === 'quote' ? 'italic font-semibold' : ''}`}>
+                              {st.text}
+                            </p>
+                            <p className={`text-[10px] font-semibold ${subtleText}`}>
+                              — {st.author} · {st.createdAt}
+                            </p>
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <p className="text-[11px] text-white/45 italic">No life events listed in file.</p>
                     )}
                   </div>
-
-                  {selectedPerson.notes && selectedPerson.notes.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
-                        <FileText size={10} className="text-[#ff4d00]" /> Archive Notes
-                      </p>
-                      {selectedPerson.notes.map((note, idx) => (
-                        <p
-                          key={idx}
-                          className="text-xs text-white/85 leading-relaxed whitespace-pre-wrap bg-white/[0.06] border border-white/10 rounded-xl p-2.5"
-                        >
-                          {note}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
-                      Historical Sources ({selectedPerson.sources?.length || 0})
-                    </p>
-                    {selectedPerson.sources && selectedPerson.sources.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedPerson.sources.map((src, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 rounded-lg bg-white/[0.08] border border-white/12 text-[10px] font-medium text-white/80"
-                          >
-                            {src}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-white/45 italic">No record citations attached yet.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {infoTab === 'stories' && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
-                      <BookOpen size={10} className="text-[#ff4d00]" /> Stories & Quotes
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddingStory((v) => !v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[10px] font-bold transition"
-                    >
-                      <Plus size={10} /> {isAddingStory ? 'Cancel' : 'Add Fact / Story'}
-                    </button>
-                  </div>
-
-                  {isAddingStory && (
-                    <form
-                      onSubmit={handleAddStory}
-                      className="p-3 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2"
-                    >
-                      <div className="flex gap-1.5">
-                        {(['story', 'fact', 'quote'] as const).map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            onClick={() => setStoryType(t)}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition ${
-                              storyType === t
-                                ? 'bg-[#ff4d00] text-white'
-                                : 'bg-white/10 text-white/60 hover:text-white'
-                            }`}
-                          >
-                            {t}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={storyText}
-                        onChange={(e) => setStoryText(e.target.value)}
-                        placeholder={
-                          storyType === 'fact'
-                            ? 'Add a fun fact (e.g. Served in the Air Force)...'
-                            : storyType === 'quote'
-                            ? 'Add a favorite saying or quote...'
-                            : 'Share a story or memory about them...'
-                        }
-                        className="w-full bg-black/40 border border-white/15 rounded-xl p-2.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#ff4d00] resize-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!storyText.trim()}
-                        className="w-full py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"
-                      >
-                        <Send size={12} /> Save to 3D Card
-                      </button>
-                    </form>
-                  )}
-
-                  {narrativeStories.length === 0 ? (
-                    <p className="text-[11px] text-white/45 italic">
-                      No stories added yet. Tap "Add Fact / Story" to preserve a memory!
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {narrativeStories.map((st) => (
-                        <div
-                          key={st.id}
-                          className="p-3 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1"
-                        >
-                          <p
-                            className={`text-xs leading-relaxed ${
-                              st.type === 'quote' ? 'italic text-white font-medium' : 'text-white/85'
-                            }`}
-                          >
-                            {st.text}
-                          </p>
-                          <p className="text-[10px] text-white/45 font-semibold">
-                            — {st.author} · {st.createdAt}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
-      </div>
-
-      {/* QUICK-JUMP MEMBER BAR */}
-      {!isFullscreen && (
-        <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[28px] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs flex items-center gap-2">
-              <GitBranch size={14} className="text-[#ff4d00]" /> Fly to Any 3D Glass Card
-            </h3>
-            <span className="text-[10px] font-bold text-slate-400">
-              {people.length} Relatives
-            </span>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
-            {people.map((p) => {
-              const active = p.id === selectedId;
-              const isMe = p.id === loggedInPersonId;
-              const thumb = customPhotos[p.id] || p.photoUrl;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedId(p.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
-                    active
-                      ? 'bg-[#1C1C2E] text-white shadow-md'
-                      : isMe
-                      ? 'bg-[#ff4d00]/10 text-[#ff4d00] border border-[#ff4d00]/30'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {thumb && (
-                    <img src={thumb} alt="" className="w-4 h-4 rounded-full object-cover" />
-                  )}
-                  {p.name}
-                  {isMe && <span className="text-[9px] uppercase font-black">(You)</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      </main>
     </div>
   );
 }
