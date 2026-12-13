@@ -870,7 +870,6 @@ export default function FamilyTreeTab({
     const dy = e.touches[0].clientY - touchStartRef.current.y;
     const scroller = cardScrollRef.current;
     const atTop = !scroller || scroller.scrollTop <= 0;
-    // Block native pull-to-refresh when swiping down at top of card
     if (dy > 10 && atTop && e.cancelable) {
       e.preventDefault();
     }
@@ -1030,8 +1029,12 @@ export default function FamilyTreeTab({
   const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
   const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
 
-  // Helper to render a compact 3-Gen Tree card
-  const renderTreeNodeCard = (person: TreePerson, isFeatured = false) => {
+  // Compact 3-Gen Tree card (supports compact grandparent mode & spouse cue)
+  const renderTreeNodeCard = (
+    person: TreePerson,
+    options?: { isFeatured?: boolean; isCompact?: boolean; isSpouseCard?: boolean }
+  ) => {
+    const { isFeatured = false, isCompact = false, isSpouseCard = false } = options || {};
     const photo = customPhotos[person.id] || person.photoUrl;
     const isMe = person.id === loggedInPersonId;
     const isFocused = person.id === focusPerson?.id;
@@ -1047,29 +1050,38 @@ export default function FamilyTreeTab({
           if (isFocused) {
             setViewMode('cards');
           } else {
+            // Re-center 3-Gen Tree on tapped person (shows their own parents)
             setFocusId(person.id);
           }
         }}
-        className={`relative flex flex-col items-center text-center rounded-[26px] backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] ${
-          isFeatured ? 'p-4 sm:p-5 w-full max-w-[205px]' : 'p-3.5 sm:p-4 w-full max-w-[175px]'
+        className={`relative flex flex-col items-center text-center backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] w-full ${
+          isCompact
+            ? 'rounded-[18px] p-2'
+            : isFeatured
+            ? 'rounded-[24px] p-3.5 sm:p-4'
+            : 'rounded-[22px] p-3'
         } ${
           isFocused
             ? isDarkGlass
-              ? 'bg-white/[0.14] border-[#ff4d00]/80 text-white shadow-[0_0_32px_rgba(255,77,0,0.28)]'
+              ? 'bg-white/[0.14] border-[#ff4d00]/80 text-white shadow-[0_0_28px_rgba(255,77,0,0.28)]'
               : 'bg-white/85 border-[#ff4d00] text-slate-900 shadow-[0_12px_32px_rgba(255,77,0,0.18)]'
             : `${glassCard} hover:scale-[1.02]`
         }`}
       >
         {isMe && (
-          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase tracking-wider shadow">
+          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase tracking-wider shadow">
             YOU
           </span>
         )}
 
         <div
           className={`${
-            isFeatured ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-14 h-14 sm:w-16 sm:h-16'
-          } rounded-full overflow-hidden mb-2.5 flex items-center justify-center font-black text-lg shrink-0 ${
+            isCompact
+              ? 'w-9 h-9 text-xs mb-1.5'
+              : isFeatured
+              ? 'w-14 h-14 sm:w-16 sm:h-16 text-base mb-2'
+              : 'w-12 h-12 text-sm mb-2'
+          } rounded-full overflow-hidden flex items-center justify-center font-black shrink-0 ${
             isFocused
               ? isDarkGlass
                 ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/20 text-white'
@@ -1086,26 +1098,39 @@ export default function FamilyTreeTab({
           )}
         </div>
 
-        <p className="text-xs sm:text-sm font-black tracking-tight leading-tight line-clamp-2">
+        <p
+          className={`${
+            isCompact ? 'text-[10px]' : 'text-xs sm:text-sm'
+          } font-black tracking-tight leading-tight line-clamp-2`}
+        >
           {person.name}
         </p>
 
-        {/* Relationship Badge from Logged-In User */}
-        {relLabel && !isMe && (
+        {relLabel && !isMe && !isCompact && (
           <span className="mt-1 px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[9px] font-extrabold truncate max-w-full">
             {relLabel}
           </span>
         )}
 
-        <p className={`text-[10px] sm:text-[11px] font-semibold mt-1 truncate max-w-full ${mutedText}`}>
+        <p
+          className={`${
+            isCompact ? 'text-[9px]' : 'text-[10px]'
+          } font-semibold mt-0.5 truncate max-w-full ${mutedText}`}
+        >
           {person.birthYear
             ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
             : `Gen ${person.generation + 1}`}
         </p>
 
         {isFocused && (
-          <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-[9px] font-extrabold uppercase tracking-wider opacity-85">
+          <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
             Tap for Card
+          </span>
+        )}
+
+        {isSpouseCard && person.parentIds.length > 0 && (
+          <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold uppercase tracking-wider">
+            Tap for Parents
           </span>
         )}
       </button>
@@ -1260,53 +1285,118 @@ export default function FamilyTreeTab({
       <main className="flex-1 overflow-y-auto overscroll-none px-4 pt-5 pb-44 custom-scrollbar">
         {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
         {viewMode === 'tree' && focusPerson && (
-          <div className="max-w-xl mx-auto flex flex-col items-center gap-4">
-            {/* Step Up to Earlier Generations (Never gets stuck on a dead-end parent if another branch goes further) */}
-            {nextEarlierTarget ? (
-              <button
-                type="button"
-                onClick={() => setFocusId(nextEarlierTarget.id)}
-                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs font-bold transition active:scale-95 ${glassPill}`}
-              >
-                <ChevronUp size={14} className="text-[#ff4d00]" /> View Earlier Generations
-              </button>
-            ) : (
-              <span className={`text-[10px] font-extrabold uppercase tracking-widest ${subtleText}`}>
-                Earliest Recorded Generation
-              </span>
-            )}
+          <div className="max-w-lg mx-auto flex flex-col items-center">
+            {/* Step Up to Earlier Generations */}
+            <div className="mb-4">
+              {nextEarlierTarget ? (
+                <button
+                  type="button"
+                  onClick={() => setFocusId(nextEarlierTarget.id)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs font-bold transition active:scale-95 ${glassPill}`}
+                >
+                  <ChevronUp size={14} className="text-[#ff4d00]" /> View Earlier Generations
+                </button>
+              ) : (
+                <span className={`text-[10px] font-extrabold uppercase tracking-widest ${subtleText}`}>
+                  Earliest Recorded Generation
+                </span>
+              )}
+            </div>
 
-            {/* TIER 1: GRANDPARENTS */}
-            {grandparents.length > 0 && (
-              <div className="w-full flex flex-col items-center">
-                <div className="flex flex-wrap justify-center gap-3 w-full">
-                  {grandparents.map((gp) => renderTreeNodeCard(gp))}
-                </div>
-                <div className="w-0.5 h-6 bg-gradient-to-b from-white/40 to-[#ff4d00]/70 rounded-full my-1" />
-              </div>
-            )}
-
-            {/* TIER 2: PARENTS */}
+            {/* TIERS 1 & 2: GRANDPARENTS CONNECTED DIRECTLY TO EACH PARENT */}
             {parents.length > 0 && (
               <div className="w-full flex flex-col items-center">
-                <div className="flex justify-center gap-3 w-full">
-                  {parents.map((par) => renderTreeNodeCard(par))}
+                <div
+                  className={`w-full grid gap-3 ${
+                    parents.length === 2 ? 'grid-cols-2' : 'grid-cols-1 max-w-[200px]'
+                  }`}
+                >
+                  {parents.map((par) => {
+                    const parParents = par.parentIds
+                      .map((id) => peopleMap[id])
+                      .filter(Boolean)
+                      .slice(0, 2);
+
+                    return (
+                      <div key={par.id} className="flex flex-col items-center">
+                        {/* This Parent's Own Parents (Grandparents) */}
+                        {parParents.length > 0 && (
+                          <div className="w-full flex flex-col items-center">
+                            <div
+                              className={`w-full grid gap-1.5 ${
+                                parParents.length === 2 ? 'grid-cols-2' : 'grid-cols-1 max-w-[110px]'
+                              }`}
+                            >
+                              {parParents.map((gp) =>
+                                renderTreeNodeCard(gp, { isCompact: true })
+                              )}
+                            </div>
+
+                            {/* Branch Connector: Grandparents -> This Parent */}
+                            {parParents.length === 2 ? (
+                              <div className="w-1/2 h-4 border-x-2 border-b-2 border-white/30 rounded-b-lg" />
+                            ) : null}
+                            <div className="w-0.5 h-4 bg-white/35" />
+                          </div>
+                        )}
+
+                        {/* Parent Card */}
+                        {renderTreeNodeCard(par)}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00]/80 to-white/40 rounded-full my-1" />
+
+                {/* Branch Connector: Parents -> Focused Person */}
+                {parents.length === 2 && (
+                  <div className="w-1/2 h-5 border-x-2 border-b-2 border-[#ff4d00]/75 rounded-b-xl" />
+                )}
+
+                {/* Vertical Line Landing Directly on Focused Person (left column if spouse exists, centered if solo) */}
+                <div className="w-full grid grid-cols-2 gap-3">
+                  {spouses[0] ? (
+                    <div className="flex justify-center">
+                      <div className="w-0.5 h-7 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/50" />
+                    </div>
+                  ) : (
+                    <div className="col-span-2 flex justify-center">
+                      <div className="w-0.5 h-7 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/50" />
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* TIER 3: FOCUSED PERSON + SIBLING / SPOUSE */}
+            {/* TIER 3: FOCUSED PERSON + SPOUSE (Side-by-side with Heart Link) */}
             <div className="w-full flex flex-col items-center">
-              <div className="flex flex-wrap justify-center gap-3 w-full">
-                {renderTreeNodeCard(focusPerson, true)}
-                {spouses[0] && renderTreeNodeCard(spouses[0])}
-                {!spouses[0] && siblings[0] && renderTreeNodeCard(siblings[0])}
-              </div>
+              {spouses[0] ? (
+                <div className="w-full grid grid-cols-2 gap-3 relative items-stretch">
+                  {/* Horizontal Marriage Line + Heart between Spouses */}
+                  <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow-lg ring-4 ring-black/30">
+                      <Heart size={12} fill="currentColor" />
+                    </div>
+                  </div>
 
-              {siblings.length > (spouses[0] ? 0 : 1) && (
-                <div className="flex flex-wrap justify-center gap-1.5 mt-3">
-                  {siblings.slice(spouses[0] ? 0 : 1).map((sib) => (
+                  {/* Left: Focused Person (directly under their parents' line) */}
+                  <div className="flex">{renderTreeNodeCard(focusPerson, { isFeatured: true })}</div>
+
+                  {/* Right: Spouse (tap to switch tree to their own parents) */}
+                  <div className="flex">{renderTreeNodeCard(spouses[0], { isSpouseCard: true })}</div>
+                </div>
+              ) : (
+                <div className="w-full max-w-[215px]">
+                  {renderTreeNodeCard(focusPerson, { isFeatured: true })}
+                </div>
+              )}
+
+              {/* Siblings Quick-Switch Pills */}
+              {siblings.length > 0 && (
+                <div className="flex flex-wrap justify-center items-center gap-1.5 mt-4">
+                  <span className={`text-[10px] font-bold uppercase tracking-wider mr-1 ${subtleText}`}>
+                    Siblings:
+                  </span>
+                  {siblings.map((sib) => (
                     <button
                       key={sib.id}
                       type="button"
@@ -1322,7 +1412,7 @@ export default function FamilyTreeTab({
 
             {/* Step Down to Children */}
             {children.length > 0 && (
-              <div className="flex flex-col items-center mt-1">
+              <div className="flex flex-col items-center mt-2">
                 <div className="w-0.5 h-5 bg-gradient-to-b from-[#ff4d00]/60 to-transparent rounded-full mb-1" />
                 <button
                   type="button"
@@ -1338,7 +1428,7 @@ export default function FamilyTreeTab({
               href={ancestryTreeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`mt-2 inline-flex items-center gap-1 text-[11px] font-bold transition ${mutedText} hover:text-[#ff4d00]`}
+              className={`mt-4 inline-flex items-center gap-1 text-[11px] font-bold transition ${mutedText} hover:text-[#ff4d00]`}
             >
               Open Full Ancestry Tree <ExternalLink size={11} />
             </a>
