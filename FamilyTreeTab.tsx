@@ -8,7 +8,6 @@ import {
   Calendar,
   ExternalLink,
   RotateCcw,
-  Award,
   Heart,
   Maximize2,
   Minimize2,
@@ -22,6 +21,7 @@ import {
   FileText,
   ZoomIn,
   ZoomOut,
+  Users,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -51,7 +51,7 @@ export interface TreePerson {
   birthYear?: string;
   deathYear?: string;
   birthPlace?: string;
-  generation: number; // 0 = oldest (roots), higher = younger (canopy)
+  generation: number; // 0 = oldest (top), higher = younger (bottom)
   parentIds: string[];
   spouseIds: string[];
   childIds: string[];
@@ -498,8 +498,8 @@ function getEraFact(yearStr?: string): string {
   return 'Born in the Digital Generation — smartphones, streaming, and building the future.';
 }
 
-const CARD_W = 148;
-const CARD_H = 192;
+const CARD_W = 204;
+const CARD_H = 88;
 
 export default function FamilyTreeTab({
   supabase,
@@ -509,23 +509,22 @@ export default function FamilyTreeTab({
   const [people, setPeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
   const [isCustomTree, setIsCustomTree] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>('I1');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Pan & Zoom camera state for smooth linear navigation
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.88 });
+  // Pan & Zoom state
+  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.9 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, tx: 0, ty: 0, moved: false });
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const bokehCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Interactive Story / Fact Composer State
+  // Story / Fact Composer State
   const [isAddingStory, setIsAddingStory] = useState(false);
   const [storyType, setStoryType] = useState<'story' | 'fact' | 'quote'>('story');
   const [storyText, setStoryText] = useState('');
   const [customStories, setCustomStories] = useState<Record<string, FamilyStory[]>>({});
 
-  // Portrait Photo Upload State
+  // Portrait Upload State
   const [customPhotos, setCustomPhotos] = useState<Record<string, string>>({});
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -551,7 +550,6 @@ export default function FamilyTreeTab({
         const parsed = parseGedcom(text);
         if (parsed.length > 0) {
           setPeople(parsed);
-          setSelectedId(parsed[0].id);
           setIsCustomTree(true);
         }
       } catch (err) {
@@ -562,7 +560,7 @@ export default function FamilyTreeTab({
     loadTreeFromBackend();
   }, [supabase]);
 
-  // Load saved family stories & ancestor portraits from Supabase
+  // Load saved family stories & portraits from Supabase
   useEffect(() => {
     if (!supabase) return;
 
@@ -602,93 +600,16 @@ export default function FamilyTreeTab({
       });
   }, [supabase]);
 
-  // Escape key exits fullscreen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
+      if (e.key === 'Escape') {
+        if (selectedId) setSelectedId(null);
+        else if (isFullscreen) setIsFullscreen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isFullscreen]);
-
-  // Ambient Golden Bokeh & Stardust Canvas Background
-  useEffect(() => {
-    const canvas = bokehCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animId = 0;
-    const resize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      canvas.width = parent.clientWidth;
-      canvas.height = parent.clientHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const orbs = Array.from({ length: 42 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 8 + Math.random() * 28,
-      vx: (Math.random() - 0.5) * 0.00018,
-      vy: -0.00008 - Math.random() * 0.00015,
-      alpha: 0.08 + Math.random() * 0.28,
-      warm: Math.random() > 0.25,
-    }));
-
-    const sparkles = Array.from({ length: 75 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 0.7 + Math.random() * 1.6,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.015 + Math.random() * 0.025,
-    }));
-
-    const render = () => {
-      animId = requestAnimationFrame(render);
-      const { width, height } = canvas;
-      ctx.clearRect(0, 0, width, height);
-
-      // Floating warm bokeh orbs
-      for (const o of orbs) {
-        o.x = (o.x + o.vx + 1) % 1;
-        o.y = (o.y + o.vy + 1) % 1;
-        const px = o.x * width;
-        const py = o.y * height;
-        const grad = ctx.createRadialGradient(px, py, 0, px, py, o.r);
-        if (o.warm) {
-          grad.addColorStop(0, `rgba(255, 224, 150, ${o.alpha})`);
-          grad.addColorStop(0.55, `rgba(218, 165, 80, ${o.alpha * 0.45})`);
-          grad.addColorStop(1, 'rgba(218, 165, 80, 0)');
-        } else {
-          grad.addColorStop(0, `rgba(255, 245, 220, ${o.alpha * 0.9})`);
-          grad.addColorStop(1, 'rgba(255, 245, 220, 0)');
-        }
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(px, py, o.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Twinkling stardust
-      for (const s of sparkles) {
-        s.phase += s.speed;
-        const a = 0.2 + 0.65 * (0.5 + 0.5 * Math.sin(s.phase));
-        ctx.fillStyle = `rgba(254, 240, 199, ${a})`;
-        ctx.beginPath();
-        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-    render();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-    };
-  }, [isFullscreen]);
+  }, [isFullscreen, selectedId]);
 
   const peopleMap = useMemo(() => {
     const map: Record<string, TreePerson> = {};
@@ -733,7 +654,7 @@ export default function FamilyTreeTab({
     return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
   }, [selectedId, peopleMap]);
 
-  // Linear Tree Layout: oldest generation at bottom (roots), branching cleanly upward
+  // Clean Top-Down Pedigree Layout (Oldest at top, younger generations below)
   const { nodePositions, genRows, stageSize } = useMemo(() => {
     const byGen: Record<number, TreePerson[]> = {};
     people.forEach((p) => {
@@ -745,13 +666,12 @@ export default function FamilyTreeTab({
       .map(Number)
       .sort((a, b) => a - b);
 
-    const ROW_GAP = 275;
-    const UNIT_GAP = 86;
-    const SPOUSE_GAP = 22;
-    const PAD_X = 220;
-    const PAD_Y = 170;
+    const ROW_GAP = 165;
+    const UNIT_GAP = 56;
+    const SPOUSE_GAP = 28;
+    const PAD_X = 180;
+    const PAD_Y = 110;
 
-    // Group each generation into spouse pairs or singles
     const genUnits: Record<number, TreePerson[][]> = {};
     let maxRowWidth = 960;
 
@@ -784,14 +704,13 @@ export default function FamilyTreeTab({
       if (rowW + PAD_X * 2 > maxRowWidth) maxRowWidth = rowW + PAD_X * 2;
     });
 
-    const totalHeight = Math.max(720, (gens.length - 1) * ROW_GAP + CARD_H + PAD_Y * 2);
+    const totalHeight = Math.max(580, (gens.length - 1) * ROW_GAP + CARD_H + PAD_Y * 2);
     const coords: Record<string, { x: number; y: number }> = {};
     const rows: { gen: number; y: number; label: string }[] = [];
 
     gens.forEach((g, gIdx) => {
       const units = genUnits[g];
-      // Roots (gen 0) near the bottom, younger generations branching upward like a real tree
-      const y = totalHeight - PAD_Y - CARD_H / 2 - gIdx * ROW_GAP;
+      const y = PAD_Y + CARD_H / 2 + gIdx * ROW_GAP;
 
       const rowW = units.reduce(
         (acc, u, idx) =>
@@ -821,7 +740,7 @@ export default function FamilyTreeTab({
       rows.push({
         gen: g,
         y,
-        label: era ? `Gen ${g + 1} • ${era}` : `Generation ${g + 1}`,
+        label: era ? `Gen ${g + 1} · ${era}` : `Gen ${g + 1}`,
       });
     });
 
@@ -832,7 +751,6 @@ export default function FamilyTreeTab({
     };
   }, [people, peopleMap]);
 
-  // Smoothly center viewport on a specific person or the whole tree
   const focusOnPerson = (personId: string | null, nextScale?: number) => {
     const vp = viewportRef.current;
     if (!vp) return;
@@ -841,38 +759,34 @@ export default function FamilyTreeTab({
 
     if (personId && nodePositions[personId]) {
       const pos = nodePositions[personId];
-      const scale = nextScale ?? Math.max(0.82, Math.min(1.05, transform.scale));
-      // Offset slightly left on desktop when drawer is open so the portrait stays visible
-      const drawerOffsetX = vw >= 640 ? -150 : 0;
-      const drawerOffsetY = vw < 640 ? -70 : 0;
+      const scale = nextScale ?? Math.max(0.85, Math.min(1.05, transform.scale));
+      const drawerOffsetX = vw >= 640 ? -140 : 0;
       setTransform({
         x: vw / 2 - pos.x * scale + drawerOffsetX,
-        y: vh / 2 - pos.y * scale + drawerOffsetY,
+        y: vh / 2 - pos.y * scale,
         scale,
       });
     } else {
       const fitScale = Math.min(
         0.95,
-        Math.max(0.45, Math.min((vw - 40) / stageSize.width, (vh - 40) / stageSize.height))
+        Math.max(0.48, Math.min((vw - 48) / stageSize.width, (vh - 48) / stageSize.height))
       );
       setTransform({
         x: (vw - stageSize.width * fitScale) / 2,
-        y: (vh - stageSize.height * fitScale) / 2,
+        y: Math.max(24, (vh - stageSize.height * fitScale) / 2),
         scale: fitScale,
       });
     }
   };
 
-  // Auto-center when tree loads or fullscreen toggles
   useEffect(() => {
     const t = setTimeout(() => {
-      focusOnPerson(selectedId, isFullscreen ? 0.92 : 0.72);
+      focusOnPerson(selectedId);
     }, 60);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stageSize.width, stageSize.height, isFullscreen]);
 
-  // Pointer Panning
   const handlePointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input, textarea, form, a')) return;
     setIsDragging(true);
@@ -897,9 +811,7 @@ export default function FamilyTreeTab({
     }));
   };
 
-  const handlePointerUp = () => {
-    setIsDragging(false);
-  };
+  const handlePointerUp = () => setIsDragging(false);
 
   const handleWheel = (e: React.WheelEvent) => {
     const vp = viewportRef.current;
@@ -910,7 +822,7 @@ export default function FamilyTreeTab({
     const delta = e.deltaY < 0 ? 1.09 : 0.92;
 
     setTransform((prev) => {
-      const nextScale = Math.max(0.35, Math.min(1.65, prev.scale * delta));
+      const nextScale = Math.max(0.35, Math.min(1.6, prev.scale * delta));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -926,7 +838,7 @@ export default function FamilyTreeTab({
     const cx = vp.clientWidth / 2;
     const cy = vp.clientHeight / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.35, Math.min(1.65, prev.scale * factor));
+      const nextScale = Math.max(0.35, Math.min(1.6, prev.scale * factor));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -936,9 +848,8 @@ export default function FamilyTreeTab({
     });
   };
 
-  const selectAndFocus = (id: string, openFull = false) => {
+  const selectAndFocus = (id: string) => {
     setSelectedId(id);
-    if (openFull) setIsFullscreen(true);
     setTimeout(() => focusOnPerson(id), 40);
   };
 
@@ -1043,9 +954,9 @@ export default function FamilyTreeTab({
 
   const narrativeStories = activeStories.filter((s) => s.type !== 'fact');
 
-  // Precompute golden branch SVG paths
+  // Smooth top-down connector paths
   const { parentPaths, spouseLinks } = useMemo(() => {
-    const pPaths: { id: string; d: string; highlight: 'gold' | 'cyan' | 'dim' }[] = [];
+    const pPaths: { id: string; d: string; highlight: 'anc' | 'desc' | 'dim' }[] = [];
     const sLinks: { id: string; x1: number; y1: number; x2: number; y2: number; active: boolean }[] = [];
     const seenSpouses = new Set<string>();
 
@@ -1053,7 +964,6 @@ export default function FamilyTreeTab({
       const childPos = nodePositions[p.id];
       if (!childPos) return;
 
-      // Spouse golden heart links
       p.spouseIds.forEach((sid) => {
         const key = [p.id, sid].sort().join('-');
         if (seenSpouses.has(key) || !nodePositions[sid]) return;
@@ -1073,28 +983,27 @@ export default function FamilyTreeTab({
         });
       });
 
-      // Parent -> Child flowing golden tree vines
       p.parentIds.forEach((pid) => {
         const parentPos = nodePositions[pid];
         if (!parentPos) return;
 
-        const isGold =
+        const isAnc =
           (p.id === selectedId && ancestorIds.has(pid)) ||
           (ancestorIds.has(p.id) && ancestorIds.has(pid));
-        const isCyan =
+        const isDesc =
           (pid === selectedId && descendantIds.has(p.id)) ||
           (descendantIds.has(pid) && descendantIds.has(p.id));
 
         const x1 = parentPos.x;
-        const y1 = parentPos.y - CARD_H / 2 + 8;
+        const y1 = parentPos.y + CARD_H / 2;
         const x2 = childPos.x;
-        const y2 = childPos.y + CARD_H / 2 - 8;
+        const y2 = childPos.y - CARD_H / 2;
         const midY = (y1 + y2) / 2;
 
         pPaths.push({
           id: `${pid}-${p.id}`,
           d: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`,
-          highlight: isGold ? 'gold' : isCyan ? 'cyan' : 'dim',
+          highlight: isAnc ? 'anc' : isDesc ? 'desc' : 'dim',
         });
       });
     });
@@ -1104,42 +1013,61 @@ export default function FamilyTreeTab({
 
   return (
     <div className="animate-in fade-in duration-500 max-w-5xl mx-auto relative z-10 space-y-5">
-      {/* Compact Header Card (Hidden in Fullscreen) */}
+      {/* BENTO HEADER ROW (Matches Millerites Hub) */}
       {!isFullscreen && (
-        <div className="bg-[#070B18] border border-amber-400/20 text-white rounded-[32px] p-5 sm:p-7 shadow-2xl relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-56 h-56 bg-amber-400/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
-            <div>
-              <span className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
-                <Sparkles size={11} /> Golden Legacy Tree
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="md:col-span-8 bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[32px] p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-48 h-48 bg-gradient-to-br from-amber-200/40 to-orange-300/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 relative z-10">
+              <span className="inline-flex items-center gap-1.5 bg-slate-900/5 border border-slate-900/10 text-slate-700 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-1.5 rounded-full">
+                <GitBranch size={12} className="text-[#ff4d00]" /> Family Archive
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-2">
-                Millerites <span className="text-amber-400">Roots</span>
-              </h1>
-              <p className="text-xs text-white/60 mt-1">
-                {isCustomTree
-                  ? `Exploring ${people.length} relatives across ${genRows.length} generations.`
-                  : `Previewing ${people.length} Millerite portraits across ${genRows.length} generations.`}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsFullscreen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#D4AF37] to-[#F3D27A] hover:brightness-110 text-[#141210] text-xs font-black uppercase tracking-wider transition active:scale-95 shadow-lg shadow-amber-500/20"
-              >
-                <Maximize2 size={14} /> Fullscreen
-              </button>
               <a
                 href={ancestryTreeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200/80 px-3 py-1 rounded-full transition-colors"
               >
-                Ancestry <ExternalLink size={13} />
+                Open Ancestry <ExternalLink size={11} />
               </a>
             </div>
+            <div className="relative z-10">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 mb-1.5">
+                Millerites Roots
+              </h1>
+              <p className="text-slate-500 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
+                Explore generations, tap any family member to read their timeline and stories, or upload portraits directly to their card.
+              </p>
+            </div>
+          </div>
+
+          {/* Dark Slate Summary Card (Matches Family Pulse Card) */}
+          <div className="md:col-span-4 bg-[#1C1C2E] text-white shadow-[0_12px_35px_rgba(28,28,46,0.18)] rounded-[32px] p-6 flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-amber-400/15 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+                {isCustomTree ? 'Live Ancestry Sync' : 'Family Preview'}
+              </span>
+              <Users size={15} className="text-white/50" />
+            </div>
+
+            <div className="my-4">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-black tracking-tight">{people.length}</span>
+                <span className="text-xs text-white/60 font-medium">Family Members</span>
+              </div>
+              <p className="text-[11px] text-white/55 font-medium mt-1">
+                Spanning {genRows.length} generations
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(true)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-md shadow-orange-500/20"
+            >
+              <Maximize2 size={13} /> Open Fullscreen Tree
+            </button>
           </div>
         </div>
       )}
@@ -1153,7 +1081,7 @@ export default function FamilyTreeTab({
         onChange={handlePortraitUpload}
       />
 
-      {/* IMMERSIVE GOLDEN BRANCH TREE VIEWPORT */}
+      {/* INTERACTIVE LINEAR FAMILY TREE CANVAS */}
       <div
         ref={viewportRef}
         onPointerDown={handlePointerDown}
@@ -1163,70 +1091,45 @@ export default function FamilyTreeTab({
         onWheel={handleWheel}
         className={
           isFullscreen
-            ? 'fixed inset-0 z-50 overflow-hidden select-none touch-none'
-            : 'relative h-[500px] sm:h-[580px] rounded-[32px] overflow-hidden border border-amber-400/20 shadow-2xl select-none touch-none'
+            ? 'fixed inset-0 z-50 overflow-hidden select-none touch-none bg-[#F5F5F7]'
+            : 'relative h-[500px] sm:h-[580px] rounded-[32px] overflow-hidden border border-white bg-[#F8F9FB] shadow-[0_8px_30px_rgb(0,0,0,0.05)] select-none touch-none'
         }
         style={{
-          background:
-            'radial-gradient(ellipse at 50% 85%, #161d36 0%, #090d1e 50%, #03050d 100%)',
+          backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
           cursor: isDragging ? 'grabbing' : 'grab',
         }}
       >
-        {/* Live Floating Golden Bokeh & Stardust Canvas */}
-        <canvas
-          ref={bokehCanvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none"
-        />
-
-        {/* Pan & Zoom Transform Stage */}
+        {/* Pan & Zoom Stage */}
         <div
           style={{
             width: stageSize.width,
             height: stageSize.height,
             transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
             transformOrigin: '0 0',
-            transition: isDragging ? 'none' : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: isDragging ? 'none' : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
           className="relative will-change-transform"
         >
-          {/* Subtle Generation Tier Labels on the Left */}
+          {/* Generation Row Labels */}
           {genRows.map((row) => (
             <div
               key={row.gen}
-              style={{ top: row.y - 14, left: 28 }}
-              className="absolute flex items-center gap-2 pointer-events-none"
+              style={{ top: row.y - 12, left: 24 }}
+              className="absolute pointer-events-none"
             >
-              <span className="px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/25 text-amber-200/80 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
+              <span className="px-3 py-1 rounded-full bg-white/90 border border-slate-200/80 text-slate-500 text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
                 {row.label}
               </span>
             </div>
           ))}
 
-          {/* Glowing Golden Tree Branches SVG */}
+          {/* Clean Relationship Connector Lines */}
           <svg
             width={stageSize.width}
             height={stageSize.height}
             className="absolute inset-0 pointer-events-none overflow-visible"
           >
-            <defs>
-              <filter id="gold-glow" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="4" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-              <linearGradient id="vine-gold" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stopColor="#FDE68A" />
-                <stop offset="50%" stopColor="#F59E0B" />
-                <stop offset="100%" stopColor="#FEF3C7" />
-              </linearGradient>
-              <linearGradient id="vine-cyan" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stopColor="#67E8F9" />
-                <stop offset="100%" stopColor="#22D3EE" />
-              </linearGradient>
-            </defs>
-
             {/* Spouse Links */}
             {spouseLinks.map((s) => (
               <line
@@ -1235,51 +1138,32 @@ export default function FamilyTreeTab({
                 y1={s.y1}
                 x2={s.x2}
                 y2={s.y2}
-                stroke={s.active ? '#F472B6' : 'rgba(251, 191, 36, 0.45)'}
-                strokeWidth={s.active ? 3 : 2}
-                strokeDasharray={s.active ? undefined : '5 5'}
-                filter={s.active ? 'url(#gold-glow)' : undefined}
+                stroke={s.active ? '#ff4d00' : '#cbd5e1'}
+                strokeWidth={s.active ? 2.5 : 2}
+                strokeDasharray={s.active ? undefined : '4 4'}
               />
             ))}
 
-            {/* Parent -> Child Glowing Branches */}
-            {parentPaths.map((path) => {
-              const stroke =
-                path.highlight === 'gold'
-                  ? 'url(#vine-gold)'
-                  : path.highlight === 'cyan'
-                  ? 'url(#vine-cyan)'
-                  : 'rgba(251, 191, 36, 0.35)';
-              const width = path.highlight === 'dim' ? 2 : 3.5;
-
-              return (
-                <g key={path.id}>
-                  <path
-                    d={path.d}
-                    fill="none"
-                    stroke={stroke}
-                    strokeWidth={width}
-                    strokeLinecap="round"
-                    filter="url(#gold-glow)"
-                  />
-                  {/* Soft stardust shimmer dots along highlighted branches */}
-                  {path.highlight !== 'dim' && (
-                    <path
-                      d={path.d}
-                      fill="none"
-                      stroke="#FFFBEB"
-                      strokeWidth={1.5}
-                      strokeDasharray="2 14"
-                      strokeLinecap="round"
-                      opacity={0.85}
-                    />
-                  )}
-                </g>
-              );
-            })}
+            {/* Parent -> Child Curves */}
+            {parentPaths.map((path) => (
+              <path
+                key={path.id}
+                d={path.d}
+                fill="none"
+                stroke={
+                  path.highlight === 'anc'
+                    ? '#ff4d00'
+                    : path.highlight === 'desc'
+                    ? '#1C1C2E'
+                    : '#cbd5e1'
+                }
+                strokeWidth={path.highlight === 'dim' ? 1.8 : 2.8}
+                strokeLinecap="round"
+              />
+            ))}
           </svg>
 
-          {/* Ornate Gold-Framed Portrait Cards */}
+          {/* Clean Apple-Glass Family Member Cards */}
           {people.map((p) => {
             const pos = nodePositions[p.id];
             if (!pos) return null;
@@ -1290,15 +1174,15 @@ export default function FamilyTreeTab({
             const isDesc = descendantIds.has(p.id);
             const isSpouse = spouseIds.has(p.id);
 
-            const frameRing = isSelected
-              ? 'border-[#FFE082] shadow-[0_0_32px_rgba(251,191,36,0.65)] scale-[1.06] z-20'
+            const cardStateClass = isSelected
+              ? 'bg-[#1C1C2E] text-white border-[#1C1C2E] ring-4 ring-[#ff4d00]/25 shadow-xl scale-[1.03] z-20'
               : isAnc
-              ? 'border-amber-400/90 shadow-[0_0_22px_rgba(251,191,36,0.4)] z-10'
+              ? 'bg-white text-slate-900 border-[#ff4d00] shadow-md z-10'
               : isDesc
-              ? 'border-cyan-400/90 shadow-[0_0_22px_rgba(34,211,238,0.38)] z-10'
+              ? 'bg-white text-slate-900 border-slate-800 shadow-md z-10'
               : isSpouse
-              ? 'border-pink-400/90 shadow-[0_0_22px_rgba(244,114,182,0.38)] z-10'
-              : 'border-[#B68D40]/75 shadow-[0_10px_28px_rgba(0,0,0,0.65)] hover:border-amber-300';
+              ? 'bg-white text-slate-900 border-amber-400 shadow-md z-10'
+              : 'bg-white/95 text-slate-900 border-slate-200/90 hover:border-slate-400 shadow-[0_6px_20px_rgb(0,0,0,0.04)]';
 
             return (
               <button
@@ -1313,61 +1197,74 @@ export default function FamilyTreeTab({
                   width: CARD_W,
                   height: CARD_H,
                 }}
-                className={`absolute rounded-[18px] p-[5px] bg-gradient-to-b from-[#DFC078] via-[#9E7732] to-[#5E4316] border-2 transition-all duration-300 text-left group ${frameRing}`}
+                className={`absolute rounded-[22px] border p-3 flex items-center gap-3 transition-all duration-200 text-left ${cardStateClass}`}
               >
-                {/* Inner Matting & Portrait */}
-                <div className="w-full h-full rounded-[12px] bg-[#0B0F1D] overflow-hidden flex flex-col border border-black/60">
-                  <div className="relative flex-1 bg-gradient-to-b from-[#1E253B] to-[#0E1324] overflow-hidden flex items-center justify-center">
-                    {photoUrl ? (
-                      <img
-                        src={photoUrl}
-                        alt={p.name}
-                        className="w-full h-full object-cover sepia-[0.15] contrast-[1.05] group-hover:sepia-0 transition-all duration-500"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-amber-200/70">
-                        <span className="text-3xl font-serif font-black tracking-tight">
-                          {p.name
-                            .split(' ')
-                            .map((w) => w[0])
-                            .slice(0, 2)
-                            .join('')}
-                        </span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
-                  </div>
+                {/* Circular Avatar */}
+                <div
+                  className={`w-12 h-12 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-sm font-black ${
+                    isSelected
+                      ? 'bg-white/15 text-amber-300 ring-2 ring-[#ff4d00]'
+                      : 'bg-slate-100 text-slate-600 ring-2 ring-slate-200/80'
+                  }`}
+                >
+                  {photoUrl ? (
+                    <img src={photoUrl} alt={p.name} className="w-full h-full object-cover" />
+                  ) : (
+                    p.name
+                      .split(' ')
+                      .map((w) => w[0])
+                      .slice(0, 2)
+                      .join('')
+                  )}
+                </div>
 
-                  {/* Gold Nameplate Footer */}
-                  <div className="px-2 py-2 bg-[#0B0F1D] text-center border-t border-amber-400/20">
-                    <p className="text-[11px] font-bold text-amber-50 truncate leading-tight">
-                      {p.name}
+                {/* Member Info */}
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`text-xs font-bold truncate leading-snug ${
+                      isSelected ? 'text-white' : 'text-slate-900'
+                    }`}
+                  >
+                    {p.name}
+                  </p>
+                  <p
+                    className={`text-[10px] font-semibold mt-0.5 truncate ${
+                      isSelected ? 'text-amber-300' : 'text-slate-500'
+                    }`}
+                  >
+                    {p.birthYear
+                      ? `${p.birthYear}${p.deathYear ? ` – ${p.deathYear}` : ''}`
+                      : `Generation ${p.generation + 1}`}
+                  </p>
+                  {p.birthPlace && (
+                    <p
+                      className={`text-[10px] truncate mt-0.5 ${
+                        isSelected ? 'text-white/60' : 'text-slate-400'
+                      }`}
+                    >
+                      {p.birthPlace}
                     </p>
-                    <p className="text-[9px] font-semibold text-amber-300/80 mt-0.5 truncate">
-                      {p.birthYear
-                        ? `${p.birthYear}${p.deathYear ? ` – ${p.deathYear}` : ''}`
-                        : `Gen ${p.generation + 1}`}
-                    </p>
-                  </div>
+                  )}
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* TOP IMMERSIVE HUD BAR */}
+        {/* TOP FLOATING CONTROLS BAR */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none z-30">
+          {/* Search Input */}
           <div className="relative w-52 sm:w-72 pointer-events-auto">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-200/60" />
+            <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find a relative..."
-              className="w-full bg-black/65 backdrop-blur-md border border-amber-400/25 rounded-full pl-8 pr-3 py-2 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-400"
+              placeholder="Search family member..."
+              className="w-full bg-white/90 backdrop-blur-xl border border-slate-200/90 rounded-full pl-9 pr-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-slate-400"
             />
             {searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-[#0f1324]/95 backdrop-blur-xl border border-amber-400/25 rounded-2xl shadow-2xl overflow-hidden z-40">
+              <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-40">
                 {searchResults.map((p) => (
                   <button
                     key={p.id}
@@ -1376,10 +1273,10 @@ export default function FamilyTreeTab({
                       selectAndFocus(p.id);
                       setSearchQuery('');
                     }}
-                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-white/10 flex items-center justify-between text-white"
+                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-slate-50 flex items-center justify-between text-slate-800"
                   >
                     <span className="font-bold">{p.name}</span>
-                    <span className="text-[10px] text-amber-300/75">
+                    <span className="text-[10px] font-semibold text-slate-400">
                       {p.birthYear || `Gen ${p.generation + 1}`}
                     </span>
                   </button>
@@ -1388,12 +1285,13 @@ export default function FamilyTreeTab({
             )}
           </div>
 
+          {/* Zoom & Fullscreen Controls */}
           <div className="flex items-center gap-1.5 pointer-events-auto">
             <button
               type="button"
               onClick={() => adjustZoom(1.2)}
               title="Zoom in"
-              className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 backdrop-blur-md border border-white/15 text-white/90 flex items-center justify-center transition"
+              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-xl border border-slate-200/90 text-slate-700 flex items-center justify-center shadow-sm transition"
             >
               <ZoomIn size={14} />
             </button>
@@ -1401,7 +1299,7 @@ export default function FamilyTreeTab({
               type="button"
               onClick={() => adjustZoom(0.84)}
               title="Zoom out"
-              className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 backdrop-blur-md border border-white/15 text-white/90 flex items-center justify-center transition"
+              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-xl border border-slate-200/90 text-slate-700 flex items-center justify-center shadow-sm transition"
             >
               <ZoomOut size={14} />
             </button>
@@ -1412,15 +1310,14 @@ export default function FamilyTreeTab({
                 focusOnPerson(null);
               }}
               title="Fit whole tree"
-              className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 backdrop-blur-md border border-white/15 text-white/90 flex items-center justify-center transition"
+              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-xl border border-slate-200/90 text-slate-700 flex items-center justify-center shadow-sm transition"
             >
               <RotateCcw size={14} />
             </button>
             <button
               type="button"
               onClick={() => setIsFullscreen((v) => !v)}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F3D27A] hover:brightness-110 text-[#141210] text-[11px] font-black uppercase tracking-wider shadow-lg transition"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C2E] hover:bg-slate-800 text-white text-[11px] font-bold shadow-md transition"
             >
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
@@ -1428,30 +1325,30 @@ export default function FamilyTreeTab({
           </div>
         </div>
 
-        {/* FLOATING LEGEND PILL */}
-        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/20 text-[10px] font-bold text-white/80 pointer-events-none z-20">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Ancestors</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-400" /> Spouse</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" /> Descendants</span>
+        {/* BOTTOM-LEFT LEGEND PILL */}
+        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-xl border border-slate-200/80 text-[10px] font-bold text-slate-600 shadow-sm pointer-events-none z-20">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#ff4d00]" /> Ancestors</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Spouse</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#1C1C2E]" /> Descendants</span>
         </div>
 
-        {/* SELECTED RELATIVE RICH STORIES, FACTS & PORTRAIT DRAWER */}
+        {/* SELECTED RELATIVE PROFILE DRAWER (Matches Hub Light-Glass Modals) */}
         {selectedPerson && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
             className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[390px] z-30 ${
-              isFullscreen ? 'max-h-[70vh] sm:max-h-[82vh]' : 'max-h-[68%]'
-            } rounded-[26px] bg-[#0b0f1e]/94 backdrop-blur-2xl border border-amber-400/25 text-white shadow-2xl flex flex-col overflow-hidden`}
+              isFullscreen ? 'max-h-[72vh] sm:max-h-[82vh]' : 'max-h-[74%]'
+            } rounded-[28px] bg-white/95 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-2xl flex flex-col overflow-hidden`}
           >
-            {/* Drawer Header */}
-            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
+            {/* Header */}
+            <div className="p-4 pb-3 border-b border-slate-200/80 flex items-start justify-between gap-3 shrink-0">
               <div className="flex items-start gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   disabled={isUploadingPhoto}
                   title="Upload or change portrait"
-                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border-2 border-amber-400/50 shrink-0 group flex items-center justify-center shadow-lg"
+                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 group flex items-center justify-center shadow-sm"
                 >
                   {selectedPhotoUrl ? (
                     <img
@@ -1460,47 +1357,37 @@ export default function FamilyTreeTab({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-lg font-black text-amber-300">
+                    <span className="text-lg font-black text-slate-500">
                       {selectedPerson.name?.[0] || 'M'}
                     </span>
                   )}
-                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-slate-900/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     {isUploadingPhoto ? (
-                      <Loader2 size={16} className="animate-spin text-amber-300" />
+                      <Loader2 size={16} className="animate-spin text-white" />
                     ) : (
                       <Camera size={16} className="text-white" />
                     )}
                   </div>
-                  {!selectedPhotoUrl && !isUploadingPhoto && (
-                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-tl-lg bg-[#D4B06A] text-[#141210] flex items-center justify-center">
-                      <Camera size={11} />
-                    </span>
-                  )}
                 </button>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base sm:text-lg font-black truncate">{selectedPerson.name}</h2>
-                    {!selectedPhotoUrl && !selectedPerson.bio && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[9px] font-black uppercase">
-                        <Award size={10} /> Bounty
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/65 mt-1">
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 truncate">
+                    {selectedPerson.name}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-medium mt-0.5">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
                       Gen {selectedPerson.generation + 1}
                     </span>
                     {(selectedPerson.birthYear || selectedPerson.deathYear) && (
                       <span className="inline-flex items-center gap-1">
-                        <Calendar size={11} className="text-amber-400" />
+                        <Calendar size={11} className="text-[#ff4d00]" />
                         {selectedPerson.birthYear || '?'}
                         {selectedPerson.deathYear ? ` – ${selectedPerson.deathYear}` : ''}
                       </span>
                     )}
                     {selectedPerson.birthPlace && (
                       <span className="inline-flex items-center gap-1 truncate">
-                        <MapPin size={11} className="text-cyan-400" />
+                        <MapPin size={11} className="text-slate-400" />
                         {selectedPerson.birthPlace}
                       </span>
                     )}
@@ -1509,14 +1396,14 @@ export default function FamilyTreeTab({
                     type="button"
                     onClick={() => photoInputRef.current?.click()}
                     disabled={isUploadingPhoto}
-                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 hover:text-amber-200 transition"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#ff4d00] hover:text-orange-600 transition"
                   >
                     <Camera size={11} />
                     {isUploadingPhoto
-                      ? 'Uploading portrait...'
+                      ? 'Uploading photo...'
                       : selectedPhotoUrl
-                      ? 'Change Portrait'
-                      : 'Upload Portrait'}
+                      ? 'Change Photo'
+                      : 'Upload Photo'}
                   </button>
                 </div>
               </div>
@@ -1524,9 +1411,9 @@ export default function FamilyTreeTab({
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             </div>
 
@@ -1534,23 +1421,23 @@ export default function FamilyTreeTab({
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
               <div className="space-y-1.5">
                 {selectedPerson.bio && (
-                  <p className="text-xs text-white/90 leading-relaxed">{selectedPerson.bio}</p>
+                  <p className="text-xs text-slate-700 leading-relaxed">{selectedPerson.bio}</p>
                 )}
-                <p className="text-[11px] text-amber-200/80 bg-amber-400/10 border border-amber-400/20 rounded-xl px-3 py-2">
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 font-medium">
                   ✨ {getEraFact(selectedPerson.birthYear)}
                 </p>
               </div>
 
               {activeFacts.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
-                    <Star size={10} className="text-amber-400" /> Known Facts
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Star size={10} className="text-[#ff4d00]" /> Known Facts
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {activeFacts.map((fact, idx) => (
                       <span
                         key={idx}
-                        className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-white/90"
+                        className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200/70 text-[11px] font-semibold text-slate-700"
                       >
                         {fact}
                       </span>
@@ -1561,24 +1448,24 @@ export default function FamilyTreeTab({
 
               {selectedPerson.events && selectedPerson.events.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
-                    <Clock size={10} className="text-amber-400" /> Life Timeline & Residences
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Clock size={10} className="text-[#ff4d00]" /> Life Timeline & Residences
                   </p>
                   <div className="space-y-1.5">
                     {selectedPerson.events.map((ev, idx) => (
                       <div
                         key={idx}
-                        className="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs flex items-start justify-between gap-2"
+                        className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-start justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <span className="font-bold text-white/95">{ev.type}</span>
-                          {ev.detail && <span className="text-white/75"> — {ev.detail}</span>}
+                          <span className="font-bold text-slate-900">{ev.type}</span>
+                          {ev.detail && <span className="text-slate-600"> — {ev.detail}</span>}
                           {ev.place && (
-                            <p className="text-[11px] text-white/55 truncate mt-0.5">{ev.place}</p>
+                            <p className="text-[11px] text-slate-500 truncate mt-0.5">{ev.place}</p>
                           )}
                         </div>
                         {ev.date && (
-                          <span className="text-[10px] font-bold text-amber-300 shrink-0">
+                          <span className="text-[10px] font-bold text-[#ff4d00] shrink-0">
                             {ev.date}
                           </span>
                         )}
@@ -1590,14 +1477,14 @@ export default function FamilyTreeTab({
 
               {selectedPerson.notes && selectedPerson.notes.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
-                    <FileText size={10} className="text-cyan-400" /> Archive Notes
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <FileText size={10} className="text-[#ff4d00]" /> Archive Notes
                   </p>
                   <div className="space-y-1.5">
                     {selectedPerson.notes.map((note, idx) => (
                       <p
                         key={idx}
-                        className="text-xs text-white/80 leading-relaxed whitespace-pre-wrap bg-white/[0.05] border border-white/10 rounded-xl p-2.5"
+                        className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 border border-slate-200/70 rounded-xl p-2.5"
                       >
                         {note}
                       </p>
@@ -1608,14 +1495,14 @@ export default function FamilyTreeTab({
 
               {selectedPerson.sources && selectedPerson.sources.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                     Historical Sources ({selectedPerson.sources.length})
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedPerson.sources.slice(0, 8).map((src, idx) => (
                       <span
                         key={idx}
-                        className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] text-white/70"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/70 text-[10px] font-medium text-slate-600"
                       >
                         {src}
                       </span>
@@ -1627,13 +1514,13 @@ export default function FamilyTreeTab({
               {/* Family Stories & Quotes */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-white/45 flex items-center gap-1">
-                    <BookOpen size={10} className="text-cyan-400" /> Stories & Quotes ({narrativeStories.length})
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <BookOpen size={10} className="text-[#ff4d00]" /> Stories & Quotes ({narrativeStories.length})
                   </p>
                   <button
                     type="button"
                     onClick={() => setIsAddingStory((v) => !v)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D4B06A]/20 hover:bg-[#D4B06A]/35 text-amber-300 text-[10px] font-black uppercase transition"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold transition"
                   >
                     <Plus size={10} /> {isAddingStory ? 'Cancel' : 'Add Fact / Story'}
                   </button>
@@ -1642,7 +1529,7 @@ export default function FamilyTreeTab({
                 {isAddingStory && (
                   <form
                     onSubmit={handleAddStory}
-                    className="p-3 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2"
+                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2"
                   >
                     <div className="flex gap-1.5">
                       {(['story', 'fact', 'quote'] as const).map((t) => (
@@ -1652,8 +1539,8 @@ export default function FamilyTreeTab({
                           onClick={() => setStoryType(t)}
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition ${
                             storyType === t
-                              ? 'bg-[#D4B06A] text-[#141210]'
-                              : 'bg-white/10 text-white/60 hover:text-white'
+                              ? 'bg-[#1C1C2E] text-white'
+                              : 'bg-white border border-slate-200 text-slate-600'
                           }`}
                         >
                           {t}
@@ -1671,12 +1558,12 @@ export default function FamilyTreeTab({
                           ? 'Add a favorite saying or quote...'
                           : 'Share a story or memory about them...'
                       }
-                      className="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400 resize-none"
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 resize-none"
                     />
                     <button
                       type="submit"
                       disabled={!storyText.trim()}
-                      className="w-full py-2 rounded-xl bg-[#D4B06A] hover:bg-[#e2c282] text-[#141210] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-40"
+                      className="w-full py-2 rounded-xl bg-[#1C1C2E] hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"
                     >
                       <Send size={12} /> Save to Tree
                     </button>
@@ -1684,7 +1571,7 @@ export default function FamilyTreeTab({
                 )}
 
                 {narrativeStories.length === 0 ? (
-                  <p className="text-[11px] text-white/45 italic">
+                  <p className="text-[11px] text-slate-400 italic">
                     No stories added yet. Tap "Add Fact / Story" to preserve a memory!
                   </p>
                 ) : (
@@ -1692,17 +1579,17 @@ export default function FamilyTreeTab({
                     {narrativeStories.map((st) => (
                       <div
                         key={st.id}
-                        className="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-1"
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1"
                       >
                         <p
                           className={`text-xs leading-relaxed ${
-                            st.type === 'quote' ? 'italic text-amber-200' : 'text-white/85'
+                            st.type === 'quote' ? 'italic text-slate-900 font-medium' : 'text-slate-700'
                           }`}
                         >
                           {st.text}
                         </p>
-                        <p className="text-[10px] text-white/40 font-semibold">
-                          — {st.author} • {st.createdAt}
+                        <p className="text-[10px] text-slate-400 font-semibold">
+                          — {st.author} · {st.createdAt}
                         </p>
                       </div>
                     ))}
@@ -1711,16 +1598,16 @@ export default function FamilyTreeTab({
               </div>
 
               {/* Quick-Jump Relationship Links */}
-              <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
+              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-1.5">
                 {selectedPerson.parentIds.map((pid) =>
                   peopleMap[pid] ? (
                     <button
                       key={pid}
                       type="button"
                       onClick={() => selectAndFocus(pid)}
-                      className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[10px] font-bold hover:bg-amber-400/25 transition"
+                      className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-900 text-[10px] font-bold hover:bg-amber-500/20 transition"
                     >
-                      ↓ {peopleMap[pid].name}
+                      ↑ {peopleMap[pid].name}
                     </button>
                   ) : null
                 )}
@@ -1730,7 +1617,7 @@ export default function FamilyTreeTab({
                       key={sid}
                       type="button"
                       onClick={() => selectAndFocus(sid)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-400/15 border border-pink-400/30 text-pink-200 text-[10px] font-bold hover:bg-pink-400/25 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500/10 border border-orange-500/25 text-[#ff4d00] text-[10px] font-bold hover:bg-orange-500/20 transition"
                     >
                       <Heart size={9} fill="currentColor" /> {peopleMap[sid].name}
                     </button>
@@ -1742,9 +1629,9 @@ export default function FamilyTreeTab({
                       key={cid}
                       type="button"
                       onClick={() => selectAndFocus(cid)}
-                      className="px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold hover:bg-cyan-400/25 transition"
+                      className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold hover:bg-slate-200 transition"
                     >
-                      ↑ {peopleMap[cid].name}
+                      ↓ {peopleMap[cid].name}
                     </button>
                   ) : null
                 )}
@@ -1754,15 +1641,15 @@ export default function FamilyTreeTab({
         )}
       </div>
 
-      {/* Generation Strip (Shown below preview when not in Fullscreen) */}
+      {/* QUICK-JUMP MEMBER BAR (Matches Hub Member Circle Bar) */}
       {!isFullscreen && (
         <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[28px] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs flex items-center gap-2">
-              <GitBranch size={14} className="text-[#ff4d00]" /> Tap Any Relative to Jump There
+              <Sparkles size={14} className="text-[#ff4d00]" /> Quick Jump
             </h3>
             <span className="text-[10px] font-bold text-slate-400">
-              {people.length} Family Members
+              {people.length} Relatives
             </span>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
@@ -1773,10 +1660,10 @@ export default function FamilyTreeTab({
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => selectAndFocus(p.id, true)}
+                  onClick={() => selectAndFocus(p.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                     active
-                      ? 'bg-[#1C1C2E] text-amber-400 shadow-md'
+                      ? 'bg-[#1C1C2E] text-white shadow-md'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
