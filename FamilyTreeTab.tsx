@@ -11,7 +11,7 @@ import {
   Loader2,
   Clock,
   FileText,
-  UserCheck,
+  Home,
   Sun,
   Moon,
   ChevronUp,
@@ -489,7 +489,7 @@ function parseGedcom(text: string): TreePerson[] {
     });
   });
 
-  return list.slice(0, 220);
+  return list;
 }
 
 function getRelationshipLabel(
@@ -615,7 +615,7 @@ export default function FamilyTreeTab({
   ancestryTreeUrl = 'https://www.ancestry.com/',
 }: FamilyTreeTabProps) {
   const [people, setPeople] = useState<TreePerson[]>(SAMPLE_MILLER_TREE);
-  const [viewMode, setViewMode] = useState<'tree' | 'cards'>('tree'); // Starts on 3-Gen Tree
+  const [viewMode, setViewMode] = useState<'tree' | 'cards'>('tree');
   const [isDarkGlass, setIsDarkGlass] = useState<boolean>(true);
   const [loggedInUserName, setLoggedInUserName] = useState<string>('');
   const [focusId, setFocusId] = useState<string>('I7');
@@ -638,6 +638,18 @@ export default function FamilyTreeTab({
   const hasCenteredOnUserRef = useRef(false);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const cardScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Prevent mobile browser pull-to-refresh while inside Roots
+  useEffect(() => {
+    const prevBodyOverscroll = document.body.style.overscrollBehaviorY;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
+    document.body.style.overscrollBehaviorY = 'none';
+    document.documentElement.style.overscrollBehaviorY = 'none';
+    return () => {
+      document.body.style.overscrollBehaviorY = prevBodyOverscroll;
+      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
+    };
+  }, []);
 
   // 1. Fetch logged-in user's name from Supabase profiles
   useEffect(() => {
@@ -776,9 +788,16 @@ export default function FamilyTreeTab({
   }, [focusPerson, loggedInPersonId, peopleMap]);
 
   // Family connections for the focused person
-  const { parents, grandparents, siblings, spouses, children } = useMemo(() => {
+  const { parents, grandparents, siblings, spouses, children, nextEarlierTarget } = useMemo(() => {
     if (!focusPerson) {
-      return { parents: [], grandparents: [], siblings: [], spouses: [], children: [] };
+      return {
+        parents: [],
+        grandparents: [],
+        siblings: [],
+        spouses: [],
+        children: [],
+        nextEarlierTarget: null as TreePerson | null,
+      };
     }
     const par = focusPerson.parentIds.map((id) => peopleMap[id]).filter(Boolean);
     const gpMap = new Map<string, TreePerson>();
@@ -788,6 +807,13 @@ export default function FamilyTreeTab({
       });
     });
     const gp = Array.from(gpMap.values()).slice(0, 4);
+
+    // Pick the deepest ancestor branch so "View Earlier Generations" never hits a dead end if another branch goes further back
+    const earlierTarget =
+      gp.find((g) => g.parentIds.length > 0) ||
+      par.find((p) => p.parentIds.length > 0) ||
+      par[0] ||
+      null;
 
     const sibSet = new Map<string, TreePerson>();
     par.forEach((p) => {
@@ -807,6 +833,7 @@ export default function FamilyTreeTab({
       siblings: Array.from(sibSet.values()),
       spouses: sp,
       children: ch,
+      nextEarlierTarget: earlierTarget,
     };
   }, [focusPerson, peopleMap]);
 
@@ -819,7 +846,16 @@ export default function FamilyTreeTab({
     }
   };
 
-  // Touch Swipe Gestures for Stacked Cards Mode
+  // Home button: return to logged-in user (or tree root) in 3-Gen Tree view
+  const handleGoHome = () => {
+    const homeId = loggedInPersonId || people[0]?.id;
+    if (homeId) setFocusId(homeId);
+    setViewMode('tree');
+    setInfoTab('overview');
+    setShowSearch(false);
+  };
+
+  // Touch Swipe Gestures for Stacked Cards Mode (with pull-to-refresh protection)
   const handleCardTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) return;
     touchStartRef.current = {
@@ -827,6 +863,17 @@ export default function FamilyTreeTab({
       y: e.touches[0].clientY,
       time: Date.now(),
     };
+  };
+
+  const handleCardTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    const scroller = cardScrollRef.current;
+    const atTop = !scroller || scroller.scrollTop <= 0;
+    // Block native pull-to-refresh when swiping down at top of card
+    if (dy > 10 && atTop && e.cancelable) {
+      e.preventDefault();
+    }
   };
 
   const handleCardTouchEnd = (e: React.TouchEvent) => {
@@ -988,6 +1035,9 @@ export default function FamilyTreeTab({
     const photo = customPhotos[person.id] || person.photoUrl;
     const isMe = person.id === loggedInPersonId;
     const isFocused = person.id === focusPerson?.id;
+    const relLabel = loggedInPersonId
+      ? getRelationshipLabel(loggedInPersonId, person.id, peopleMap)
+      : null;
 
     return (
       <button
@@ -997,12 +1047,11 @@ export default function FamilyTreeTab({
           if (isFocused) {
             setViewMode('cards');
           } else {
-            // Re-center 3-Gen Tree on tapped person first
             setFocusId(person.id);
           }
         }}
         className={`relative flex flex-col items-center text-center rounded-[26px] backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] ${
-          isFeatured ? 'p-4 sm:p-5 w-full max-w-[195px]' : 'p-3.5 sm:p-4 w-full max-w-[175px]'
+          isFeatured ? 'p-4 sm:p-5 w-full max-w-[205px]' : 'p-3.5 sm:p-4 w-full max-w-[175px]'
         } ${
           isFocused
             ? isDarkGlass
@@ -1040,13 +1089,22 @@ export default function FamilyTreeTab({
         <p className="text-xs sm:text-sm font-black tracking-tight leading-tight line-clamp-2">
           {person.name}
         </p>
+
+        {/* Relationship Badge from Logged-In User */}
+        {relLabel && !isMe && (
+          <span className="mt-1 px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[9px] font-extrabold truncate max-w-full">
+            {relLabel}
+          </span>
+        )}
+
         <p className={`text-[10px] sm:text-[11px] font-semibold mt-1 truncate max-w-full ${mutedText}`}>
           {person.birthYear
             ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
             : `Gen ${person.generation + 1}`}
         </p>
+
         {isFocused && (
-          <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[9px] font-extrabold uppercase tracking-wider">
+          <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-[9px] font-extrabold uppercase tracking-wider opacity-85">
             Tap for Card
           </span>
         )}
@@ -1056,7 +1114,7 @@ export default function FamilyTreeTab({
 
   return (
     <div
-      className="fixed inset-0 z-[15] flex flex-col overflow-hidden transition-colors duration-500 pt-[74px] sm:pt-[82px]"
+      className="fixed inset-0 z-[15] flex flex-col overflow-hidden overscroll-none transition-colors duration-500 pt-[74px] sm:pt-[82px]"
       style={{
         background: isDarkGlass
           ? 'radial-gradient(ellipse at 82% 22%, rgba(255, 77, 0, 0.24) 0%, transparent 48%), radial-gradient(ellipse at 18% 78%, rgba(255, 120, 40, 0.16) 0%, transparent 46%), #0b0d14'
@@ -1114,18 +1172,17 @@ export default function FamilyTreeTab({
           </button>
         </div>
 
-        {/* Right: Me, Dark/Light Glass Toggle, Search */}
+        {/* Right: Home, Dark/Light Glass Toggle, Search */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {loggedInPersonId && (
-            <button
-              type="button"
-              onClick={() => navigateToPerson(loggedInPersonId)}
-              title="Jump to me"
-              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
-            >
-              <UserCheck size={14} className="text-[#ff4d00]" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleGoHome}
+            title="Home (Back to Me)"
+            className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full border text-[11px] font-bold transition ${glassPill}`}
+          >
+            <Home size={13} className="text-[#ff4d00]" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
           <button
             type="button"
             onClick={() => setIsDarkGlass((d) => !d)}
@@ -1199,16 +1256,16 @@ export default function FamilyTreeTab({
         </div>
       )}
 
-      {/* MAIN SCROLLABLE CONTENT (Extra bottom safe zone for Hub nav pill & Walkie button) */}
-      <main className="flex-1 overflow-y-auto px-4 pt-5 pb-44 custom-scrollbar">
+      {/* MAIN SCROLLABLE CONTENT (Extra bottom safe zone + overscroll-none) */}
+      <main className="flex-1 overflow-y-auto overscroll-none px-4 pt-5 pb-44 custom-scrollbar">
         {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
         {viewMode === 'tree' && focusPerson && (
           <div className="max-w-xl mx-auto flex flex-col items-center gap-4">
-            {/* Step Up to Earlier Generations */}
-            {parents.length > 0 ? (
+            {/* Step Up to Earlier Generations (Never gets stuck on a dead-end parent if another branch goes further) */}
+            {nextEarlierTarget ? (
               <button
                 type="button"
-                onClick={() => setFocusId(parents[0].id)}
+                onClick={() => setFocusId(nextEarlierTarget.id)}
                 className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs font-bold transition active:scale-95 ${glassPill}`}
               >
                 <ChevronUp size={14} className="text-[#ff4d00]" /> View Earlier Generations
@@ -1309,11 +1366,12 @@ export default function FamilyTreeTab({
               }`}
             />
 
-            {/* FRONT LIQUID-GLASS CARD (Swipeable + Tappable) */}
+            {/* FRONT LIQUID-GLASS CARD (Swipeable + Tappable + Pull-to-Refresh Safe) */}
             <div
               onTouchStart={handleCardTouchStart}
+              onTouchMove={handleCardTouchMove}
               onTouchEnd={handleCardTouchEnd}
-              className={`relative rounded-[36px] border backdrop-blur-3xl overflow-hidden flex flex-col transition-all duration-300 ${glassCard}`}
+              className={`relative rounded-[36px] border backdrop-blur-3xl overflow-hidden overscroll-none flex flex-col transition-all duration-300 ${glassCard}`}
             >
               {/* Top Profile Header */}
               <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center">
@@ -1407,7 +1465,7 @@ export default function FamilyTreeTab({
               {/* Scrollable Card Body */}
               <div
                 ref={cardScrollRef}
-                className="px-5 pb-5 max-h-[52vh] overflow-y-auto space-y-4 custom-scrollbar"
+                className="px-5 pb-5 max-h-[52vh] overflow-y-auto overscroll-contain space-y-4 custom-scrollbar"
               >
                 {infoTab === 'overview' && (
                   <>
