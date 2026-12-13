@@ -1614,22 +1614,15 @@ export default function FamilyTreeTab({
   const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
   const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
 
-  // Compact 3-Gen & Orbit Tree Card
+  // Uniform-size Tree Card for both 3-Gen Tree & Orbit
   const renderTreeNodeCard = (
     person: TreePerson,
     options?: {
-      isFeatured?: boolean;
-      isCompact?: boolean;
       isSpouseCard?: boolean;
       onCustomClick?: () => void;
     }
   ) => {
-    const {
-      isFeatured = false,
-      isCompact = false,
-      isSpouseCard = false,
-      onCustomClick,
-    } = options || {};
+    const { isSpouseCard = false, onCustomClick } = options || {};
     const photo = customPhotos[person.id] || person.photoUrl;
     const isMe = person.id === loggedInPersonId;
     const isFocused = person.id === focusPerson?.id;
@@ -1653,13 +1646,7 @@ export default function FamilyTreeTab({
             setFocusId(person.id);
           }
         }}
-        className={`relative flex flex-col items-center text-center backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] w-full ${
-          isCompact
-            ? 'rounded-[16px] p-2 max-w-[96px]'
-            : isFeatured
-            ? 'rounded-[22px] p-3 max-w-[162px]'
-            : 'rounded-[20px] p-2.5 max-w-[148px]'
-        } ${
+        className={`relative flex flex-col items-center justify-center text-center backdrop-blur-2xl border transition-all duration-300 active:scale-[0.97] w-[134px] h-[168px] shrink-0 rounded-[22px] p-2.5 ${
           isFocused
             ? isDarkGlass
               ? 'bg-white/[0.14] border-[#ff4d00]/80 text-white shadow-[0_0_24px_rgba(255,77,0,0.28)]'
@@ -1668,19 +1655,13 @@ export default function FamilyTreeTab({
         }`}
       >
         {isMe && (
-          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase tracking-wider shadow">
+          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-full bg-[#ff4d00] text-white text-[8px] font-black uppercase tracking-wider shadow">
             YOU
           </span>
         )}
 
         <div
-          className={`${
-            isCompact
-              ? 'w-8 h-8 text-[11px] mb-1'
-              : isFeatured
-              ? 'w-12 h-12 sm:w-14 sm:h-14 text-sm mb-1.5'
-              : 'w-10 h-10 text-xs mb-1.5'
-          } rounded-full overflow-hidden flex items-center justify-center font-black shrink-0 ${
+          className={`w-11 h-11 text-xs mb-1.5 rounded-full overflow-hidden flex items-center justify-center font-black shrink-0 ${
             isFocused
               ? isDarkGlass
                 ? 'ring-2 ring-[#ff4d00] bg-[#ff4d00]/20 text-white'
@@ -1697,44 +1678,36 @@ export default function FamilyTreeTab({
           )}
         </div>
 
-        <p
-          className={`${
-            isCompact ? 'text-[10px]' : 'text-xs'
-          } font-black tracking-tight leading-tight line-clamp-2`}
-        >
+        <p className="text-[11px] font-black tracking-tight leading-tight line-clamp-2 w-full">
           {person.name}
         </p>
 
-        {relLabel && !isMe && !isCompact && (
+        {relLabel && !isMe && (
           <span className="mt-1 px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold truncate max-w-full">
             {relLabel}
           </span>
         )}
 
-        <p
-          className={`${
-            isCompact ? 'text-[9px]' : 'text-[10px]'
-          } font-semibold mt-0.5 truncate max-w-full ${mutedText}`}
-        >
+        <p className={`text-[10px] font-semibold mt-0.5 truncate max-w-full ${mutedText}`}>
           {person.birthYear
             ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
             : `Gen ${person.generation + 1}`}
         </p>
 
-        {!isCompact && ageLabel && (
+        {ageLabel && (
           <p className={`text-[9px] font-bold ${mutedText}`}>
             {ageLabel}
           </p>
         )}
 
         {isFocused && (
-          <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
+          <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
             Tap for Card
           </span>
         )}
 
         {isSpouseCard && person.parentIds.length > 0 && (
-          <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold uppercase tracking-wider">
+          <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[8px] font-extrabold uppercase tracking-wider">
             Tap for Parents
           </span>
         )}
@@ -1990,28 +1963,25 @@ export default function FamilyTreeTab({
                             style={{ transform: 'translateZ(-14px)' }}
                           >
                             <div
-                              className={`grid gap-2.5 items-end justify-items-center ${
+                              className={`grid gap-3 items-end justify-items-center ${
                                 parParents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
                               }`}
                             >
-                              {parParents.map((gp) => (
-                                <div key={gp.id} className="w-[100px]">
-                                  {renderTreeNodeCard(gp, {
-                                    isCompact: true,
-                                    onCustomClick: () => handleOrbitNodeClick(gp),
-                                  })}
-                                </div>
-                              ))}
+                              {parParents.map((gp) =>
+                                renderTreeNodeCard(gp, {
+                                  onCustomClick: () => handleOrbitNodeClick(gp),
+                                })
+                              )}
                             </div>
                             {parParents.length === 2 && (
-                              <div className="w-[112px] h-4 border-x-2 border-b-2 border-white/35 rounded-b-lg" />
+                              <div className="w-1/2 h-4 border-x-2 border-b-2 border-white/35 rounded-b-lg" />
                             )}
                             <div className="w-0.5 h-4 bg-white/40 shadow-[0_0_8px_rgba(255,255,255,0.4)]" />
                           </div>
                         )}
 
                         {/* Parent Card */}
-                        <div className="w-[144px]" style={{ transform: 'translateZ(8px)' }}>
+                        <div style={{ transform: 'translateZ(8px)' }}>
                           {renderTreeNodeCard(par, {
                             onCustomClick: () => handleOrbitNodeClick(par),
                           })}
@@ -2040,12 +2010,9 @@ export default function FamilyTreeTab({
                   const isFocused = member.id === focusPerson.id;
                   return (
                     <div key={member.id} className="flex items-center gap-2.5">
-                      <div className={isFocused ? 'w-[158px]' : 'w-[136px]'}>
-                        {renderTreeNodeCard(member, {
-                          isFeatured: isFocused,
-                          onCustomClick: () => handleOrbitNodeClick(member),
-                        })}
-                      </div>
+                      {renderTreeNodeCard(member, {
+                        onCustomClick: () => handleOrbitNodeClick(member),
+                      })}
 
                       {/* Spouse attached right beside Focused Person with Heart */}
                       {isFocused && spouses[0] && (
@@ -2053,12 +2020,10 @@ export default function FamilyTreeTab({
                           <div className="w-6 h-6 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow-lg shrink-0">
                             <Heart size={11} fill="currentColor" />
                           </div>
-                          <div className="w-[142px]">
-                            {renderTreeNodeCard(spouses[0], {
-                              isSpouseCard: true,
-                              onCustomClick: () => handleOrbitNodeClick(spouses[0]),
-                            })}
-                          </div>
+                          {renderTreeNodeCard(spouses[0], {
+                            isSpouseCard: true,
+                            onCustomClick: () => handleOrbitNodeClick(spouses[0]),
+                          })}
                         </>
                       )}
                     </div>
@@ -2078,13 +2043,11 @@ export default function FamilyTreeTab({
                   <div className="w-[75%] h-3 border-t-2 border-x-2 border-[#ff4d00]/65 rounded-t-xl mb-1" />
                 )}
                 <div className="flex items-stretch justify-center gap-3">
-                  {children.slice(0, 5).map((ch) => (
-                    <div key={ch.id} className="w-[126px]">
-                      {renderTreeNodeCard(ch, {
-                        onCustomClick: () => handleOrbitNodeClick(ch),
-                      })}
-                    </div>
-                  ))}
+                  {children.slice(0, 5).map((ch) =>
+                    renderTreeNodeCard(ch, {
+                      onCustomClick: () => handleOrbitNodeClick(ch),
+                    })
+                  )}
                 </div>
               </div>
             )}
@@ -2148,14 +2111,8 @@ export default function FamilyTreeTab({
                         <div key={par.id} className="w-full flex flex-col items-center justify-end">
                           {parParents.length > 0 && (
                             <div className="w-full flex flex-col items-center">
-                              <div
-                                className={`w-full grid gap-1.5 items-end justify-items-center ${
-                                  parParents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
-                                }`}
-                              >
-                                {parParents.map((gp) =>
-                                  renderTreeNodeCard(gp, { isCompact: true })
-                                )}
+                              <div className="flex flex-wrap justify-center gap-2">
+                                {parParents.map((gp) => renderTreeNodeCard(gp))}
                               </div>
 
                               {parParents.length === 2 && (
@@ -2201,7 +2158,7 @@ export default function FamilyTreeTab({
                     </div>
 
                     <div className="w-full flex justify-center">
-                      {renderTreeNodeCard(focusPerson, { isFeatured: true })}
+                      {renderTreeNodeCard(focusPerson)}
                     </div>
                     <div className="w-full flex justify-center">
                       {renderTreeNodeCard(spouses[0], { isSpouseCard: true })}
@@ -2209,7 +2166,7 @@ export default function FamilyTreeTab({
                   </div>
                 ) : (
                   <div className="w-full flex justify-center">
-                    {renderTreeNodeCard(focusPerson, { isFeatured: true })}
+                    {renderTreeNodeCard(focusPerson)}
                   </div>
                 )}
 
