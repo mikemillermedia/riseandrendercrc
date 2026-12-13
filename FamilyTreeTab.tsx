@@ -696,7 +696,7 @@ function getAgeLabel(person: TreePerson): string | null {
   return birthFull ? `Age ${age}` : `~Age ${age}`;
 }
 
-const DEFAULT_ORBIT = { panX: 0, panY: 0, rotX: 20, rotY: 0, zoom: 0.92 };
+const DEFAULT_ORBIT = { panX: 0, panY: -28, rotX: 18, rotY: 0, zoom: 0.82 };
 
 export default function FamilyTreeTab({
   supabase,
@@ -733,11 +733,11 @@ export default function FamilyTreeTab({
     startX: 0,
     startY: 0,
     startPanX: 0,
-    startPanY: 0,
-    startRotX: 20,
+    startPanY: -28,
+    startRotX: 18,
     startRotY: 0,
     startDist: 0,
-    startZoom: 0.92,
+    startZoom: 0.82,
     moved: false,
   });
 
@@ -1697,7 +1697,7 @@ export default function FamilyTreeTab({
 
         {/* BOTTOM TEXT CONTENT */}
         <div className="relative z-10 w-full flex flex-col items-center pt-1">
-          <p className="text-[11px] font-black tracking-tight leading-tight line-clamp-2 w-full drop-shadow-sm">
+          <p className="text-[11px] font-black tracking-tight leading-tight line-clamp-2 w-full whitespace-normal break-words drop-shadow-sm">
             {person.name}
           </p>
 
@@ -1917,7 +1917,7 @@ export default function FamilyTreeTab({
           onMouseUp={handleOrbitTouchEnd}
           onMouseLeave={handleOrbitTouchEnd}
           onWheel={handleOrbitWheel}
-          className="relative flex-1 overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+          className="relative flex-1 overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center pb-16"
           style={{ perspective: '1100px' }}
         >
           {/* 3D Interactive Plane */}
@@ -1960,14 +1960,10 @@ export default function FamilyTreeTab({
               </button>
             )}
 
-            {/* TIERS 1 & 2: GRANDPARENTS -> PARENTS (Bottom-Aligned 2-Col Pedigree) */}
+            {/* TIERS 1 & 2: GRANDPARENTS -> PARENTS (Flex-based so uniform cards never overlap) */}
             {parents.length > 0 && (
               <div className="flex flex-col items-center">
-                <div
-                  className={`grid gap-6 items-end justify-items-center ${
-                    parents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
-                  }`}
-                >
+                <div className="flex flex-nowrap items-end justify-center gap-8">
                   {parents.map((par) => {
                     const parParents = par.parentIds
                       .map((id) => peopleMap[id])
@@ -1975,18 +1971,14 @@ export default function FamilyTreeTab({
                       .slice(0, 2);
 
                     return (
-                      <div key={par.id} className="flex flex-col items-center justify-end">
+                      <div key={par.id} className="flex flex-col items-center justify-end shrink-0">
                         {/* Grandparents Pair */}
                         {parParents.length > 0 && (
                           <div
                             className="flex flex-col items-center"
                             style={{ transform: 'translateZ(-14px)' }}
                           >
-                            <div
-                              className={`grid gap-3 items-end justify-items-center ${
-                                parParents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
-                              }`}
-                            >
+                            <div className="flex flex-nowrap items-end justify-center gap-3">
                               {parParents.map((gp) =>
                                 renderTreeNodeCard(gp, {
                                   onCustomClick: () => handleOrbitNodeClick(gp),
@@ -1994,7 +1986,7 @@ export default function FamilyTreeTab({
                               )}
                             </div>
                             {parParents.length === 2 && (
-                              <div className="w-1/2 h-4 border-x-2 border-b-2 border-white/35 rounded-b-lg" />
+                              <div className="w-[146px] h-4 border-x-2 border-b-2 border-white/35 rounded-b-lg" />
                             )}
                             <div className="w-0.5 h-4 bg-white/40 shadow-[0_0_8px_rgba(255,255,255,0.4)]" />
                           </div>
@@ -2025,11 +2017,11 @@ export default function FamilyTreeTab({
                 <div className="w-[82%] h-3 border-t-2 border-x-2 border-[#ff4d00]/75 rounded-t-xl mb-1" />
               )}
 
-              <div className="flex items-stretch justify-center gap-3.5">
+              <div className="flex flex-nowrap items-stretch justify-center gap-3.5">
                 {orbitSiblingRow.map((member) => {
                   const isFocused = member.id === focusPerson.id;
                   return (
-                    <div key={member.id} className="flex items-center gap-2.5">
+                    <div key={member.id} className="flex items-center gap-2.5 shrink-0">
                       {renderTreeNodeCard(member, {
                         onCustomClick: () => handleOrbitNodeClick(member),
                       })}
@@ -2062,7 +2054,7 @@ export default function FamilyTreeTab({
                 {children.length > 1 && (
                   <div className="w-[75%] h-3 border-t-2 border-x-2 border-[#ff4d00]/65 rounded-t-xl mb-1" />
                 )}
-                <div className="flex items-stretch justify-center gap-3">
+                <div className="flex flex-nowrap items-stretch justify-center gap-3">
                   {children.slice(0, 5).map((ch) =>
                     renderTreeNodeCard(ch, {
                       onCustomClick: () => handleOrbitNodeClick(ch),
