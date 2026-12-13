@@ -22,6 +22,8 @@ import {
   FileText,
   Users,
   UserCheck,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 
 interface FamilyTreeTabProps {
@@ -564,11 +566,9 @@ function getRelationshipLabel(
     return best;
   };
 
-  // Direct blood relation
   const direct = findBloodRelation(fromId, toId);
   if (direct) return describeBlood(direct.up, direct.down);
 
-  // Spouse of a blood relative (e.g., Brother/Sister-in-law, Aunt/Uncle by marriage)
   for (const sid of map[toId].spouseIds) {
     const viaSpouse = findBloodRelation(fromId, sid);
     if (viaSpouse) {
@@ -579,13 +579,12 @@ function getRelationshipLabel(
     }
   }
 
-  // Relative of logged-in user's spouse (e.g., Parent-in-law)
   for (const mySpouseId of map[fromId].spouseIds) {
     const viaMySpouse = findBloodRelation(mySpouseId, toId);
     if (viaMySpouse) {
       if (viaMySpouse.up === 1 && viaMySpouse.down === 0) return 'Your Parent-in-Law';
       if (viaMySpouse.up === 1 && viaMySpouse.down === 1) return 'Your Sibling-in-Law';
-      return `Family (by marriage)`;
+      return 'Family (by marriage)';
     }
   }
 
@@ -603,115 +602,32 @@ function getEraFact(yearStr?: string): string {
   return 'Born in the Digital Generation — smartphones, streaming, and building the future.';
 }
 
-// Clean Hub-styled 3D Avatar Orb (with photo or crisp initials)
-function createAvatarSprite(
-  name: string,
-  photoUrl: string | undefined,
-  ringColor: string,
-  bgColor: string,
-  textColor: string,
-  isSelected: boolean
-): THREE.Sprite {
-  const size = 256;
+// Soft radial glow sprite texture for ambient liquid-glass nebula/bokeh
+function createGlowTexture(innerRgba: string, midRgba: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const initials = name
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  const draw = (img?: HTMLImageElement) => {
-    ctx.clearRect(0, 0, size, size);
-    const c = size / 2;
-    const r = size / 2 - 18;
-
-    // Soft studio drop shadow
-    ctx.save();
-    ctx.shadowColor = isSelected ? 'rgba(255, 77, 0, 0.42)' : 'rgba(28, 28, 46, 0.22)';
-    ctx.shadowBlur = isSelected ? 26 : 16;
-    ctx.shadowOffsetY = 6;
-    ctx.beginPath();
-    ctx.arc(c, c, r, 0, Math.PI * 2);
-    ctx.fillStyle = bgColor;
-    ctx.fill();
-    ctx.restore();
-
-    if (img) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(c, c, r - 5, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const sc = Math.max((r * 2) / img.width, (r * 2) / img.height);
-      const dw = img.width * sc;
-      const dh = img.height * sc;
-      ctx.drawImage(img, c - dw / 2, c - dh / 2, dw, dh);
-      ctx.restore();
-    } else {
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = textColor;
-      ctx.font = '800 72px system-ui, -apple-system, sans-serif';
-      ctx.fillText(initials || 'M', c, c + 4);
-    }
-
-    // Crisp outer ring
-    ctx.beginPath();
-    ctx.arc(c, c, r, 0, Math.PI * 2);
-    ctx.strokeStyle = ringColor;
-    ctx.lineWidth = isSelected ? 12 : 8;
-    ctx.stroke();
-
-    texture.needsUpdate = true;
-  };
-
-  draw();
-  if (photoUrl) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => draw(img);
-    img.src = photoUrl;
-  }
-
-  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  const scale = isSelected ? 2.5 : 1.95;
-  sprite.scale.set(scale, scale, 1);
-  return sprite;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, innerRgba);
+  grad.addColorStop(0.45, midRgba);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
 }
 
-// Clean Apple-Glass 3D Nameplate Sprite (Clickable!)
-function createNameSprite(
-  name: string,
-  subtitle: string,
-  isSelected: boolean,
-  isLoggedInUser: boolean
-): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 400;
-  canvas.height = 104;
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const x = 14;
-  const y = 12;
-  const w = canvas.width - 28;
-  const h = canvas.height - 24;
-  const r = 24;
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = isSelected ? '#1C1C2E' : 'rgba(255, 255, 255, 0.94)';
+// Rounded rectangle path helper
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);
@@ -723,39 +639,210 @@ function createNameSprite(
   ctx.lineTo(x, y + r);
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+}
 
-  ctx.strokeStyle = isSelected
-    ? '#ff4d00'
-    : isLoggedInUser
-    ? '#ff4d00'
-    : 'rgba(148, 163, 184, 0.45)';
-  ctx.lineWidth = isSelected || isLoggedInUser ? 3.5 : 2;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = isSelected ? '#ffffff' : '#0f172a';
-  ctx.font = `800 ${isSelected ? 24 : 22}px system-ui, -apple-system, sans-serif`;
-  const shortName = name.length > 22 ? name.slice(0, 20) + '…' : name;
-  ctx.fillText(shortName, canvas.width / 2, subtitle ? 46 : 58);
-
-  if (subtitle) {
-    ctx.fillStyle = isSelected ? '#fbbf24' : isLoggedInUser ? '#ff4d00' : '#64748b';
-    ctx.font = '700 16px system-ui, -apple-system, sans-serif';
-    ctx.fillText(subtitle, canvas.width / 2, 72);
-  }
+// High-resolution Liquid Glass Card CanvasTexture for true 3D glass planes
+function createLiquidGlassCardTexture(options: {
+  name: string;
+  subtitle: string;
+  badgeText: string;
+  accentHex: string;
+  secondaryHex: string;
+  photoUrl?: string;
+  isSelected: boolean;
+}): THREE.CanvasTexture {
+  const W = 512;
+  const H = 640;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  const mat = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: false,
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(isSelected ? 4.8 : 4.0, isSelected ? 1.25 : 1.04, 1);
-  return sprite;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+
+  const initials = options.name
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const renderCard = (img?: HTMLImageElement) => {
+    ctx.clearRect(0, 0, W, H);
+
+    const pad = 16;
+    const cw = W - pad * 2;
+    const ch = H - pad * 2;
+
+    // 1. Translucent Liquid Glass Base Fill
+    ctx.save();
+    drawRoundedRect(ctx, pad, pad, cw, ch, 44);
+    const bgGrad = ctx.createLinearGradient(pad, pad, pad + cw, pad + ch);
+    bgGrad.addColorStop(0, options.isSelected ? 'rgba(38, 48, 92, 0.86)' : 'rgba(18, 25, 52, 0.76)');
+    bgGrad.addColorStop(0.55, 'rgba(12, 17, 38, 0.82)');
+    bgGrad.addColorStop(1, 'rgba(24, 20, 56, 0.88)');
+    ctx.fillStyle = bgGrad;
+    ctx.fill();
+    ctx.clip();
+
+    // 2. Internal Ambient Liquid-Glass Color Bleed (from top orb & bottom corner)
+    const topGlow = ctx.createRadialGradient(W / 2, 130, 10, W / 2, 130, 240);
+    topGlow.addColorStop(0, options.accentHex + '66');
+    topGlow.addColorStop(0.55, options.accentHex + '20');
+    topGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, W, H);
+
+    const botGlow = ctx.createRadialGradient(W - 60, H - 60, 10, W - 60, H - 60, 240);
+    botGlow.addColorStop(0, options.secondaryHex + '45');
+    botGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = botGlow;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Diagonal Specular Glass Reflection Sheen
+    const sheen = ctx.createLinearGradient(0, 0, W * 0.85, H * 0.5);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+    sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.05)');
+    sheen.addColorStop(0.36, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(pad, pad, cw, ch);
+
+    // 4. Top Status Pill
+    ctx.save();
+    drawRoundedRect(ctx, W / 2 - 110, 44, 220, 40, 20);
+    ctx.fillStyle = options.accentHex + '2E';
+    ctx.fill();
+    ctx.strokeStyle = options.accentHex + '99';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(options.badgeText.toUpperCase(), W / 2, 65);
+    ctx.restore();
+
+    // 5. Circular Glass Avatar Frame
+    const cx = W / 2;
+    const cy = 225;
+    const ar = 104;
+
+    ctx.save();
+    ctx.shadowColor = options.accentHex;
+    ctx.shadowBlur = options.isSelected ? 36 : 22;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ar, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b1024';
+    ctx.fill();
+    ctx.restore();
+
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, ar - 6, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      const sc = Math.max((ar * 2) / img.width, (ar * 2) / img.height);
+      const dw = img.width * sc;
+      const dh = img.height * sc;
+      ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.save();
+      const avGrad = ctx.createLinearGradient(cx - ar, cy - ar, cx + ar, cy + ar);
+      avGrad.addColorStop(0, options.accentHex + '44');
+      avGrad.addColorStop(1, options.secondaryHex + '44');
+      ctx.beginPath();
+      ctx.arc(cx, cy, ar - 6, 0, Math.PI * 2);
+      ctx.fillStyle = avGrad;
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 78px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials || 'M', cx, cy + 4);
+      ctx.restore();
+    }
+
+    // Avatar Neon Rim
+    ctx.beginPath();
+    ctx.arc(cx, cy, ar, 0, Math.PI * 2);
+    ctx.strokeStyle = options.isSelected ? '#ffffff' : options.accentHex;
+    ctx.lineWidth = options.isSelected ? 7 : 5;
+    ctx.stroke();
+
+    // 6. Name Typography (auto-wrapped to 2 lines if long)
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 38px system-ui, -apple-system, sans-serif';
+
+    const words = options.name.split(' ');
+    let line1 = '';
+    let line2 = '';
+    for (const w of words) {
+      if ((line1 + ' ' + w).trim().length <= 16) {
+        line1 = (line1 + ' ' + w).trim();
+      } else {
+        line2 = (line2 + ' ' + w).trim();
+      }
+    }
+    if (line2.length > 18) line2 = line2.slice(0, 16) + '…';
+
+    if (line2) {
+      ctx.fillText(line1, W / 2, 392);
+      ctx.fillText(line2, W / 2, 438);
+    } else {
+      ctx.fillText(line1 || options.name, W / 2, 412);
+    }
+
+    // 7. Subtitle (Years / Location)
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+    ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText(options.subtitle, W / 2, 495);
+
+    // 8. Glowing Bottom Accent Bar (inspired by 1000022051.jpg)
+    ctx.save();
+    ctx.shadowColor = options.accentHex;
+    ctx.shadowBlur = 18;
+    drawRoundedRect(ctx, W / 2 - 70, H - 68, 140, 12, 6);
+    const barGrad = ctx.createLinearGradient(W / 2 - 70, 0, W / 2 + 70, 0);
+    barGrad.addColorStop(0, options.accentHex);
+    barGrad.addColorStop(1, options.secondaryHex);
+    ctx.fillStyle = barGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+
+    // 9. Crisp Outer Liquid-Glass Rim Border
+    drawRoundedRect(ctx, pad, pad, cw, ch, 44);
+    const borderGrad = ctx.createLinearGradient(pad, pad, pad + cw, pad + ch);
+    borderGrad.addColorStop(0, options.isSelected ? '#ffffff' : options.accentHex);
+    borderGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.35)');
+    borderGrad.addColorStop(1, options.secondaryHex);
+    ctx.strokeStyle = borderGrad;
+    ctx.lineWidth = options.isSelected ? 8 : 4.5;
+    ctx.stroke();
+
+    texture.needsUpdate = true;
+  };
+
+  renderCard();
+
+  if (options.photoUrl) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => renderCard(img);
+    img.src = options.photoUrl;
+  }
+
+  return texture;
 }
 
 export default function FamilyTreeTab({
@@ -784,7 +871,7 @@ export default function FamilyTreeTab({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
-  const orbitRef = useRef({ theta: 0.22, phi: 1.32, radius: 22 });
+  const orbitRef = useRef({ theta: 0.25, phi: 1.38, radius: 22 });
   const hasCenteredOnUserRef = useRef(false);
 
   // 1. Fetch logged-in user's name from Supabase profiles
@@ -797,7 +884,8 @@ export default function FamilyTreeTab({
       .single()
       .then(({ data }: any) => {
         if (!data) return;
-        const full = `${data.first_name || ''} ${data.last_name || ''}`.trim() || data.display_name || '';
+        const full =
+          `${data.first_name || ''} ${data.last_name || ''}`.trim() || data.display_name || '';
         if (full) setLoggedInUserName(full);
       });
   }, [supabase, userId]);
@@ -964,7 +1052,7 @@ export default function FamilyTreeTab({
     return { ancestorIds: anc, descendantIds: desc, spouseIds: sp };
   }, [selectedId, peopleMap]);
 
-  // Clean Linear-in-3D Tiered Layout (easy to read & orbit)
+  // True 3D Curved Gallery Layout: Generations layered in Y + curved Z-depth amphitheater
   const { positions, genTiers } = useMemo(() => {
     const byGen: Record<number, TreePerson[]> = {};
     people.forEach((p) => {
@@ -982,7 +1070,7 @@ export default function FamilyTreeTab({
 
     gens.forEach((g) => {
       const group = byGen[g];
-      const y = (midGen - g) * 6.2;
+      const y = (midGen - g) * 7.8;
 
       const placed = new Set<string>();
       const units: TreePerson[][] = [];
@@ -1001,19 +1089,19 @@ export default function FamilyTreeTab({
         }
       });
 
-      const unitSpacing = 6.8;
-      const totalW = Math.max(8, (units.length - 1) * unitSpacing);
-      tiers.push({ gen: g, y, width: totalW + 8 });
+      const unitSpacing = 8.4;
+      const totalW = Math.max(10, (units.length - 1) * unitSpacing);
+      tiers.push({ gen: g, y, width: totalW + 10 });
 
       units.forEach((unit, idx) => {
         const cx = units.length === 1 ? 0 : -totalW / 2 + idx * unitSpacing;
-        // Subtle 3D arc depth so it feels dimensional while staying linear & readable
+        // Curved 3D amphitheater depth so side cards wrap immersively around you
         const normX = totalW > 0 ? cx / (totalW / 2) : 0;
-        const cz = -Math.abs(normX) * 2.2;
+        const cz = -normX * normX * 4.5 + (g - midGen) * 1.1;
 
         if (unit.length === 2) {
-          coords[unit[0].id] = new THREE.Vector3(cx - 1.75, y, cz);
-          coords[unit[1].id] = new THREE.Vector3(cx + 1.75, y, cz);
+          coords[unit[0].id] = new THREE.Vector3(cx - 2.1, y, cz);
+          coords[unit[1].id] = new THREE.Vector3(cx + 2.1, y, cz);
         } else {
           coords[unit[0].id] = new THREE.Vector3(cx, y, cz);
         }
@@ -1031,7 +1119,7 @@ export default function FamilyTreeTab({
     }
   }, [selectedId, positions]);
 
-  // Build & animate the Hub-Styled 3D Interactive Scene
+  // Build & animate the True 3D Liquid Glass Scene
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -1040,50 +1128,91 @@ export default function FamilyTreeTab({
     const height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0xf5f5f7, 0.0085);
+    scene.fog = new THREE.FogExp2(0x060918, 0.0085);
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 240);
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 260);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Soft floating architectural studio particles
-    const partGeo = new THREE.BufferGeometry();
-    const partCount = 260;
-    const partPos = new Float32Array(partCount * 3);
-    for (let i = 0; i < partCount * 3; i++) {
-      partPos[i] = (Math.random() - 0.5) * 90;
-    }
-    partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
-    const partMat = new THREE.PointsMaterial({
-      color: 0x94a3b8,
-      size: 0.14,
-      transparent: true,
-      opacity: 0.4,
-    });
-    scene.add(new THREE.Points(partGeo, partMat));
+    // 1. Dynamic Liquid-Glass Ambient Lighting (Cyan, Violet, Millerites Orange)
+    scene.add(new THREE.AmbientLight(0xc7d2fe, 0.85));
 
-    // Subtle horizontal generation guide lines
-    genTiers.forEach((tier) => {
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-tier.width / 2, tier.y, -2.5),
-        new THREE.Vector3(tier.width / 2, tier.y, -2.5),
-      ]);
-      const lineMat = new THREE.LineBasicMaterial({
-        color: 0xcbd5e1,
+    const cyanLight = new THREE.PointLight(0x22d3ee, 3.2, 120);
+    cyanLight.position.set(22, 16, 26);
+    scene.add(cyanLight);
+
+    const purpleLight = new THREE.PointLight(0xa855f7, 3.0, 120);
+    purpleLight.position.set(-24, -10, 22);
+    scene.add(purpleLight);
+
+    const orangeLight = new THREE.PointLight(0xff4d00, 2.2, 100);
+    orangeLight.position.set(0, 24, -18);
+    scene.add(orangeLight);
+
+    // 2. Volumetric Ambient Nebula / Bokeh Sprites in Deep Space
+    const cyanGlowTex = createGlowTexture('rgba(34, 211, 238, 0.28)', 'rgba(34, 211, 238, 0.08)');
+    const purpleGlowTex = createGlowTexture('rgba(168, 85, 247, 0.28)', 'rgba(168, 85, 247, 0.08)');
+    const orangeGlowTex = createGlowTexture('rgba(255, 77, 0, 0.22)', 'rgba(255, 77, 0, 0.05)');
+
+    const nebulaData = [
+      { pos: [-26, 12, -32], scale: 52, map: purpleGlowTex },
+      { pos: [26, -6, -34], scale: 56, map: cyanGlowTex },
+      { pos: [0, 20, -40], scale: 48, map: orangeGlowTex },
+    ];
+    nebulaData.forEach((n) => {
+      const s = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: n.map,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      s.position.set(n.pos[0], n.pos[1], n.pos[2]);
+      s.scale.set(n.scale, n.scale, 1);
+      scene.add(s);
+    });
+
+    // 3. Floating 3D Liquid Particles (Cyan & White stardust)
+    const createParticles = (count: number, color: number, size: number, spread: number) => {
+      const geo = new THREE.BufferGeometry();
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i++) {
+        arr[i] = (Math.random() - 0.5) * spread;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const mat = new THREE.PointsMaterial({
+        color,
+        size,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
       });
-      scene.add(new THREE.Line(lineGeo, lineMat));
-    });
+      return new THREE.Points(geo, mat);
+    };
+    const pCyan = createParticles(260, 0x38bdf8, 0.16, 110);
+    const pViolet = createParticles(220, 0xc084fc, 0.18, 100);
+    scene.add(pCyan, pViolet);
 
-    // Clickable objects (BOTH avatar orbs AND floating nameplates!)
-    const clickableObjects: THREE.Object3D[] = [];
+    // 4. True 3D Liquid Glass Monolith Cards
+    const clickableGroups: THREE.Object3D[] = [];
+    const floatingCards: { group: THREE.Group; baseY: number; phase: number }[] = [];
     const drawnSpousePairs = new Set<string>();
 
-    people.forEach((p) => {
+    const cardW = 3.2;
+    const cardH = 4.0;
+    const cardDepth = 0.16;
+
+    const glassBlockGeo = new THREE.BoxGeometry(cardW, cardH, cardDepth);
+    const frontPlaneGeo = new THREE.PlaneGeometry(cardW * 0.98, cardH * 0.98);
+    const orbGeo = new THREE.SphereGeometry(0.92, 24, 24);
+
+    people.forEach((p, idx) => {
       const pos = positions[p.id];
       if (!pos) return;
 
@@ -1094,59 +1223,125 @@ export default function FamilyTreeTab({
       const isDesc = descendantIds.has(p.id);
       const isSpouse = spouseIds.has(p.id);
 
-      let ringColor = '#cbd5e1';
-      let bgColor = '#ffffff';
-      let textColor = '#334155';
+      let accentHex = '#8b5cf6'; // Violet default
+      let secondaryHex = '#22d3ee'; // Cyan secondary
+      let accentNum = 0x8b5cf6;
+      let badgeText = `Gen ${p.generation + 1}`;
 
-      if (isSelected) {
-        ringColor = '#ff4d00';
-        bgColor = '#1C1C2E';
-        textColor = '#fbbf24';
-      } else if (isMe) {
-        ringColor = '#ff4d00';
-        bgColor = '#fff7ed';
-        textColor = '#ff4d00';
+      if (isMe) {
+        accentHex = '#ff4d00';
+        secondaryHex = '#f59e0b';
+        accentNum = 0xff4d00;
+        badgeText = 'You';
+      } else if (isSelected) {
+        accentHex = '#22d3ee';
+        secondaryHex = '#a855f7';
+        accentNum = 0x22d3ee;
+        badgeText = relationshipToViewer || `Gen ${p.generation + 1}`;
       } else if (isAnc) {
-        ringColor = '#f59e0b';
-        bgColor = '#fffbeb';
-        textColor = '#b45309';
+        accentHex = '#f59e0b';
+        secondaryHex = '#ff4d00';
+        accentNum = 0xf59e0b;
+        badgeText = 'Ancestor';
       } else if (isDesc) {
-        ringColor = '#1C1C2E';
-        bgColor = '#f1f5f9';
-        textColor = '#1C1C2E';
+        accentHex = '#22d3ee';
+        secondaryHex = '#3b82f6';
+        accentNum = 0x22d3ee;
+        badgeText = 'Descendant';
       } else if (isSpouse) {
-        ringColor = '#f43f5e';
-        bgColor = '#fff1f2';
-        textColor = '#e11d48';
+        accentHex = '#ec4899';
+        secondaryHex = '#a855f7';
+        accentNum = 0xec4899;
+        badgeText = 'Spouse';
       }
 
-      // 1. Clickable 3D Avatar Orb
-      const avatarSprite = createAvatarSprite(
-        p.name,
-        photoUrl,
-        ringColor,
-        bgColor,
-        textColor,
-        isSelected
-      );
-      avatarSprite.position.copy(pos);
-      avatarSprite.userData = { personId: p.id };
-      scene.add(avatarSprite);
-      clickableObjects.push(avatarSprite);
+      const cardGroup = new THREE.Group();
+      cardGroup.position.copy(pos);
+      // Gently angle outer cards inward toward the viewer for real 3D amphitheater depth
+      cardGroup.rotation.y = Math.max(-0.35, Math.min(0.35, -pos.x * 0.018));
+      cardGroup.userData = { personId: p.id };
 
-      // 2. Clickable 3D Nameplate below orb
-      const subtitle = isMe
-        ? 'You'
-        : p.birthYear
+      if (isSelected) {
+        cardGroup.scale.setScalar(1.16);
+      }
+
+      // A. Glowing Color-Coded Orb peeking behind top edge (inspired by 1000022051.jpg)
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: accentNum,
+        emissive: accentNum,
+        emissiveIntensity: isSelected ? 1.4 : 0.85,
+        roughness: 0.15,
+        metalness: 0.1,
+      });
+      const backOrb = new THREE.Mesh(orbGeo, orbMat);
+      backOrb.position.set(0, cardH * 0.44, -0.52);
+      backOrb.scale.set(1.15, 0.9, 0.65);
+      cardGroup.add(backOrb);
+
+      // B. Physical 3D Translucent Glass Slab (gives true 3D edge thickness & specular catchlights)
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        emissive: accentNum,
+        emissiveIntensity: isSelected ? 0.25 : 0.08,
+        roughness: 0.12,
+        metalness: 0.15,
+        transmission: 0.45,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const glassBlock = new THREE.Mesh(glassBlockGeo, glassMat);
+      cardGroup.add(glassBlock);
+
+      // C. Crisp Liquid-Glass UI Face Texture (Front & Back so it's readable from any 3D angle)
+      const subtitle = p.birthYear
         ? `${p.birthYear}${p.deathYear ? ` – ${p.deathYear}` : ''}`
-        : `Gen ${p.generation + 1}`;
-      const labelSprite = createNameSprite(p.name, subtitle, isSelected, isMe);
-      labelSprite.position.set(pos.x, pos.y - 1.65, pos.z);
-      labelSprite.userData = { personId: p.id };
-      scene.add(labelSprite);
-      clickableObjects.push(labelSprite);
+        : p.birthPlace || `Generation ${p.generation + 1}`;
 
-      // 3. Spouse Link
+      const cardTex = createLiquidGlassCardTexture({
+        name: p.name,
+        subtitle,
+        badgeText,
+        accentHex,
+        secondaryHex,
+        photoUrl,
+        isSelected,
+      });
+
+      const faceMat = new THREE.MeshBasicMaterial({
+        map: cardTex,
+        transparent: true,
+      });
+
+      const frontFace = new THREE.Mesh(frontPlaneGeo, faceMat);
+      frontFace.position.z = cardDepth / 2 + 0.015;
+      cardGroup.add(frontFace);
+
+      const backFace = new THREE.Mesh(frontPlaneGeo, faceMat);
+      backFace.position.z = -(cardDepth / 2 + 0.015);
+      backFace.rotation.y = Math.PI;
+      cardGroup.add(backFace);
+
+      // D. Soft Glow Aura behind selected card
+      if (isSelected || isMe) {
+        const auraTex = isMe ? orangeGlowTex : cyanGlowTex;
+        const aura = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: auraTex,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          })
+        );
+        aura.position.set(0, 0, -0.65);
+        aura.scale.set(7.2, 8.2, 1);
+        cardGroup.add(aura);
+      }
+
+      scene.add(cardGroup);
+      clickableGroups.push(cardGroup);
+      floatingCards.push({ group: cardGroup, baseY: pos.y, phase: idx * 0.75 });
+
+      // 5. 3D Glowing Fiber-Optic Tube for Spouses
       p.spouseIds.forEach((sid) => {
         const pairKey = [p.id, sid].sort().join('-');
         if (drawnSpousePairs.has(pairKey) || !positions[sid]) return;
@@ -1157,16 +1352,21 @@ export default function FamilyTreeTab({
           sid === selectedId ||
           (ancestorIds.has(p.id) && ancestorIds.has(sid));
 
-        const spGeo = new THREE.BufferGeometry().setFromPoints([pos, positions[sid]]);
-        const spMat = new THREE.LineBasicMaterial({
-          color: isActive ? 0xff4d00 : 0x94a3b8,
+        const sPos = positions[sid];
+        const curve = new THREE.LineCurve3(
+          new THREE.Vector3(pos.x, pos.y, pos.z - 0.25),
+          new THREE.Vector3(sPos.x, sPos.y, sPos.z - 0.25)
+        );
+        const tubeGeo = new THREE.TubeGeometry(curve, 12, isActive ? 0.09 : 0.05, 8, false);
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: isActive ? 0xec4899 : 0x6366f1,
           transparent: true,
           opacity: isActive ? 0.95 : 0.45,
         });
-        scene.add(new THREE.Line(spGeo, spMat));
+        scene.add(new THREE.Mesh(tubeGeo, tubeMat));
       });
 
-      // 4. Curved 3D Bloodline Arcs (Parent -> Child)
+      // 6. 3D Glowing Fiber-Optic Tubes for Parent -> Child Bloodlines
       p.parentIds.forEach((pid) => {
         const pPos = positions[pid];
         if (!pPos) return;
@@ -1178,24 +1378,34 @@ export default function FamilyTreeTab({
           (pid === selectedId && descendantIds.has(p.id)) ||
           (descendantIds.has(pid) && descendantIds.has(p.id));
 
-        const midY = (pPos.y + pos.y) / 2;
+        const start = new THREE.Vector3(pPos.x, pPos.y - cardH / 2, pPos.z - 0.2);
+        const end = new THREE.Vector3(pos.x, pos.y + cardH / 2, pos.z - 0.2);
+        const midY = (start.y + end.y) / 2;
         const curve = new THREE.CubicBezierCurve3(
-          pPos,
-          new THREE.Vector3(pPos.x, midY, pPos.z),
-          new THREE.Vector3(pos.x, midY, pos.z),
-          pos
+          start,
+          new THREE.Vector3(start.x, midY, start.z - 0.6),
+          new THREE.Vector3(end.x, midY, end.z - 0.6),
+          end
         );
-        const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
-        const arcMat = new THREE.LineBasicMaterial({
-          color: isAncArc ? 0xff4d00 : isDescArc ? 0x1c1c2e : 0xcbd5e1,
+
+        const isHighlighted = isAncArc || isDescArc;
+        const tubeGeo = new THREE.TubeGeometry(
+          curve,
+          24,
+          isHighlighted ? 0.085 : 0.04,
+          8,
+          false
+        );
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: isAncArc ? 0xf59e0b : isDescArc ? 0x22d3ee : 0x4f46e5,
           transparent: true,
-          opacity: isAncArc || isDescArc ? 0.95 : 0.65,
+          opacity: isHighlighted ? 0.95 : 0.35,
         });
-        scene.add(new THREE.Line(arcGeo, arcMat));
+        scene.add(new THREE.Mesh(tubeGeo, tubeMat));
       });
     });
 
-    // Smooth Orbit & Click Raycasting
+    // Smooth Orbit, Pinch/Wheel Zoom & 3D Click Raycasting
     let isDragging = false;
     let moved = false;
     let prevX = 0;
@@ -1215,11 +1425,11 @@ export default function FamilyTreeTab({
       if (!isDragging) return;
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
-      orbitRef.current.theta -= dx * 0.006;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      orbitRef.current.theta -= dx * 0.0065;
       orbitRef.current.phi = Math.max(
-        0.4,
-        Math.min(Math.PI - 0.4, orbitRef.current.phi - dy * 0.006)
+        0.42,
+        Math.min(Math.PI - 0.42, orbitRef.current.phi - dy * 0.0065)
       );
       prevX = e.clientX;
       prevY = e.clientY;
@@ -1231,11 +1441,14 @@ export default function FamilyTreeTab({
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(clickableObjects);
+        const hits = raycaster.intersectObjects(clickableGroups, true);
         if (hits.length > 0) {
-          const hitId = hits[0].object.userData.personId;
-          if (hitId) {
-            setSelectedId(hitId);
+          let obj: THREE.Object3D | null = hits[0].object;
+          while (obj && !obj.userData?.personId) {
+            obj = obj.parent;
+          }
+          if (obj?.userData?.personId) {
+            setSelectedId(obj.userData.personId);
           }
         }
       }
@@ -1245,8 +1458,8 @@ export default function FamilyTreeTab({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       orbitRef.current.radius = Math.max(
-        9,
-        Math.min(48, orbitRef.current.radius + e.deltaY * 0.022)
+        10,
+        Math.min(54, orbitRef.current.radius + e.deltaY * 0.025)
       );
     };
 
@@ -1267,8 +1480,19 @@ export default function FamilyTreeTab({
     window.addEventListener('resize', onResize);
 
     let animId = 0;
+    const clock = new THREE.Clock();
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Subtle weightless 3D float on liquid-glass cards
+      floatingCards.forEach((fc) => {
+        fc.group.position.y = fc.baseY + Math.sin(t * 1.15 + fc.phase) * 0.14;
+      });
+
+      pCyan.rotation.y = t * 0.015;
+      pViolet.rotation.y = -t * 0.012;
+
       const { theta, phi, radius } = orbitRef.current;
       currentLookAt.lerp(cameraTargetRef.current, 0.075);
       camera.position.set(
@@ -1301,7 +1525,12 @@ export default function FamilyTreeTab({
     spouseIds,
     customPhotos,
     isFullscreen,
+    relationshipToViewer,
   ]);
+
+  const adjustZoom = (delta: number) => {
+    orbitRef.current.radius = Math.max(10, Math.min(54, orbitRef.current.radius + delta));
+  };
 
   const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1411,48 +1640,53 @@ export default function FamilyTreeTab({
     : 0;
 
   return (
-    <div className="animate-in fade-in duration-500 max-w-5xl mx-auto relative z-10 space-y-5">
-      {/* HUB-MATCHING BENTO HEADER */}
+    <div
+      className={`max-w-5xl mx-auto relative space-y-5 ${
+        isFullscreen ? 'z-[70]' : 'z-10 animate-in fade-in duration-500'
+      }`}
+    >
+      {/* LIQUID GLASS HEADER BENTO (Hidden in Fullscreen) */}
       {!isFullscreen && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <div className="md:col-span-8 bg-white/85 backdrop-blur-2xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[32px] p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-12 -top-12 w-48 h-48 bg-gradient-to-br from-amber-200/40 to-orange-300/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="md:col-span-8 bg-[#0b1024] border border-cyan-400/20 text-white shadow-[0_14px_40px_rgba(6,9,24,0.35)] rounded-[32px] p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute -right-14 -top-14 w-56 h-56 bg-cyan-400/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -left-10 -bottom-14 w-52 h-52 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3 relative z-10">
-              <span className="inline-flex items-center gap-1.5 bg-slate-900/5 border border-slate-900/10 text-slate-700 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-1.5 rounded-full">
-                <GitBranch size={12} className="text-[#ff4d00]" /> 3D Family Tree
+              <span className="inline-flex items-center gap-1.5 bg-cyan-400/15 border border-cyan-400/30 text-cyan-300 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-1.5 rounded-full">
+                <Sparkles size={12} /> 3D Liquid Glass Tree
               </span>
               <a
                 href={ancestryTreeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200/80 px-3 py-1 rounded-full transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-white/80 bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full transition-colors"
               >
                 Open Ancestry <ExternalLink size={11} />
               </a>
             </div>
             <div className="relative z-10">
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 mb-1.5">
-                Millerites Roots
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-1.5">
+                Millerites <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-violet-400 to-[#ff4d00]">Roots</span>
               </h1>
-              <p className="text-slate-500 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-                Drag to orbit in 3D, tap any relative's icon or name to view their records, stories, and how you're related.
+              <p className="text-white/65 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
+                Orbit floating 3D glass portraits, trace glowing fiber-optic bloodlines, and tap any card to view records, stories, and how you’re related.
               </p>
             </div>
           </div>
 
-          <div className="md:col-span-4 bg-[#1C1C2E] text-white shadow-[0_12px_35px_rgba(28,28,46,0.18)] rounded-[32px] p-6 flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-amber-400/15 rounded-full blur-2xl pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+          <div className="md:col-span-4 bg-gradient-to-br from-[#161b36] via-[#0e1329] to-[#1a1233] border border-violet-400/25 text-white shadow-[0_14px_40px_rgba(6,9,24,0.35)] rounded-[32px] p-6 flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-[#ff4d00]/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex items-center justify-between relative z-10">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300 bg-violet-400/15 border border-violet-400/30 px-3 py-1 rounded-full">
                 {isCustomTree ? 'Live Ancestry Tree' : 'Family Preview'}
               </span>
-              <Users size={15} className="text-white/50" />
+              <Users size={15} className="text-cyan-300/70" />
             </div>
 
-            <div className="my-4">
+            <div className="my-4 relative z-10">
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-black tracking-tight">{people.length}</span>
-                <span className="text-xs text-white/60 font-medium">Relatives</span>
+                <span className="text-xs text-white/60 font-medium">3D Glass Cards</span>
               </div>
               <p className="text-[11px] text-white/55 font-medium mt-1">
                 {loggedInPersonId
@@ -1464,9 +1698,9 @@ export default function FamilyTreeTab({
             <button
               type="button"
               onClick={() => setIsFullscreen(true)}
-              className="w-full py-2.5 px-4 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-md shadow-orange-500/20"
+              className="relative z-10 w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-violet-500 to-[#ff4d00] hover:brightness-110 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition shadow-lg shadow-cyan-500/20"
             >
-              <Maximize2 size={13} /> Open Fullscreen 3D
+              <Maximize2 size={13} /> Enter 3D Fullscreen
             </button>
           </div>
         </div>
@@ -1481,36 +1715,40 @@ export default function FamilyTreeTab({
         onChange={handlePortraitUpload}
       />
 
-      {/* 3D INTERACTIVE VIEWPORT (HUB LIGHT-GLASS STYLE) */}
+      {/* IMMERSIVE 3D LIQUID GLASS VIEWPORT */}
       <div
         className={
           isFullscreen
-            ? 'fixed inset-0 z-50 flex flex-col bg-[#F5F5F7]'
-            : 'relative rounded-[32px] overflow-hidden border border-white bg-gradient-to-b from-[#FFFFFF] via-[#F5F5F7] to-[#ECEEF2] shadow-[0_8px_30px_rgb(0,0,0,0.06)]'
+            ? 'fixed inset-0 z-[70] flex flex-col bg-[#060918]'
+            : 'relative rounded-[32px] overflow-hidden border border-cyan-400/20 bg-[#060918] shadow-[0_18px_50px_rgba(6,9,24,0.45)]'
         }
+        style={{
+          background:
+            'radial-gradient(ellipse at 25% 20%, rgba(139, 92, 246, 0.22) 0%, transparent 50%), radial-gradient(ellipse at 80% 75%, rgba(34, 211, 238, 0.18) 0%, transparent 50%), #060918',
+        }}
       >
         <div
           ref={mountRef}
           className={
             isFullscreen
               ? 'w-full h-full touch-none cursor-grab active:cursor-grabbing'
-              : 'w-full h-[490px] sm:h-[570px] touch-none cursor-grab active:cursor-grabbing'
+              : 'w-full h-[500px] sm:h-[580px] touch-none cursor-grab active:cursor-grabbing'
           }
         />
 
-        {/* TOP HUD BAR */}
+        {/* TOP LIQUID-GLASS HUD BAR */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none z-20">
-          <div className="relative w-52 sm:w-72 pointer-events-auto">
-            <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="relative w-48 sm:w-72 pointer-events-auto">
+            <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-300/70" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Fly to a relative..."
-              className="w-full bg-white/90 backdrop-blur-xl border border-slate-200/90 rounded-full pl-9 pr-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-slate-400"
+              className="w-full bg-[#0d132b]/75 backdrop-blur-2xl border border-white/15 rounded-full pl-9 pr-3 py-2 text-xs font-medium text-white placeholder:text-white/45 shadow-lg focus:outline-none focus:border-cyan-400"
             />
             {searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-40">
+              <div className="absolute left-0 right-0 mt-1.5 bg-[#0d132b]/95 backdrop-blur-2xl border border-cyan-400/25 rounded-2xl shadow-2xl overflow-hidden z-40">
                 {searchResults.map((p) => (
                   <button
                     key={p.id}
@@ -1519,10 +1757,10 @@ export default function FamilyTreeTab({
                       setSelectedId(p.id);
                       setSearchQuery('');
                     }}
-                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-slate-50 flex items-center justify-between text-slate-800"
+                    className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-white/10 flex items-center justify-between text-white"
                   >
                     <span className="font-bold">{p.name}</span>
-                    <span className="text-[10px] font-semibold text-slate-400">
+                    <span className="text-[10px] font-semibold text-cyan-300/80">
                       {p.birthYear || `Gen ${p.generation + 1}`}
                     </span>
                   </button>
@@ -1537,7 +1775,7 @@ export default function FamilyTreeTab({
                 type="button"
                 onClick={() => setSelectedId(loggedInPersonId)}
                 title="Jump back to me"
-                className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-xl border border-slate-200/90 text-slate-800 text-[11px] font-bold shadow-sm transition"
+                className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-[#0d132b]/75 hover:bg-[#172044] backdrop-blur-2xl border border-white/15 text-white text-[11px] font-bold shadow-lg transition"
               >
                 <UserCheck size={13} className="text-[#ff4d00]" />
                 <span className="hidden sm:inline">Me</span>
@@ -1545,19 +1783,35 @@ export default function FamilyTreeTab({
             )}
             <button
               type="button"
+              onClick={() => adjustZoom(-4)}
+              title="Zoom in"
+              className="w-9 h-9 rounded-full bg-[#0d132b]/75 hover:bg-[#172044] backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
+            >
+              <ZoomIn size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustZoom(4)}
+              title="Zoom out"
+              className="w-9 h-9 rounded-full bg-[#0d132b]/75 hover:bg-[#172044] backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setSelectedId(null);
-                orbitRef.current = { theta: 0.22, phi: 1.32, radius: 24 };
+                orbitRef.current = { theta: 0.25, phi: 1.38, radius: 24 };
               }}
               title="Reset view"
-              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-xl border border-slate-200/90 text-slate-700 flex items-center justify-center shadow-sm transition"
+              className="w-9 h-9 rounded-full bg-[#0d132b]/75 hover:bg-[#172044] backdrop-blur-2xl border border-white/15 text-white/90 flex items-center justify-center shadow-lg transition"
             >
               <RotateCcw size={14} />
             </button>
             <button
               type="button"
               onClick={() => setIsFullscreen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C2E] hover:bg-slate-800 text-white text-[11px] font-bold shadow-md transition"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 hover:brightness-110 text-white text-[11px] font-black uppercase tracking-wider shadow-lg transition"
             >
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
@@ -1566,28 +1820,29 @@ export default function FamilyTreeTab({
         </div>
 
         {/* BOTTOM-LEFT LEGEND PILL */}
-        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-xl border border-slate-200/80 text-[10px] font-bold text-slate-600 shadow-sm pointer-events-none z-20">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#ff4d00]" /> Ancestors</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /> Spouse</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#1C1C2E]" /> Descendants</span>
+        <div className="hidden sm:flex absolute bottom-4 left-4 items-center gap-3 px-3.5 py-2 rounded-full bg-[#0d132b]/75 backdrop-blur-2xl border border-white/15 text-[10px] font-bold text-white/80 shadow-lg pointer-events-none z-20">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#ff4d00]" /> You</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Ancestors</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-500" /> Spouse</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" /> Descendants</span>
         </div>
 
-        {/* SELECTED RELATIVE INFO CARD (Hub Apple-Glass Style with Records & Relationship) */}
+        {/* LIQUID GLASS INFO CARD DRAWER */}
         {selectedPerson && (
           <div
             className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] z-30 ${
-              isFullscreen ? 'max-h-[72vh] sm:max-h-[82vh]' : 'max-h-[75%]'
-            } rounded-[28px] bg-white/95 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-2xl flex flex-col overflow-hidden`}
+              isFullscreen ? 'max-h-[70vh] sm:max-h-[82vh]' : 'max-h-[74%]'
+            } rounded-[28px] bg-[#0c1126]/88 backdrop-blur-2xl border border-cyan-400/25 text-white shadow-[0_20px_60px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden`}
           >
-            {/* Card Header */}
-            <div className="p-4 pb-3 border-b border-slate-200/80 flex items-start justify-between gap-3 shrink-0">
+            {/* Header */}
+            <div className="p-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 shrink-0 bg-gradient-to-r from-cyan-500/10 via-violet-500/10 to-transparent">
               <div className="flex items-start gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   disabled={isUploadingPhoto}
                   title="Upload or change portrait"
-                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 group flex items-center justify-center shadow-sm"
+                  className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-cyan-400/40 shrink-0 group flex items-center justify-center shadow-lg"
                 >
                   {selectedPhotoUrl ? (
                     <img
@@ -1596,13 +1851,13 @@ export default function FamilyTreeTab({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-lg font-black text-slate-500">
+                    <span className="text-lg font-black text-cyan-300">
                       {selectedPerson.name?.[0] || 'M'}
                     </span>
                   )}
-                  <div className="absolute inset-0 bg-slate-900/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     {isUploadingPhoto ? (
-                      <Loader2 size={16} className="animate-spin text-white" />
+                      <Loader2 size={16} className="animate-spin text-cyan-300" />
                     ) : (
                       <Camera size={16} className="text-white" />
                     )}
@@ -1610,30 +1865,27 @@ export default function FamilyTreeTab({
                 </button>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base sm:text-lg font-black text-slate-900 truncate">
-                      {selectedPerson.name}
-                    </h2>
-                  </div>
+                  <h2 className="text-base sm:text-lg font-black text-white truncate">
+                    {selectedPerson.name}
+                  </h2>
 
-                  {/* Relationship Badge to Logged-In User */}
                   {relationshipToViewer && (
-                    <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#ff4d00]/10 border border-[#ff4d00]/25 text-[#ff4d00] text-[10px] font-extrabold">
+                    <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#ff4d00]/25 to-amber-500/25 border border-[#ff4d00]/45 text-amber-200 text-[10px] font-extrabold">
                       {relationshipToViewer}
                     </span>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-medium mt-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/65 font-medium mt-1">
                     {(selectedPerson.birthYear || selectedPerson.deathYear) && (
                       <span className="inline-flex items-center gap-1">
-                        <Calendar size={11} className="text-[#ff4d00]" />
+                        <Calendar size={11} className="text-cyan-400" />
                         {selectedPerson.birthYear || '?'}
                         {selectedPerson.deathYear ? ` – ${selectedPerson.deathYear}` : ''}
                       </span>
                     )}
                     {selectedPerson.birthPlace && (
                       <span className="inline-flex items-center gap-1 truncate">
-                        <MapPin size={11} className="text-slate-400" />
+                        <MapPin size={11} className="text-violet-400" />
                         {selectedPerson.birthPlace}
                       </span>
                     )}
@@ -1643,14 +1895,14 @@ export default function FamilyTreeTab({
                     type="button"
                     onClick={() => photoInputRef.current?.click()}
                     disabled={isUploadingPhoto}
-                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-[#ff4d00] transition"
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-cyan-300 hover:text-cyan-200 transition"
                   >
                     <Camera size={11} />
                     {isUploadingPhoto
                       ? 'Uploading photo...'
                       : selectedPhotoUrl
-                      ? 'Change Photo'
-                      : 'Add Photo'}
+                      ? 'Change 3D Card Photo'
+                      : 'Add 3D Card Photo'}
                   </button>
                 </div>
               </div>
@@ -1658,47 +1910,32 @@ export default function FamilyTreeTab({
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center shrink-0"
               >
                 <X size={14} />
               </button>
             </div>
 
-            {/* Info Card Sub-Tabs: Overview | Records & Data | Stories */}
-            <div className="px-4 pt-2.5 pb-2 border-b border-slate-100 flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setInfoTab('overview')}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                  infoTab === 'overview'
-                    ? 'bg-[#1C1C2E] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                type="button"
-                onClick={() => setInfoTab('records')}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                  infoTab === 'records'
-                    ? 'bg-[#1C1C2E] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Records ({recordCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setInfoTab('stories')}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                  infoTab === 'stories'
-                    ? 'bg-[#1C1C2E] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Stories ({narrativeStories.length})
-              </button>
+            {/* Sub-Tabs */}
+            <div className="px-4 pt-2.5 pb-2 border-b border-white/10 flex items-center gap-1.5 shrink-0">
+              {(['overview', 'records', 'stories'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setInfoTab(tab)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                    infoTab === tab
+                      ? 'bg-gradient-to-r from-cyan-500 to-violet-500 text-white shadow-md'
+                      : 'bg-white/10 text-white/65 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  {tab === 'overview'
+                    ? 'Overview'
+                    : tab === 'records'
+                    ? `Records (${recordCount})`
+                    : `Stories (${narrativeStories.length})`}
+                </button>
+              ))}
             </div>
 
             {/* Scrollable Body */}
@@ -1707,23 +1944,23 @@ export default function FamilyTreeTab({
                 <>
                   <div className="space-y-1.5">
                     {selectedPerson.bio && (
-                      <p className="text-xs text-slate-700 leading-relaxed">{selectedPerson.bio}</p>
+                      <p className="text-xs text-white/90 leading-relaxed">{selectedPerson.bio}</p>
                     )}
-                    <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 font-medium">
+                    <p className="text-[11px] text-cyan-200 bg-cyan-400/10 border border-cyan-400/20 rounded-xl px-3 py-2 font-medium">
                       ✨ {getEraFact(selectedPerson.birthYear)}
                     </p>
                   </div>
 
                   {activeFacts.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Star size={10} className="text-[#ff4d00]" /> Known Facts
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
+                        <Star size={10} className="text-amber-400" /> Known Facts
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {activeFacts.map((fact, idx) => (
                           <span
                             key={idx}
-                            className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200/70 text-[11px] font-semibold text-slate-700"
+                            className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-white/90"
                           >
                             {fact}
                           </span>
@@ -1732,9 +1969,8 @@ export default function FamilyTreeTab({
                     </div>
                   )}
 
-                  {/* Quick-Jump Family Connections */}
-                  <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
                       Immediate Family
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -1744,7 +1980,7 @@ export default function FamilyTreeTab({
                             key={pid}
                             type="button"
                             onClick={() => setSelectedId(pid)}
-                            className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-900 text-[10px] font-bold hover:bg-amber-500/20 transition"
+                            className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[10px] font-bold hover:bg-amber-400/25 transition"
                           >
                             ↑ {peopleMap[pid].name}
                           </button>
@@ -1756,7 +1992,7 @@ export default function FamilyTreeTab({
                             key={sid}
                             type="button"
                             onClick={() => setSelectedId(sid)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/25 text-rose-700 text-[10px] font-bold hover:bg-rose-500/20 transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-500/15 border border-pink-400/35 text-pink-200 text-[10px] font-bold hover:bg-pink-500/25 transition"
                           >
                             <Heart size={9} fill="currentColor" /> {peopleMap[sid].name}
                           </button>
@@ -1768,7 +2004,7 @@ export default function FamilyTreeTab({
                             key={cid}
                             type="button"
                             onClick={() => setSelectedId(cid)}
-                            className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold hover:bg-slate-200 transition"
+                            className="px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold hover:bg-cyan-400/25 transition"
                           >
                             ↓ {peopleMap[cid].name}
                           </button>
@@ -1781,57 +2017,55 @@ export default function FamilyTreeTab({
 
               {infoTab === 'records' && (
                 <div className="space-y-3.5">
-                  {/* Vital Data Summary */}
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
+                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/45">
                         Birth
                       </p>
-                      <p className="text-xs font-bold text-slate-900 mt-0.5">
+                      <p className="text-xs font-bold text-white mt-0.5">
                         {selectedPerson.birthYear || 'Unknown'}
                       </p>
                       {selectedPerson.birthPlace && (
-                        <p className="text-[10px] text-slate-500 truncate">
+                        <p className="text-[10px] text-white/60 truncate">
                           {selectedPerson.birthPlace}
                         </p>
                       )}
                     </div>
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
+                      <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/45">
                         Generation
                       </p>
-                      <p className="text-xs font-bold text-slate-900 mt-0.5">
+                      <p className="text-xs font-bold text-white mt-0.5">
                         Generation {selectedPerson.generation + 1}
                       </p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[10px] text-white/60">
                         {selectedPerson.deathYear ? `Passed ${selectedPerson.deathYear}` : 'Living / Unlisted'}
                       </p>
                     </div>
                   </div>
 
-                  {/* Life Events & Residences */}
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                      <Clock size={10} className="text-[#ff4d00]" /> Life Events & Residences
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
+                      <Clock size={10} className="text-cyan-400" /> Life Events & Residences
                     </p>
                     {selectedPerson.events && selectedPerson.events.length > 0 ? (
                       <div className="space-y-1.5">
                         {selectedPerson.events.map((ev, idx) => (
                           <div
                             key={idx}
-                            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-start justify-between gap-2"
+                            className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs flex items-start justify-between gap-2"
                           >
                             <div className="min-w-0">
-                              <span className="font-bold text-slate-900">{ev.type}</span>
-                              {ev.detail && <span className="text-slate-600"> — {ev.detail}</span>}
+                              <span className="font-bold text-white">{ev.type}</span>
+                              {ev.detail && <span className="text-white/75"> — {ev.detail}</span>}
                               {ev.place && (
-                                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                <p className="text-[11px] text-white/55 truncate mt-0.5">
                                   {ev.place}
                                 </p>
                               )}
                             </div>
                             {ev.date && (
-                              <span className="text-[10px] font-bold text-[#ff4d00] shrink-0">
+                              <span className="text-[10px] font-bold text-cyan-300 shrink-0">
                                 {ev.date}
                               </span>
                             )}
@@ -1839,20 +2073,19 @@ export default function FamilyTreeTab({
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400 italic">No life events listed in file.</p>
+                      <p className="text-[11px] text-white/45 italic">No life events listed in file.</p>
                     )}
                   </div>
 
-                  {/* Archive Notes */}
                   {selectedPerson.notes && selectedPerson.notes.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <FileText size={10} className="text-[#ff4d00]" /> Archive Notes
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
+                        <FileText size={10} className="text-violet-400" /> Archive Notes
                       </p>
                       {selectedPerson.notes.map((note, idx) => (
                         <p
                           key={idx}
-                          className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 border border-slate-200/70 rounded-xl p-2.5"
+                          className="text-xs text-white/85 leading-relaxed whitespace-pre-wrap bg-white/[0.06] border border-white/10 rounded-xl p-2.5"
                         >
                           {note}
                         </p>
@@ -1860,9 +2093,8 @@ export default function FamilyTreeTab({
                     </div>
                   )}
 
-                  {/* Historical Record Sources */}
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
                       Historical Sources ({selectedPerson.sources?.length || 0})
                     </p>
                     {selectedPerson.sources && selectedPerson.sources.length > 0 ? (
@@ -1870,14 +2102,14 @@ export default function FamilyTreeTab({
                         {selectedPerson.sources.map((src, idx) => (
                           <span
                             key={idx}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/70 text-[10px] font-medium text-slate-700"
+                            className="px-2.5 py-1 rounded-lg bg-white/[0.08] border border-white/10 text-[10px] font-medium text-white/80"
                           >
                             {src}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400 italic">No record citations attached yet.</p>
+                      <p className="text-[11px] text-white/45 italic">No record citations attached yet.</p>
                     )}
                   </div>
                 </div>
@@ -1886,13 +2118,13 @@ export default function FamilyTreeTab({
               {infoTab === 'stories' && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                      <BookOpen size={10} className="text-[#ff4d00]" /> Stories & Quotes
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45 flex items-center gap-1">
+                      <BookOpen size={10} className="text-cyan-400" /> Stories & Quotes
                     </p>
                     <button
                       type="button"
                       onClick={() => setIsAddingStory((v) => !v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold transition"
                     >
                       <Plus size={10} /> {isAddingStory ? 'Cancel' : 'Add Fact / Story'}
                     </button>
@@ -1901,7 +2133,7 @@ export default function FamilyTreeTab({
                   {isAddingStory && (
                     <form
                       onSubmit={handleAddStory}
-                      className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2"
+                      className="p-3 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2"
                     >
                       <div className="flex gap-1.5">
                         {(['story', 'fact', 'quote'] as const).map((t) => (
@@ -1911,8 +2143,8 @@ export default function FamilyTreeTab({
                             onClick={() => setStoryType(t)}
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition ${
                               storyType === t
-                                ? 'bg-[#1C1C2E] text-white'
-                                : 'bg-white border border-slate-200 text-slate-600'
+                                ? 'bg-cyan-500 text-white'
+                                : 'bg-white/10 text-white/60 hover:text-white'
                             }`}
                           >
                             {t}
@@ -1930,20 +2162,20 @@ export default function FamilyTreeTab({
                             ? 'Add a favorite saying or quote...'
                             : 'Share a story or memory about them...'
                         }
-                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 resize-none"
+                        className="w-full bg-black/40 border border-white/15 rounded-xl p-2.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-cyan-400 resize-none"
                       />
                       <button
                         type="submit"
                         disabled={!storyText.trim()}
-                        className="w-full py-2 rounded-xl bg-[#1C1C2E] hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40"
                       >
-                        <Send size={12} /> Save to Tree
+                        <Send size={12} /> Save to 3D Card
                       </button>
                     </form>
                   )}
 
                   {narrativeStories.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 italic">
+                    <p className="text-[11px] text-white/45 italic">
                       No stories added yet. Tap "Add Fact / Story" to preserve a memory!
                     </p>
                   ) : (
@@ -1951,16 +2183,16 @@ export default function FamilyTreeTab({
                       {narrativeStories.map((st) => (
                         <div
                           key={st.id}
-                          className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1"
+                          className="p-3 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1"
                         >
                           <p
                             className={`text-xs leading-relaxed ${
-                              st.type === 'quote' ? 'italic text-slate-900 font-medium' : 'text-slate-700'
+                              st.type === 'quote' ? 'italic text-cyan-200 font-medium' : 'text-white/85'
                             }`}
                           >
                             {st.text}
                           </p>
-                          <p className="text-[10px] text-slate-400 font-semibold">
+                          <p className="text-[10px] text-white/45 font-semibold">
                             — {st.author} · {st.createdAt}
                           </p>
                         </div>
@@ -1979,7 +2211,7 @@ export default function FamilyTreeTab({
         <div className="bg-white/85 backdrop-blur-2xl border border-white rounded-[28px] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-slate-900 font-black uppercase tracking-wider text-xs flex items-center gap-2">
-              <Sparkles size={14} className="text-[#ff4d00]" /> Tap Any Name to Open Info Card
+              <GitBranch size={14} className="text-[#ff4d00]" /> Fly to Any 3D Glass Card
             </h3>
             <span className="text-[10px] font-bold text-slate-400">
               {people.length} Relatives
@@ -1997,7 +2229,7 @@ export default function FamilyTreeTab({
                   onClick={() => setSelectedId(p.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                     active
-                      ? 'bg-[#1C1C2E] text-white shadow-md'
+                      ? 'bg-[#1C1C2E] text-cyan-300 shadow-md'
                       : isMe
                       ? 'bg-[#ff4d00]/10 text-[#ff4d00] border border-[#ff4d00]/30'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
