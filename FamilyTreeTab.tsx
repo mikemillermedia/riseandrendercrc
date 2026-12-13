@@ -70,7 +70,9 @@ export interface TreePerson {
   id: string;
   name: string;
   birthYear?: string;
+  birthDate?: string;
   deathYear?: string;
+  deathDate?: string;
   birthPlace?: string;
   generation: number; // 0 = oldest, higher = younger
   parentIds: string[];
@@ -427,11 +429,13 @@ function parseGedcom(text: string): TreePerson[] {
         }
       } else if (level === 2) {
         if (currentSubTag === 'BIRT' && tag === 'DATE') {
+          person.birthDate = value.trim();
           const yr = value.match(/\d{4}/);
           person.birthYear = yr ? yr[0] : value;
         } else if (currentSubTag === 'BIRT' && tag === 'PLAC') {
           person.birthPlace = value;
         } else if (currentSubTag === 'DEAT' && tag === 'DATE') {
+          person.deathDate = value.trim();
           const yr = value.match(/\d{4}/);
           person.deathYear = yr ? yr[0] : value;
         } else if (currentSubTag === 'NOTE' && activeNoteIndex >= 0 && (tag === 'CONT' || tag === 'CONC')) {
@@ -642,6 +646,52 @@ function getInitials(name: string): string {
       .join('')
       .toUpperCase() || 'M'
   );
+}
+
+function parseFlexibleDate(raw?: string): Date | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/^(ABT|EST|CAL|BEF|AFT)\s+/i, '').trim();
+  if (/^\d{4}$/.test(cleaned)) return null;
+  const d = new Date(cleaned);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatBirthday(person: TreePerson): string | null {
+  const full = parseFlexibleDate(person.birthDate);
+  if (full) {
+    return full.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+  return person.birthDate || person.birthYear || null;
+}
+
+function getAgeLabel(person: TreePerson): string | null {
+  const birthFull = parseFlexibleDate(person.birthDate);
+  const birthYr = parseInt(person.birthYear || person.birthDate?.match(/\d{4}/)?.[0] || '', 10);
+  if (isNaN(birthYr)) return null;
+
+  const isDeceased = Boolean(person.deathYear || person.deathDate);
+  const endFull = isDeceased ? parseFlexibleDate(person.deathDate) : new Date();
+  const endYr = isDeceased
+    ? parseInt(person.deathYear || person.deathDate?.match(/\d{4}/)?.[0] || '', 10)
+    : new Date().getFullYear();
+
+  if (isNaN(endYr)) return null;
+
+  let age = endYr - birthYr;
+  if (birthFull && endFull) {
+    const m = endFull.getMonth() - birthFull.getMonth();
+    if (m < 0 || (m === 0 && endFull.getDate() < birthFull.getDate())) {
+      age--;
+    }
+  }
+
+  if (age < 0 || age > 130) return null;
+  if (isDeceased) return `Lived to ${age}`;
+  return birthFull ? `Age ${age}` : `~Age ${age}`;
 }
 
 export default function FamilyTreeTab({
@@ -863,11 +913,16 @@ export default function FamilyTreeTab({
 
     customMembers.forEach((cm) => {
       const target = map[cm.related_to_id];
+      const extractedBirthYear = cm.birth_year?.match(/\d{4}/)?.[0] || cm.birth_year || undefined;
+      const extractedDeathYear = cm.death_year?.match(/\d{4}/)?.[0] || cm.death_year || undefined;
+
       const newPerson: TreePerson = {
         id: cm.id,
         name: cm.name,
-        birthYear: cm.birth_year || undefined,
-        deathYear: cm.death_year || undefined,
+        birthYear: extractedBirthYear,
+        birthDate: cm.birth_year || undefined,
+        deathYear: extractedDeathYear,
+        deathDate: cm.death_year || undefined,
         birthPlace: cm.birth_place || undefined,
         bio: cm.bio || undefined,
         generation: target ? target.generation : 0,
@@ -900,7 +955,6 @@ export default function FamilyTreeTab({
             }
           });
         } else {
-          // Even if target has no parents in GEDCOM, link them directly as siblings
           if (!target.extraSiblingIds!.includes(cm.id)) target.extraSiblingIds!.push(cm.id);
           if (!newPerson.extraSiblingIds!.includes(target.id)) newPerson.extraSiblingIds!.push(target.id);
         }
@@ -1390,6 +1444,7 @@ export default function FamilyTreeTab({
     const relLabel = loggedInPersonId
       ? getRelationshipLabel(loggedInPersonId, person.id, peopleMap)
       : null;
+    const ageLabel = getAgeLabel(person);
 
     return (
       <button
@@ -1469,6 +1524,12 @@ export default function FamilyTreeTab({
             ? `${person.birthYear}${person.deathYear ? `–${person.deathYear}` : ''}`
             : `Gen ${person.generation + 1}`}
         </p>
+
+        {!isCompact && ageLabel && (
+          <p className={`text-[9px] font-bold ${mutedText}`}>
+            {ageLabel}
+          </p>
+        )}
 
         {isFocused && (
           <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[8px] font-extrabold uppercase tracking-wider opacity-85">
@@ -1885,9 +1946,8 @@ export default function FamilyTreeTab({
                 </h1>
                 <p className={`text-xs font-semibold mt-1 ${mutedText}`}>
                   {[
-                    focusPerson.birthYear
-                      ? `${focusPerson.birthYear}${focusPerson.deathYear ? ` – ${focusPerson.deathYear}` : ''}`
-                      : null,
+                    formatBirthday(focusPerson),
+                    getAgeLabel(focusPerson),
                     focusPerson.birthPlace,
                   ]
                     .filter(Boolean)
@@ -2286,11 +2346,16 @@ export default function FamilyTreeTab({
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className={`p-3 rounded-2xl border ${glassSub}`}>
                         <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
-                          Birth
+                          Birthday &amp; Age
                         </p>
                         <p className="text-sm font-black mt-0.5">
-                          {focusPerson.birthYear || 'Unknown'}
+                          {formatBirthday(focusPerson) || 'Unknown'}
                         </p>
+                        {getAgeLabel(focusPerson) && (
+                          <p className="text-[11px] font-bold text-[#ff4d00]">
+                            {getAgeLabel(focusPerson)}
+                          </p>
+                        )}
                         {focusPerson.birthPlace && (
                           <p className={`text-[11px] truncate ${mutedText}`}>
                             {focusPerson.birthPlace}
@@ -2305,14 +2370,16 @@ export default function FamilyTreeTab({
                           Generation {focusPerson.generation + 1}
                         </p>
                         <p className={`text-[11px] ${mutedText}`}>
-                          {focusPerson.deathYear ? `Passed ${focusPerson.deathYear}` : 'Living / Unlisted'}
+                          {focusPerson.deathDate || focusPerson.deathYear
+                            ? `Passed ${focusPerson.deathDate || focusPerson.deathYear}`
+                            : 'Living / Unlisted'}
                         </p>
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
                       <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
-                        <Clock size={11} className="text-[#ff4d00]" /> Life Events & Residences
+                        <Clock size={11} className="text-[#ff4d00]" /> Life Events &amp; Residences
                       </p>
                       {activeEvents.length > 0 ? (
                         <div className="space-y-1.5">
@@ -2386,7 +2453,7 @@ export default function FamilyTreeTab({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <p className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${subtleText}`}>
-                        <BookOpen size={11} className="text-[#ff4d00]" /> Family Stories & Quotes
+                        <BookOpen size={11} className="text-[#ff4d00]" /> Family Stories &amp; Quotes
                       </p>
                       <button
                         type="button"
@@ -2514,7 +2581,7 @@ export default function FamilyTreeTab({
                   type="text"
                   value={newMemberBirthYear}
                   onChange={(e) => setNewMemberBirthYear(e.target.value)}
-                  placeholder="Birth Year (e.g. 1992)"
+                  placeholder="Birthday or Year (e.g. May 14, 1992)"
                   className={inputClass}
                 />
                 <input
