@@ -1719,9 +1719,10 @@ export default function FamilyTreeTab({
 
       {/* MAIN SCROLLABLE CONTENT */}
       <main className="flex-1 overflow-y-auto overscroll-none px-4 pt-5 pb-44 custom-scrollbar">
-        {/* ======================== VIEW 1: 3-GEN TREE ======================== */}
+        {/* ======================== VIEW 1: 3-GEN TREE (ANCESTRY GRID FLOW) ======================== */}
         {viewMode === 'tree' && focusPerson && (
           <div className="max-w-md mx-auto flex flex-col items-center">
+            {/* Step Up to Earlier Generations */}
             <div className="mb-4">
               {nextEarlierTarget ? (
                 <button
@@ -1738,10 +1739,11 @@ export default function FamilyTreeTab({
               )}
             </div>
 
+            {/* TIERS 1 & 2: GRANDPARENTS + PARENTS (items-end keeps both parents on the exact same row) */}
             {parents.length > 0 && (
               <div className="w-full flex flex-col items-center">
                 <div
-                  className={`w-full grid gap-4 justify-items-center ${
+                  className={`w-full grid gap-3 items-end justify-items-center ${
                     parents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
                   }`}
                 >
@@ -1752,11 +1754,12 @@ export default function FamilyTreeTab({
                       .slice(0, 2);
 
                     return (
-                      <div key={par.id} className="w-full flex flex-col items-center">
+                      <div key={par.id} className="w-full flex flex-col items-center justify-end">
+                        {/* Grandparents directly above THIS parent */}
                         {parParents.length > 0 && (
                           <div className="w-full flex flex-col items-center">
                             <div
-                              className={`w-full grid gap-2 justify-items-center ${
+                              className={`w-full grid gap-1.5 items-end justify-items-center ${
                                 parParents.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
                               }`}
                             >
@@ -1765,40 +1768,48 @@ export default function FamilyTreeTab({
                               )}
                             </div>
 
-                            {parParents.length === 2 ? (
-                              <div className="w-1/2 h-4 border-x-2 border-b-2 border-white/30 rounded-b-lg" />
-                            ) : null}
-                            <div className="w-0.5 h-4 bg-white/35" />
+                            {/* Orthogonal U-Bracket: Grandparents -> Parent */}
+                            {parParents.length === 2 && (
+                              <div className="w-1/2 h-3.5 border-x-2 border-b-2 border-white/30 rounded-b-lg" />
+                            )}
+                            <div className="w-0.5 h-3.5 bg-white/35" />
                           </div>
                         )}
 
-                        {renderTreeNodeCard(par)}
+                        {/* Parent Card (always aligned on Row 2) */}
+                        <div className="w-full flex justify-center">
+                          {renderTreeNodeCard(par)}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
 
-                {parents.length === 2 && (
-                  <div className="w-1/2 h-5 border-x-2 border-b-2 border-[#ff4d00]/75 rounded-b-xl" />
-                )}
+                {/* Orthogonal U-Bracket: Parents -> Focused Person */}
+                {parents.length === 2 ? (
+                  <div className="w-1/2 h-5 border-x-2 border-b-2 border-[#ff4d00]/80 rounded-b-xl" />
+                ) : null}
 
-                <div className="w-full grid grid-cols-2 gap-4">
+                {/* Vertical Stem landing directly on Focused Person */}
+                <div className="w-full grid grid-cols-2 gap-3">
                   {spouses[0] ? (
                     <div className="flex justify-center">
-                      <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/50" />
+                      <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/60" />
                     </div>
                   ) : (
                     <div className="col-span-2 flex justify-center">
-                      <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/50" />
+                      <div className="w-0.5 h-6 bg-gradient-to-b from-[#ff4d00] to-[#ff4d00]/60" />
                     </div>
                   )}
                 </div>
               </div>
             )}
 
+            {/* TIER 3: FOCUSED PERSON + SPOUSE */}
             <div className="w-full flex flex-col items-center">
               {spouses[0] ? (
-                <div className="w-full grid grid-cols-2 gap-4 justify-items-center relative items-stretch">
+                <div className="w-full grid grid-cols-2 gap-3 justify-items-center relative items-stretch">
+                  {/* Horizontal Marriage Connector + Heart */}
                   <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center">
                     <div className="w-6 h-6 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow-lg ring-4 ring-black/30">
                       <Heart size={11} fill="currentColor" />
@@ -1818,7 +1829,7 @@ export default function FamilyTreeTab({
                 </div>
               )}
 
-              {/* Quick Add Spouse / Sibling right from 3-Gen Tree */}
+              {/* Siblings & Quick-Add Row */}
               <div className="flex flex-wrap justify-center items-center gap-1.5 mt-4">
                 {siblings.length > 0 && (
                   <>
@@ -1856,6 +1867,7 @@ export default function FamilyTreeTab({
               </div>
             </div>
 
+            {/* Step Down to Children */}
             {children.length > 0 && (
               <div className="flex flex-col items-center mt-2">
                 <div className="w-0.5 h-5 bg-gradient-to-b from-[#ff4d00]/60 to-transparent rounded-full mb-1" />
