@@ -778,7 +778,7 @@ export default function FamilyTreeTab({
       });
   }, [supabase, userId]);
 
-  // 2. Auto-load family-tree.ged from Supabase Storage backend
+  // 2. Auto-load family-tree.ged from Supabase Storage backend (re-runs on sign-in)
   useEffect(() => {
     const loadTreeFromBackend = async () => {
       if (!supabase) return;
@@ -807,9 +807,9 @@ export default function FamilyTreeTab({
     };
 
     loadTreeFromBackend();
-  }, [supabase]);
+  }, [supabase, userId]);
 
-  // 3. Load saved members, stories, portraits, records, and photo collections from Supabase
+  // 3. Load saved members, stories, portraits, records, and photo collections from Supabase (re-runs on sign-in)
   useEffect(() => {
     if (!supabase) return;
 
@@ -818,6 +818,7 @@ export default function FamilyTreeTab({
       .select('*')
       .order('created_at', { ascending: true })
       .then(({ data, error }: any) => {
+        if (error) console.error('Load members error:', error.message);
         if (!error && data) setCustomMembers(data);
       });
 
@@ -826,6 +827,7 @@ export default function FamilyTreeTab({
       .select('*')
       .order('created_at', { ascending: false })
       .then(({ data, error }: any) => {
+        if (error) console.error('Load stories error:', error.message);
         if (error || !data) return;
         const grouped: Record<string, FamilyStory[]> = {};
         data.forEach((row: any) => {
@@ -848,6 +850,7 @@ export default function FamilyTreeTab({
       .from('family_tree_photos')
       .select('person_id, photo_url')
       .then(({ data, error }: any) => {
+        if (error) console.error('Load portraits error:', error.message);
         if (error || !data) return;
         const map: Record<string, string> = {};
         data.forEach((row: any) => {
@@ -861,6 +864,7 @@ export default function FamilyTreeTab({
       .select('*')
       .order('created_at', { ascending: false })
       .then(({ data, error }: any) => {
+        if (error) console.error('Load records error:', error.message);
         if (error || !data) return;
         const grouped: Record<string, LifeEvent[]> = {};
         data.forEach((row: any) => {
@@ -882,6 +886,7 @@ export default function FamilyTreeTab({
       .select('*')
       .order('created_at', { ascending: false })
       .then(({ data, error }: any) => {
+        if (error) console.error('Load gallery error:', error.message);
         if (error || !data) return;
         const grouped: Record<string, GalleryPhoto[]> = {};
         data.forEach((row: any) => {
@@ -896,7 +901,7 @@ export default function FamilyTreeTab({
         });
         setGalleryByPerson(grouped);
       });
-  }, [supabase]);
+  }, [supabase, userId]);
 
   // Merge GEDCOM basePeople + customMembers added in-app
   const people = useMemo(() => {
@@ -1163,7 +1168,10 @@ export default function FamilyTreeTab({
           added_by: userId || null,
         },
       ]);
-      if (error) console.error('Failed to save family member:', error.message);
+      if (error) {
+        console.error('Failed to save family member:', error.message);
+        alert('Could not save family member to cloud: ' + error.message);
+      }
     }
 
     setIsSavingMember(false);
@@ -1207,10 +1215,11 @@ export default function FamilyTreeTab({
 
       if (publicUrl) {
         setCustomPhotos((prev) => ({ ...prev, [personId]: publicUrl }));
-        await supabase.from('family_tree_photos').upsert(
+        const { error: dbError } = await supabase.from('family_tree_photos').upsert(
           [{ person_id: personId, photo_url: publicUrl, uploaded_by: userId || null }],
           { onConflict: 'person_id' }
         );
+        if (dbError) throw dbError;
       }
     } catch (err: any) {
       console.error('Portrait upload error:', err);
@@ -1260,7 +1269,7 @@ export default function FamilyTreeTab({
         const publicUrl = urlData?.publicUrl;
 
         if (publicUrl) {
-          const { data: inserted } = await supabase
+          const { data: inserted, error: dbError } = await supabase
             .from('family_tree_gallery')
             .insert([
               {
@@ -1274,6 +1283,8 @@ export default function FamilyTreeTab({
             ])
             .select()
             .single();
+
+          if (dbError) throw dbError;
 
           setGalleryByPerson((prev) => ({
             ...prev,
@@ -1335,7 +1346,10 @@ export default function FamilyTreeTab({
           user_id: userId || null,
         },
       ]);
-      if (error) console.error('Failed to save record:', error.message);
+      if (error) {
+        console.error('Failed to save record:', error.message);
+        alert('Could not save record to cloud: ' + error.message);
+      }
     }
   };
 
@@ -1359,16 +1373,20 @@ export default function FamilyTreeTab({
     setStoryText('');
     setIsAddingStory(false);
 
-    if (supabase && userId) {
-      await supabase.from('family_tree_stories').insert([
+    if (supabase) {
+      const { error } = await supabase.from('family_tree_stories').insert([
         {
           person_id: focusPerson.id,
-          user_id: userId,
+          user_id: userId || null,
           author_name: loggedInUserName || 'Family Member',
           entry_type: storyType,
           content: newEntry.text,
         },
       ]);
+      if (error) {
+        console.error('Failed to save story:', error.message);
+        alert('Could not save story to cloud: ' + error.message);
+      }
     }
   };
 
