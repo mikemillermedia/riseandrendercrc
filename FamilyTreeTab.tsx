@@ -1666,7 +1666,7 @@ export default function FamilyTreeTab({
             <img
               src={photo}
               alt={person.name}
-              className="w-full h-full object-cover object-top scale-[1.03]"
+              className="w-full h-full object-cover object-center scale-[1.03]"
             />
           ) : (
             <div
@@ -2300,7 +2300,7 @@ export default function FamilyTreeTab({
                       <img
                         src={focusPhotoUrl}
                         alt={focusPerson.name}
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-cover object-center"
                       />
                     ) : (
                       <div
