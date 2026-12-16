@@ -3198,7 +3198,7 @@ export default function Hub() {
 
             {/* RISE & RENDER PODCAST NETWORK TAB */}
             {activeTab === 'network' && profile.is_client && (
-              <PodcastNetworkTab />
+              <PodcastNetworkTab supabase={supabase} userId={userId} />
             )}
 
             {/* ASSET VAULT TAB (DARK MODE) */}
