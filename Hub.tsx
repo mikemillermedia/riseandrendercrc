@@ -6,12 +6,13 @@ import GamesHub from './GamesHub';
 import WalkieTalkieBar from './WalkieTalkieBar';
 import LinkPreviewCard from './LinkPreviewCard';
 import FamilyTreeTab from './FamilyTreeTab';
+import PodcastNetworkTab from './PodcastNetworkTab';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
 import { 
   Home, LogOut, Video, LayoutDashboard, FolderDown, Lock, 
   User, Film, Camera, Save, Users, MessageSquare, Heart, Send, 
-  BookHeart, MoreVertical, Edit2, Trash2, Repeat, Image as ImageIcon, Grid, X, BookOpen, Sparkles, CheckCircle2, Plus, Smile, CalendarHeart, AtSign, ChevronDown, MessageCircle, Award, Sun, Moon, Gamepad2, GitBranch
+  BookHeart, MoreVertical, Edit2, Trash2, Repeat, Image as ImageIcon, Grid, X, BookOpen, Sparkles, CheckCircle2, Plus, Smile, CalendarHeart, AtSign, ChevronDown, MessageCircle, Award, Sun, Moon, Gamepad2, GitBranch, Mic
 } from 'lucide-react';
 
 import RetainerDashboard from './RetainerDashboard';
@@ -1313,6 +1314,15 @@ export default function Hub() {
           {profile.is_client && (
             <button onClick={() => setActiveTab('vault')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === 'vault' ? 'bg-[#ff4d00]/10 text-[#ff4d00]' : isLightMode ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-100' : 'text-white/60 hover:text-white hover:bg-white/5'}`}>
               <FolderDown size={18} /> Asset Vault
+            </button>
+          )}
+
+          {profile.is_client && (
+            <button onClick={() => setActiveTab('network')} className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === 'network' ? 'bg-[#ff4d00]/10 text-[#ff4d00]' : isLightMode ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-100' : 'text-white/60 hover:text-white hover:bg-white/5'}`}>
+              <span className="flex items-center gap-3"><Mic size={18} /> Table</span>
+              <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00]">
+                Beta
+              </span>
             </button>
           )}
 
@@ -3186,6 +3196,11 @@ export default function Hub() {
               />
             )}
 
+            {/* RISE & RENDER PODCAST NETWORK TAB */}
+            {activeTab === 'network' && profile.is_client && (
+              <PodcastNetworkTab />
+            )}
+
             {/* ASSET VAULT TAB (DARK MODE) */}
             {activeTab === 'vault' && profile.is_client && (
               <div className="animate-in fade-in max-w-6xl mx-auto space-y-12">
@@ -3440,6 +3455,21 @@ export default function Hub() {
           >
             <FolderDown size={18} />
             <span className="text-[9px] uppercase font-bold tracking-wider">Vault</span>
+          </button>
+        )}
+        {profile.is_client && (
+          <button
+            onClick={() => setActiveTab('network')}
+            className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full transition-all ${
+              activeTab === 'network'
+                ? 'text-[#ff4d00] bg-[#ff4d00]/10'
+                : isLightMode
+                ? 'text-slate-400 hover:text-slate-700'
+                : 'text-white/40 hover:text-white'
+            }`}
+          >
+            <Mic size={18} />
+            <span className="text-[9px] uppercase font-bold tracking-wider">Table</span>
           </button>
         )}
         {profile.is_millerite && (
