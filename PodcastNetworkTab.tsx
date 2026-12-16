@@ -11,7 +11,6 @@ import {
   Plus,
   X,
   Sparkles,
-  Building2,
   User,
   Camera,
   Link2,
@@ -22,82 +21,86 @@ import {
   ArrowLeft,
   Sun,
   Moon,
-  Lock,
   Send,
-  Radio,
-  Headphones,
+  Loader2,
+  Upload,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
-const BRAND_NAME = 'PROJECT TABLE';
+const BRAND_NAME = 'TABLE';
 
 export type MemberRole = 'Host' | 'Guest' | 'Creative' | 'Studio Host';
 
+interface PodcastNetworkTabProps {
+  supabase?: any;
+  userId?: string | null;
+}
+
 export interface PodcastProfile {
-  id: string;
+  user_id: string;
   name: string;
   role: MemberRole;
-  secondaryRoles?: MemberRole[];
   city: string;
-  showName?: string;
-  rssUrl?: string;
-  headline: string;
-  bio: string;
-  testimonyHook: string;
+  show_name?: string;
+  rss_url?: string;
+  headline?: string;
+  bio?: string;
+  testimony_hook?: string;
   lanes: string[];
   vibes: string[];
-  talkingPoints: string[];
-  inPersonDfw: boolean;
-  readyThisWeek: boolean;
-  photoUrl?: string;
-  micCheckUrl?: string;
-  micCheckDuration?: string;
-  badges?: string[];
+  talking_points: string[];
+  in_person_dfw: boolean;
+  ready_this_week: boolean;
+  photo_url?: string;
+  mic_check_url?: string;
 }
 
 export interface DfwNeedPost {
   id: string;
-  authorName: string;
-  authorRole: MemberRole;
+  user_id: string;
+  author_name: string;
+  author_role: MemberRole;
   city: string;
   title: string;
-  details: string;
-  timeframe: string;
+  details?: string;
+  timeframe?: string;
   tag: string;
-  createdAt: string;
+  created_at: string;
 }
 
 export interface DfwStudio {
   id: string;
+  user_id: string;
   name: string;
   city: string;
   type: 'Church Media Room' | 'Creator Studio' | 'Partner Space';
   mics: number;
-  videoCameras: number;
-  rateLabel: string;
-  availability: string;
-  photoUrl?: string;
+  video_cameras: number;
+  rate_label?: string;
+  availability?: string;
+  contact_info?: string;
 }
 
 export interface EpisodeBooking {
   id: string;
-  partnerId: string;
-  partnerName: string;
-  partnerRole: MemberRole;
-  partnerHeadline: string;
-  partnerCity: string;
-  partnerPhotoUrl?: string;
-  showTitle: string;
-  dateLabel: string;
+  host_user_id: string;
+  guest_user_id: string;
+  host_name: string;
+  guest_name: string;
+  guest_headline?: string;
+  guest_city?: string;
+  guest_photo_url?: string;
+  guest_bio?: string;
+  guest_talking_points: string[];
+  show_title: string;
+  date_label?: string;
   format: 'In-Person (DFW)' | 'Remote';
   status: 'Confirmed' | 'Pending';
-  prepQuestions: string[];
-  talkingPoints: string[];
-  bio: string;
-  releaseSigned: boolean;
-  releaseSignedAt?: string;
-  releaseSignatureDataUrl?: string;
-  clipLinks: { label: string; url: string }[];
+  prep_questions: string[];
+  release_signed: boolean;
+  release_signed_at?: string;
+  release_signature_data_url?: string;
+  clip_links: { label: string; url: string }[];
 }
 
 const DFW_CITIES = [
@@ -110,6 +113,7 @@ const DFW_CITIES = [
   'Grand Prairie, TX',
   'Mansfield, TX',
   'McKinney, TX',
+  'Remote / Outside DFW',
 ];
 
 const FAITH_LANES = [
@@ -131,228 +135,15 @@ const SHOW_VIBES = [
   'Storytelling',
 ];
 
-const INITIAL_MY_PROFILE: PodcastProfile = {
-  id: 'me-sandbox',
-  name: 'Rise & Render Founder',
-  role: 'Host',
-  secondaryRoles: ['Creative'],
-  city: 'Arlington, TX',
-  showName: 'Rise & Render Sessions',
-  headline: 'Host & Creative Director • Faith, Media & Building',
-  bio: 'Building faith-driven media, visual storytelling, and podcast experiences across Dallas–Fort Worth.',
-  testimonyHook: 'How stepping out in obedience turned a side creative passion into a kingdom platform.',
-  lanes: ['Faith & Entrepreneurship', 'Creative Arts & Media', 'Culture & Apologetics'],
-  vibes: ['Raw & Unfiltered', 'Deep-Dive Interview'],
-  talkingPoints: [
-    'Building faith-based brands that look modern',
-    'Creating media with excellence in DFW',
-    'Balancing family, calling, and entrepreneurship',
-  ],
-  inPersonDfw: true,
-  readyThisWeek: true,
-  micCheckDuration: '0:28',
-  badges: ['Verified DFW', 'Great Audio'],
-};
-
-const SAMPLE_PROFILES: PodcastProfile[] = [
-  {
-    id: 'p1',
-    name: 'Marcus Vance',
-    role: 'Host',
-    secondaryRoles: ['Guest'],
-    city: 'Arlington, TX',
-    showName: 'Faith & Culture Pod',
-    headline: 'Host • Faith & Culture Pod',
-    bio: 'Weekly conversations with Christian founders, artists, and pastors shaping culture in North Texas.',
-    testimonyHook: 'Walking away from corporate burnout to launch a faith-centered media studio.',
-    lanes: ['Faith & Entrepreneurship', 'Culture & Apologetics', 'Creative Arts & Media'],
-    vibes: ['Raw & Unfiltered', 'Deep-Dive Interview'],
-    talkingPoints: [
-      'Navigating culture without losing conviction',
-      'Podcast growth through local DFW community',
-      'Faith-driven leadership in the marketplace',
-    ],
-    inPersonDfw: true,
-    readyThisWeek: true,
-    photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
-    micCheckDuration: '0:30',
-    badges: ['In-Person Studio', 'Shared Episode'],
-  },
-  {
-    id: 'p2',
-    name: 'Hannah Brooks',
-    role: 'Guest',
-    secondaryRoles: ['Creative'],
-    city: 'Dallas, TX',
-    headline: 'Speaker, Author & Youth Creative',
-    bio: 'Author of two devotionals for young creatives and frequent speaker at DFW women’s and youth conferences.',
-    testimonyHook: 'Finding creative freedom after years of perfectionism and comparison.',
-    lanes: ['Testimony & Story', 'Youth & Young Adults', 'Creative Arts & Media'],
-    vibes: ['Devotional & Encouraging', 'Storytelling'],
-    talkingPoints: [
-      'Overcoming creative imposter syndrome through faith',
-      'Discipling Gen Z creators online',
-      'Turning personal testimony into books & talks',
-    ],
-    inPersonDfw: true,
-    readyThisWeek: true,
-    photoUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
-    micCheckDuration: '0:27',
-    badges: ['Showed Up Prepared', 'Great Audio'],
-  },
-  {
-    id: 'p3',
-    name: 'Jordan Hayes',
-    role: 'Guest',
-    secondaryRoles: ['Creative'],
-    city: 'Fort Worth, TX',
-    headline: 'Indie Filmmaker & Storyteller',
-    bio: 'Director and cinematographer producing faith-rooted documentaries and short films in Fort Worth.',
-    testimonyHook: 'Why Christian filmmaking needs honesty and visual craft more than clichés.',
-    lanes: ['Creative Arts & Media', 'Faith & Entrepreneurship', 'Testimony & Story'],
-    vibes: ['Deep-Dive Interview', 'Storytelling'],
-    talkingPoints: [
-      'Faith in independent filmmaking',
-      'DFW storytelling & local crew building',
-      'Visual excellence as worship',
-    ],
-    inPersonDfw: true,
-    readyThisWeek: false,
-    photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
-    micCheckDuration: '0:30',
-    badges: ['Verified DFW', 'Showed Up Prepared'],
-  },
-  {
-    id: 'p4',
-    name: 'Caleb & Maya Sterling',
-    role: 'Host',
-    city: 'Frisco, TX',
-    showName: 'Built Together Podcast',
-    headline: 'Co-Hosts • Marriage, Family & Business',
-    bio: 'Husband-and-wife duo hosting honest conversations on building a strong home while scaling businesses.',
-    testimonyHook: 'Surviving a tough financial season early in marriage and rebuilding with faith.',
-    lanes: ['Marriage & Family', 'Faith & Entrepreneurship', 'Leadership & Ministry'],
-    vibes: ['Raw & Unfiltered', 'Comedy & Culture'],
-    talkingPoints: [
-      'Working with your spouse without burning out',
-      'Raising grounded kids in a digital world',
-      'Open to podcast trailer swaps & co-hosted episodes',
-    ],
-    inPersonDfw: true,
-    readyThisWeek: true,
-    photoUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=600&q=80',
-    micCheckDuration: '0:29',
-    badges: ['Cross-Promo Friendly'],
-  },
-];
-
-const SAMPLE_NEEDS: DfwNeedPost[] = [
-  {
-    id: 'n1',
-    authorName: 'Marcus Vance',
-    authorRole: 'Host',
-    city: 'Arlington, TX',
-    title: 'Need a Christian filmmaker or editor this Thursday',
-    details: 'Had a last-minute reschedule for a 45-min in-person video podcast. Studio is ready, 2 Shure SM7Bs + 4K cameras.',
-    timeframe: 'Thu • 2:00 PM',
-    tag: 'Last-Minute Guest',
-    createdAt: '2h ago',
-  },
-  {
-    id: 'n2',
-    authorName: 'Hannah Brooks',
-    authorRole: 'Guest',
-    city: 'Dallas, TX',
-    title: 'Launching my new devotional in January — booking DFW shows',
-    details: 'Available for in-person or remote interviews covering faith, creativity, and young adults. Full press kit ready.',
-    timeframe: 'Next 3 Weeks',
-    tag: 'Guest Available',
-    createdAt: '5h ago',
-  },
-  {
-    id: 'n3',
-    authorName: 'Caleb & Maya Sterling',
-    authorRole: 'Host',
-    city: 'Frisco, TX',
-    title: 'Looking for 2 DFW faith podcasts for a feed/trailer swap',
-    details: 'We average 1.8k downloads/episode in marriage & entrepreneurship. Let’s cross-promote before the new year.',
-    timeframe: 'Flexible',
-    tag: 'Cross-Promo Swap',
-    createdAt: '1d ago',
-  },
-];
-
-const SAMPLE_STUDIOS: DfwStudio[] = [
-  {
-    id: 'st1',
-    name: 'Rise & Render Creative Suite',
-    city: 'Arlington, TX',
-    type: 'Creator Studio',
-    mics: 4,
-    videoCameras: 3,
-    rateLabel: 'Member Access',
-    availability: 'Tue–Sat',
-  },
-  {
-    id: 'st2',
-    name: 'Trinity Media Commons',
-    city: 'Irving, TX',
-    type: 'Church Media Room',
-    mics: 4,
-    videoCameras: 2,
-    rateLabel: 'Free for Vetted Members',
-    availability: 'Mon–Thu Daytime',
-  },
-  {
-    id: 'st3',
-    name: 'Foundry Sound Loft',
-    city: 'Fort Worth, TX',
-    type: 'Partner Space',
-    mics: 3,
-    videoCameras: 3,
-    rateLabel: '$55 / hr',
-    availability: 'Daily',
-  },
-];
-
-const INITIAL_BOOKINGS: EpisodeBooking[] = [
-  {
-    id: 'b1',
-    partnerId: 'p3',
-    partnerName: 'Jordan Hayes',
-    partnerRole: 'Guest',
-    partnerHeadline: 'Indie Filmmaker & Storyteller',
-    partnerCity: 'Fort Worth, TX',
-    partnerPhotoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
-    showTitle: 'Rise & Render Sessions — Ep. 14',
-    dateLabel: 'Thu • 2:00 PM CST',
-    format: 'In-Person (DFW)',
-    status: 'Confirmed',
-    bio: 'Director and cinematographer producing faith-rooted documentaries and short films in Fort Worth.',
-    talkingPoints: [
-      'Faith in independent filmmaking',
-      'DFW storytelling & local crew building',
-      'Visual excellence as worship',
-    ],
-    prepQuestions: [
-      'How does your faith shape the way you frame and direct independent films?',
-      'What sparked your latest Fort Worth documentary project?',
-      'What advice would you give a young Christian creative just starting out?',
-    ],
-    releaseSigned: false,
-    clipLinks: [],
-  },
-];
-
-function computeMatchScore(me: PodcastProfile, other: PodcastProfile): number {
-  let score = 62;
-  const sharedLanes = other.lanes.filter((l) => me.lanes.includes(l)).length;
-  const sharedVibes = other.vibes.filter((v) => me.vibes.includes(v)).length;
+function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
+  if (!me) return 75;
+  let score = 60;
+  const sharedLanes = (other.lanes || []).filter((l) => (me.lanes || []).includes(l)).length;
+  const sharedVibes = (other.vibes || []).filter((v) => (me.vibes || []).includes(v)).length;
   score += Math.min(24, sharedLanes * 9);
   score += Math.min(10, sharedVibes * 5);
-  if (me.inPersonDfw && other.inPersonDfw) score += 4;
+  if (me.in_person_dfw && other.in_person_dfw) score += 4;
   if (me.city === other.city) score += 2;
-  // Complementary role bonus (Host <-> Guest)
   if ((me.role === 'Host' && other.role === 'Guest') || (me.role === 'Guest' && other.role === 'Host')) {
     score += 4;
   }
@@ -367,162 +158,426 @@ function getInitials(name: string) {
       .map((w) => w[0])
       .slice(0, 2)
       .join('')
-      .toUpperCase() || 'PT'
+      .toUpperCase() || 'T'
   );
 }
 
-export default function PodcastNetworkTab() {
+function formatShortDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTabProps) {
   const [isDarkGlass, setIsDarkGlass] = useState(true);
   const [activeTab, setActiveTab] = useState<'matches' | 'needs' | 'studios' | 'bookings'>('matches');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | MemberRole>('All');
-  const [dfwOnly, setDfwOnly] = useState(true);
+  const [dfwOnly, setDfwOnly] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Local Sandbox State (completely isolated from main login)
-  const [myProfile, setMyProfile] = useState<PodcastProfile>(() => {
-    try {
-      const saved = localStorage.getItem('pn_sandbox_profile');
-      return saved ? JSON.parse(saved) : INITIAL_MY_PROFILE;
-    } catch {
-      return INITIAL_MY_PROFILE;
-    }
+  // Live Supabase Data
+  const [myProfile, setMyProfile] = useState<PodcastProfile | null>(null);
+  const [profiles, setProfiles] = useState<PodcastProfile[]>([]);
+  const [needs, setNeeds] = useState<DfwNeedPost[]>([]);
+  const [studios, setStudios] = useState<DfwStudio[]>([]);
+  const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
+
+  // Draft Profile Form State (for creating/editing My Media Kit)
+  const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
+    user_id: userId || '',
+    name: '',
+    role: 'Host',
+    city: 'Dallas, TX',
+    show_name: '',
+    rss_url: '',
+    headline: '',
+    bio: '',
+    testimony_hook: '',
+    lanes: [],
+    vibes: [],
+    talking_points: [],
+    in_person_dfw: true,
+    ready_this_week: false,
+    photo_url: '',
+    mic_check_url: '',
   });
-  const [profiles] = useState<PodcastProfile[]>(SAMPLE_PROFILES);
-  const [needs, setNeeds] = useState<DfwNeedPost[]>(SAMPLE_NEEDS);
-  const [bookings, setBookings] = useState<EpisodeBooking[]>(() => {
-    try {
-      const saved = localStorage.getItem('pn_sandbox_bookings');
-      return saved ? JSON.parse(saved) : INITIAL_BOOKINGS;
-    } catch {
-      return INITIAL_BOOKINGS;
-    }
-  });
+  const [talkingPointsText, setTalkingPointsText] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
 
   // Active Views & Modals
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showNeedModal, setShowNeedModal] = useState(false);
+  const [showStudioModal, setShowStudioModal] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [bookingTarget, setBookingTarget] = useState<PodcastProfile | null>(null);
   const [playingMicId, setPlayingMicId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Booking Request Form
-  const [bookDate, setBookDate] = useState('Next Thu • 2:00 PM CST');
+  const [bookDate, setBookDate] = useState('');
   const [bookFormat, setBookFormat] = useState<'In-Person (DFW)' | 'Remote'>('In-Person (DFW)');
   const [bookQuestion, setBookQuestion] = useState('');
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
 
   // New Need Form
   const [needTitle, setNeedTitle] = useState('');
   const [needDetails, setNeedDetails] = useState('');
-  const [needTimeframe, setNeedTimeframe] = useState('This Week');
+  const [needTimeframe, setNeedTimeframe] = useState('');
   const [needTag, setNeedTag] = useState('Last-Minute Guest');
+  const [isPostingNeed, setIsPostingNeed] = useState(false);
+
+  // New Studio Form
+  const [studioName, setStudioName] = useState('');
+  const [studioCity, setStudioCity] = useState('Dallas, TX');
+  const [studioType, setStudioType] = useState<'Church Media Room' | 'Creator Studio' | 'Partner Space'>('Creator Studio');
+  const [studioMics, setStudioMics] = useState(2);
+  const [studioCameras, setStudioCameras] = useState(2);
+  const [studioRate, setStudioRate] = useState('');
+  const [studioAvailability, setStudioAvailability] = useState('');
+  const [studioContact, setStudioContact] = useState('');
+  const [isPostingStudio, setIsPostingStudio] = useState(false);
 
   // New Clip Link Form inside Episode Room
   const [clipLabel, setClipLabel] = useState('');
   const [clipUrl, setClipUrl] = useState('');
 
-  // Signature Canvas Refs
+  // Refs
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingSigRef = useRef(false);
   const hasDrawnSigRef = useRef(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('pn_sandbox_profile', JSON.stringify(myProfile));
-    } catch {}
-  }, [myProfile]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('pn_sandbox_bookings', JSON.stringify(bookings));
-    } catch {}
-  }, [bookings]);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2200);
+    setTimeout(() => setToast(null), 2400);
   };
 
-  // Simulated 30s Mic Check playback toggle
-  const toggleMicCheck = (id: string) => {
-    setPlayingMicId((prev) => (prev === id ? null : id));
+  // Load all live data from Supabase
+  const loadNetworkData = async () => {
+    if (!supabase) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const [profRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
+        supabase.from('podcast_profiles').select('*').order('updated_at', { ascending: false }),
+        supabase.from('podcast_needs').select('*').order('created_at', { ascending: false }),
+        supabase.from('podcast_studios').select('*').order('created_at', { ascending: false }),
+        userId
+          ? supabase
+              .from('podcast_bookings')
+              .select('*')
+              .or(`host_user_id.eq.${userId},guest_user_id.eq.${userId}`)
+              .order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const allProfiles: PodcastProfile[] = profRes.data || [];
+      setProfiles(allProfiles);
+      setNeeds(needsRes.data || []);
+      setStudios(studiosRes.data || []);
+      setBookings(bookingsRes.data || []);
+
+      if (userId) {
+        const mine = allProfiles.find((p) => p.user_id === userId) || null;
+        setMyProfile(mine);
+        if (mine) {
+          setDraftProfile(mine);
+          setTalkingPointsText((mine.talking_points || []).join('\n'));
+        } else {
+          // Pre-fill name/avatar from main profiles table if available
+          const { data: baseProf } = await supabase
+            .from('profiles')
+            .select('first_name, last_name, display_name, avatar_url, bio')
+            .eq('id', userId)
+            .single();
+          if (baseProf) {
+            const fullName =
+              `${baseProf.first_name || ''} ${baseProf.last_name || ''}`.trim() ||
+              baseProf.display_name ||
+              '';
+            setDraftProfile((prev) => ({
+              ...prev,
+              user_id: userId,
+              name: fullName,
+              photo_url: baseProf.avatar_url || '',
+              bio: baseProf.bio || '',
+            }));
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error loading network data:', err);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  useEffect(() => {
+    loadNetworkData();
+  }, [supabase, userId]);
+
+  // Real Audio Playback for 30s Mic Check
+  const toggleMicCheck = (id: string, url?: string) => {
+    if (!url) {
+      showToast('No voice intro uploaded yet');
+      return;
+    }
+    if (playingMicId === id) {
+      audioPlayerRef.current?.pause();
+      setPlayingMicId(null);
+      return;
+    }
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+    }
+    const audio = new Audio(url);
+    audioPlayerRef.current = audio;
+    audio.onended = () => setPlayingMicId(null);
+    audio.play().catch(() => showToast('Could not play audio clip'));
+    setPlayingMicId(id);
+  };
+
+  useEffect(() => {
+    return () => {
+      audioPlayerRef.current?.pause();
+    };
+  }, []);
 
   const matchedProfiles = useMemo(() => {
     return profiles
+      .filter((p) => p.user_id !== userId)
       .map((p) => ({ profile: p, score: computeMatchScore(myProfile, p) }))
       .filter(({ profile }) => {
         if (roleFilter !== 'All' && profile.role !== roleFilter) return false;
-        if (dfwOnly && !profile.inPersonDfw) return false;
+        if (dfwOnly && !profile.in_person_dfw) return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
-          const blob = `${profile.name} ${profile.headline} ${profile.city} ${profile.lanes.join(' ')}`.toLowerCase();
+          const blob = `${profile.name} ${profile.headline || ''} ${profile.city} ${(profile.lanes || []).join(' ')}`.toLowerCase();
           if (!blob.includes(q)) return false;
         }
         return true;
       })
       .sort((a, b) => b.score - a.score);
-  }, [profiles, myProfile, roleFilter, dfwOnly, searchQuery]);
+  }, [profiles, myProfile, userId, roleFilter, dfwOnly, searchQuery]);
 
   const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
 
-  // Create Booking -> Opens Episode Room
-  const handleCreateBooking = (e: React.FormEvent) => {
+  // Save My Media Kit Profile to Supabase
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bookingTarget) return;
+    if (!supabase || !userId || !draftProfile.name.trim()) return;
+    setIsSavingProfile(true);
+    try {
+      const parsedPoints = talkingPointsText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
 
-    const newBooking: EpisodeBooking = {
-      id: `bk-${Date.now()}`,
-      partnerId: bookingTarget.id,
-      partnerName: bookingTarget.name,
-      partnerRole: bookingTarget.role,
-      partnerHeadline: bookingTarget.headline,
-      partnerCity: bookingTarget.city,
-      partnerPhotoUrl: bookingTarget.photoUrl,
-      showTitle: myProfile.showName || `${myProfile.name} × ${bookingTarget.name}`,
-      dateLabel: bookDate.trim() || 'TBD',
-      format: bookFormat,
-      status: 'Confirmed',
-      bio: bookingTarget.bio,
-      talkingPoints: bookingTarget.talkingPoints,
-      prepQuestions: [
-        bookQuestion.trim() || `What has God been teaching you in this season of your work?`,
-        `How can the DFW creative community support what you're building right now?`,
-      ],
-      releaseSigned: false,
-      clipLinks: [],
-    };
+      const payload: PodcastProfile = {
+        ...draftProfile,
+        user_id: userId,
+        name: draftProfile.name.trim(),
+        talking_points: parsedPoints,
+      };
 
-    setBookings((prev) => [newBooking, ...prev]);
-    setBookingTarget(null);
-    setBookQuestion('');
-    setActiveTab('bookings');
-    setActiveBookingId(newBooking.id);
-    showToast(`Episode Room created with ${bookingTarget.name}`);
+      const { error } = await supabase
+        .from('podcast_profiles')
+        .upsert([{ ...payload, updated_at: new Date().toISOString() }], { onConflict: 'user_id' });
+
+      if (error) throw error;
+
+      setMyProfile(payload);
+      setProfiles((prev) => {
+        const exists = prev.some((p) => p.user_id === userId);
+        return exists ? prev.map((p) => (p.user_id === userId ? payload : p)) : [payload, ...prev];
+      });
+      setShowProfileModal(false);
+      showToast('Media Kit saved live');
+    } catch (err: any) {
+      alert('Could not save Media Kit: ' + err.message);
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  // Upload Avatar to Supabase Storage
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !supabase || !userId) return;
+    setIsUploadingAvatar(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `podcast-avatars/${userId}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+      if (data?.publicUrl) {
+        setDraftProfile((prev) => ({ ...prev, photo_url: data.publicUrl }));
+        showToast('Headshot uploaded');
+      }
+    } catch (err: any) {
+      alert('Photo upload error: ' + err.message);
+    } finally {
+      setIsUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  // Upload 30s Mic Check Audio to Supabase Storage
+  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !supabase || !userId) return;
+    setIsUploadingAudio(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'mp3';
+      const path = `podcast-mic-checks/${userId}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+      if (data?.publicUrl) {
+        setDraftProfile((prev) => ({ ...prev, mic_check_url: data.publicUrl }));
+        showToast('Mic Check audio attached');
+      }
+    } catch (err: any) {
+      alert('Audio upload error: ' + err.message);
+    } finally {
+      setIsUploadingAudio(false);
+      e.target.value = '';
+    }
+  };
+
+  // Create Booking -> Opens Episode Room
+  const handleCreateBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !userId || !bookingTarget) return;
+    setIsCreatingBooking(true);
+    try {
+      const hostName = myProfile?.name || 'Host';
+      const payload = {
+        host_user_id: userId,
+        guest_user_id: bookingTarget.user_id,
+        host_name: hostName,
+        guest_name: bookingTarget.name,
+        guest_headline: bookingTarget.headline || bookingTarget.role,
+        guest_city: bookingTarget.city,
+        guest_photo_url: bookingTarget.photo_url || null,
+        guest_bio: bookingTarget.bio || '',
+        guest_talking_points: bookingTarget.talking_points || [],
+        show_title: myProfile?.show_name || `${hostName} × ${bookingTarget.name}`,
+        date_label: bookDate.trim() || 'TBD',
+        format: bookFormat,
+        status: 'Confirmed',
+        prep_questions: bookQuestion.trim() ? [bookQuestion.trim()] : [],
+        release_signed: false,
+        clip_links: [],
+      };
+
+      const { data, error } = await supabase
+        .from('podcast_bookings')
+        .insert([payload])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        setBookings((prev) => [data, ...prev]);
+        setBookingTarget(null);
+        setBookDate('');
+        setBookQuestion('');
+        setActiveTab('bookings');
+        setActiveBookingId(data.id);
+        showToast(`Episode Room created with ${bookingTarget.name}`);
+      }
+    } catch (err: any) {
+      alert('Could not create Episode Room: ' + err.message);
+    } finally {
+      setIsCreatingBooking(false);
+    }
   };
 
   // Post a DFW Need
-  const handlePostNeed = (e: React.FormEvent) => {
+  const handlePostNeed = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!needTitle.trim()) return;
-    const item: DfwNeedPost = {
-      id: `need-${Date.now()}`,
-      authorName: myProfile.name,
-      authorRole: myProfile.role,
-      city: myProfile.city,
-      title: needTitle.trim(),
-      details: needDetails.trim(),
-      timeframe: needTimeframe.trim() || 'Flexible',
-      tag: needTag,
-      createdAt: 'Just now',
-    };
-    setNeeds((prev) => [item, ...prev]);
-    setNeedTitle('');
-    setNeedDetails('');
-    setShowNeedModal(false);
-    showToast('Posted to DFW Needs');
+    if (!supabase || !userId || !needTitle.trim()) return;
+    setIsPostingNeed(true);
+    try {
+      const payload = {
+        user_id: userId,
+        author_name: myProfile?.name || 'Member',
+        author_role: myProfile?.role || 'Host',
+        city: myProfile?.city || 'Dallas, TX',
+        title: needTitle.trim(),
+        details: needDetails.trim(),
+        timeframe: needTimeframe.trim() || 'Flexible',
+        tag: needTag,
+      };
+      const { data, error } = await supabase
+        .from('podcast_needs')
+        .insert([payload])
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) setNeeds((prev) => [data, ...prev]);
+      setNeedTitle('');
+      setNeedDetails('');
+      setNeedTimeframe('');
+      setShowNeedModal(false);
+      showToast('Posted to DFW Needs');
+    } catch (err: any) {
+      alert('Could not post need: ' + err.message);
+    } finally {
+      setIsPostingNeed(false);
+    }
+  };
+
+  const handleDeleteNeed = async (id: string) => {
+    if (!supabase) return;
+    const { error } = await supabase.from('podcast_needs').delete().eq('id', id);
+    if (!error) setNeeds((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  // List a DFW Studio
+  const handlePostStudio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !userId || !studioName.trim()) return;
+    setIsPostingStudio(true);
+    try {
+      const payload = {
+        user_id: userId,
+        name: studioName.trim(),
+        city: studioCity,
+        type: studioType,
+        mics: studioMics,
+        video_cameras: studioCameras,
+        rate_label: studioRate.trim() || 'Contact for rate',
+        availability: studioAvailability.trim() || 'By appointment',
+        contact_info: studioContact.trim(),
+      };
+      const { data, error } = await supabase
+        .from('podcast_studios')
+        .insert([payload])
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) setStudios((prev) => [data, ...prev]);
+      setStudioName('');
+      setStudioRate('');
+      setStudioAvailability('');
+      setStudioContact('');
+      setShowStudioModal(false);
+      showToast('Studio listed in DFW directory');
+    } catch (err: any) {
+      alert('Could not list studio: ' + err.message);
+    } finally {
+      setIsPostingStudio(false);
+    }
   };
 
   // Signature Pad Drawing Helpers
@@ -572,8 +627,8 @@ export default function PodcastNetworkTab() {
     hasDrawnSigRef.current = false;
   };
 
-  const saveReleaseSignature = () => {
-    if (!activeBooking || !sigCanvasRef.current || !hasDrawnSigRef.current) return;
+  const saveReleaseSignature = async () => {
+    if (!supabase || !activeBooking || !sigCanvasRef.current || !hasDrawnSigRef.current) return;
     const dataUrl = sigCanvasRef.current.toDataURL('image/png');
     const stamp = new Date().toLocaleString('en-US', {
       month: 'short',
@@ -583,53 +638,63 @@ export default function PodcastNetworkTab() {
       minute: '2-digit',
     });
 
+    const { error } = await supabase
+      .from('podcast_bookings')
+      .update({
+        release_signed: true,
+        release_signed_at: stamp,
+        release_signature_data_url: dataUrl,
+      })
+      .eq('id', activeBooking.id);
+
+    if (error) {
+      alert('Could not save signature: ' + error.message);
+      return;
+    }
+
     setBookings((prev) =>
       prev.map((b) =>
         b.id === activeBooking.id
           ? {
               ...b,
-              releaseSigned: true,
-              releaseSignedAt: stamp,
-              releaseSignatureDataUrl: dataUrl,
+              release_signed: true,
+              release_signed_at: stamp,
+              release_signature_data_url: dataUrl,
             }
           : b
       )
     );
     setShowSignatureModal(false);
-    showToast('Media Release signed & timestamped');
+    showToast('Media Release signed & saved');
   };
 
-  const handleAddClipLink = (e: React.FormEvent) => {
+  const handleAddClipLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBooking || !clipUrl.trim()) return;
+    if (!supabase || !activeBooking || !clipUrl.trim()) return;
+    const updatedLinks = [
+      ...(activeBooking.clip_links || []),
+      { label: clipLabel.trim() || 'Episode Link / Clip', url: clipUrl.trim() },
+    ];
+    const { error } = await supabase
+      .from('podcast_bookings')
+      .update({ clip_links: updatedLinks })
+      .eq('id', activeBooking.id);
+
+    if (error) {
+      alert('Could not save link: ' + error.message);
+      return;
+    }
+
     setBookings((prev) =>
-      prev.map((b) =>
-        b.id === activeBooking.id
-          ? {
-              ...b,
-              clipLinks: [
-                ...b.clipLinks,
-                { label: clipLabel.trim() || 'Episode Link / Clip', url: clipUrl.trim() },
-              ],
-            }
-          : b
-      )
+      prev.map((b) => (b.id === activeBooking.id ? { ...b, clip_links: updatedLinks } : b))
     );
     setClipLabel('');
     setClipUrl('');
     showToast('Dropped link into Episode Room');
   };
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setMyProfile((prev) => ({ ...prev, photoUrl: url }));
-    e.target.value = '';
-  };
-
   const toggleLane = (lane: string) => {
-    setMyProfile((prev) => ({
+    setDraftProfile((prev) => ({
       ...prev,
       lanes: prev.lanes.includes(lane)
         ? prev.lanes.filter((l) => l !== lane)
@@ -638,7 +703,7 @@ export default function PodcastNetworkTab() {
   };
 
   const toggleVibe = (vibe: string) => {
-    setMyProfile((prev) => ({
+    setDraftProfile((prev) => ({
       ...prev,
       vibes: prev.vibes.includes(vibe)
         ? prev.vibes.filter((v) => v !== vibe)
@@ -646,7 +711,7 @@ export default function PodcastNetworkTab() {
     }));
   };
 
-  // Theme tokens matching your liquid-glass aesthetic
+  // Theme tokens
   const glassCard = isDarkGlass
     ? 'bg-white/[0.07] border-white/15 text-white shadow-[0_20px_50px_rgba(0,0,0,0.45)]'
     : 'bg-white/75 border-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.08)]';
@@ -668,33 +733,22 @@ export default function PodcastNetworkTab() {
 
   return (
     <div
-      className="fixed inset-0 z-[50] flex flex-col overflow-hidden transition-colors duration-500"
+      className="fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
       style={{
         background: isDarkGlass
           ? 'radial-gradient(ellipse at 85% 15%, rgba(255, 77, 0, 0.22) 0%, transparent 48%), radial-gradient(ellipse at 15% 85%, rgba(255, 120, 40, 0.14) 0%, transparent 46%), #0b0d14'
           : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.15) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
       }}
     >
-      <input
-        ref={avatarInputRef}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={handleAvatarUpload}
-      />
+      <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
+      <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={handleAudioUpload} />
 
       {/* TOAST */}
       {toast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-2xl">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-2xl">
           {toast}
         </div>
       )}
-
-      {/* PRIVATE SANDBOX BANNER */}
-      <div className="shrink-0 bg-[#ff4d00]/15 border-b border-[#ff4d00]/30 px-4 py-1.5 flex items-center justify-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#ff4d00]">
-        <Lock size={11} />
-        Private Stealth Build • Disconnected from Main Login
-      </div>
 
       {/* HEADER */}
       <header
@@ -745,12 +799,12 @@ export default function PodcastNetworkTab() {
             onClick={() => setShowProfileModal(true)}
             className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
           >
-            <User size={12} /> My Kit
+            <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
           </button>
         </div>
       </header>
 
-      {/* SEGMENTED NAV (Hidden when inside an Episode Room) */}
+      {/* SEGMENTED NAV */}
       {!activeBooking && (
         <div className="shrink-0 px-4 pt-3 pb-2 max-w-lg w-full mx-auto">
           <div
@@ -786,12 +840,16 @@ export default function PodcastNetworkTab() {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 overflow-y-auto px-4 pt-2 pb-20">
+      <main className="flex-1 overflow-y-auto px-4 pt-2 pb-28 md:pb-10">
         <div className="max-w-lg mx-auto space-y-4">
-          {/* ======================== EPISODE ROOM VIEW ======================== */}
-          {activeBooking ? (
+          {isLoading ? (
+            <div className="py-20 flex flex-col items-center justify-center gap-2">
+              <Loader2 size={22} className="animate-spin text-[#ff4d00]" />
+              <p className={`text-xs font-bold ${mutedText}`}>Loading network...</p>
+            </div>
+          ) : activeBooking ? (
+            /* ======================== EPISODE ROOM VIEW ======================== */
             <div className={`rounded-[30px] border backdrop-blur-3xl overflow-hidden ${glassCard}`}>
-              {/* Top Photo-in-Glass Hero */}
               <div className="relative px-5 pt-40 pb-4 flex flex-col justify-end overflow-hidden">
                 <div
                   className="pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden"
@@ -800,15 +858,15 @@ export default function PodcastNetworkTab() {
                     WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 46%, rgba(0,0,0,0) 100%)',
                   }}
                 >
-                  {activeBooking.partnerPhotoUrl ? (
+                  {activeBooking.guest_photo_url ? (
                     <img
-                      src={activeBooking.partnerPhotoUrl}
-                      alt={activeBooking.partnerName}
+                      src={activeBooking.guest_photo_url}
+                      alt={activeBooking.guest_name}
                       className="w-full h-full object-cover object-center"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/30 to-transparent text-4xl font-black text-[#ff4d00]">
-                      {getInitials(activeBooking.partnerName)}
+                      {getInitials(activeBooking.guest_name)}
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/30" />
@@ -816,78 +874,48 @@ export default function PodcastNetworkTab() {
 
                 <div className="absolute top-3.5 right-3.5 z-10 px-3 py-1 rounded-full bg-black/55 border border-[#ff4d00]/50 backdrop-blur-xl text-[10px] font-extrabold text-[#ff9a62] flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                  {activeBooking.status} • {activeBooking.dateLabel}
+                  {activeBooking.status} • {activeBooking.date_label}
                 </div>
 
                 <div className="relative z-10">
-                  <h2 className="text-2xl font-black tracking-tight">{activeBooking.partnerName}</h2>
+                  <h2 className="text-2xl font-black tracking-tight">{activeBooking.guest_name}</h2>
                   <p className={`text-xs font-semibold ${mutedText}`}>
-                    {activeBooking.partnerHeadline} • {activeBooking.partnerCity}
+                    {activeBooking.guest_headline} • {activeBooking.guest_city}
                   </p>
                   <p className="text-[11px] font-bold text-[#ff4d00] mt-1">
-                    {activeBooking.showTitle} ({activeBooking.format})
+                    {activeBooking.show_title} ({activeBooking.format})
                   </p>
                 </div>
               </div>
 
               <div className="px-5 pb-6 space-y-3.5">
-                {/* 30s Mic Check Bar */}
-                <button
-                  type="button"
-                  onClick={() => toggleMicCheck(activeBooking.id)}
-                  className={`w-full p-3 rounded-2xl border flex items-center justify-between gap-3 transition ${glassSub}`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow">
-                      {playingMicId === activeBooking.id ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
-                    </div>
-                    <div className="text-left">
-                      <p className="text-xs font-extrabold">30s Mic Check</p>
-                      <p className={`text-[10px] ${mutedText}`}>
-                        {playingMicId === activeBooking.id ? 'Playing voice intro...' : 'Listen to voice & energy'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-0.5 h-5">
-                    {[40, 85, 55, 100, 70, 90, 45, 75, 60, 35].map((h, i) => (
-                      <span
-                        key={i}
-                        className={`w-1 rounded-full transition-all ${
-                          playingMicId === activeBooking.id ? 'bg-[#ff4d00] animate-pulse' : 'bg-white/30'
-                        }`}
-                        style={{ height: `${h}%` }}
-                      />
-                    ))}
-                  </div>
-                </button>
-
                 {/* Auto-Populated Press Kit */}
                 <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
                   <p className="text-xs font-black flex items-center gap-1.5">
-                    <FileCheck2 size={14} className="text-[#ff4d00]" /> Press Kit Ready
+                    <FileCheck2 size={14} className="text-[#ff4d00]" /> Guest Press Kit
                   </p>
                   <div className="space-y-1.5 text-xs">
-                    <p className="flex items-start gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                      <span className="opacity-90">{activeBooking.bio}</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                      <span className="opacity-90">High-Res Headshot Attached</span>
-                    </p>
-                    <div className="flex items-start gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                      <div className="flex flex-wrap gap-1">
-                        {activeBooking.talkingPoints.map((tp, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold"
-                          >
-                            {tp}
-                          </span>
-                        ))}
+                    {activeBooking.guest_bio && (
+                      <p className="flex items-start gap-2">
+                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                        <span className="opacity-90">{activeBooking.guest_bio}</span>
+                      </p>
+                    )}
+                    {(activeBooking.guest_talking_points || []).length > 0 && (
+                      <div className="flex items-start gap-2">
+                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                        <div className="flex flex-wrap gap-1">
+                          {activeBooking.guest_talking_points.map((tp, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold"
+                            >
+                              {tp}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -899,13 +927,13 @@ export default function PodcastNetworkTab() {
                       <div>
                         <p className="text-xs font-black">Media Release Form</p>
                         <p className={`text-[10px] ${mutedText}`}>
-                          {activeBooking.releaseSigned
-                            ? `Signed ${activeBooking.releaseSignedAt}`
+                          {activeBooking.release_signed
+                            ? `Signed ${activeBooking.release_signed_at}`
                             : 'Audio & video broadcast permission'}
                         </p>
                       </div>
                     </div>
-                    {activeBooking.releaseSigned ? (
+                    {activeBooking.release_signed ? (
                       <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-[10px] font-black">
                         ✓ Signed Digitally
                       </span>
@@ -922,10 +950,10 @@ export default function PodcastNetworkTab() {
                       </button>
                     )}
                   </div>
-                  {activeBooking.releaseSignatureDataUrl && (
+                  {activeBooking.release_signature_data_url && (
                     <div className="p-2 rounded-xl bg-black/25 border border-white/10 flex items-center justify-center">
                       <img
-                        src={activeBooking.releaseSignatureDataUrl}
+                        src={activeBooking.release_signature_data_url}
                         alt="Digital signature"
                         className="h-12 object-contain"
                       />
@@ -933,24 +961,26 @@ export default function PodcastNetworkTab() {
                   )}
                 </div>
 
-                {/* Shared Prep Questions */}
-                <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
-                  <p className="text-xs font-black">Prep Questions</p>
-                  <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-90">
-                    {activeBooking.prepQuestions.map((q, idx) => (
-                      <li key={idx}>{q}</li>
-                    ))}
-                  </ol>
-                </div>
+                {/* Prep Questions */}
+                {(activeBooking.prep_questions || []).length > 0 && (
+                  <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
+                    <p className="text-xs font-black">Prep Questions</p>
+                    <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-90">
+                      {activeBooking.prep_questions.map((q, idx) => (
+                        <li key={idx}>{q}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
 
                 {/* Post-Episode Promo / Clip Drop */}
                 <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
                   <p className="text-xs font-black flex items-center gap-1.5">
                     <Link2 size={14} className="text-[#ff4d00]" /> Episode Links &amp; Promo Clips
                   </p>
-                  {activeBooking.clipLinks.length > 0 && (
+                  {(activeBooking.clip_links || []).length > 0 && (
                     <div className="space-y-1.5">
-                      {activeBooking.clipLinks.map((cl, i) => (
+                      {activeBooking.clip_links.map((cl, i) => (
                         <a
                           key={i}
                           href={cl.url}
@@ -993,10 +1023,31 @@ export default function PodcastNetworkTab() {
             </div>
           ) : (
             <>
+              {/* ONBOARDING CARD IF USER HASN'T CREATED THEIR MEDIA KIT YET */}
+              {!myProfile && (
+                <div className={`p-5 rounded-[28px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
+                  <div className="w-11 h-11 rounded-2xl bg-[#ff4d00]/20 text-[#ff4d00] flex items-center justify-center mx-auto">
+                    <Mic size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-black">Create Your Media Kit</h2>
+                    <p className={`text-xs mt-1 ${mutedText}`}>
+                      Set up your Host, Guest, or Creative profile so DFW podcasters can discover and match with you.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    className="px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                  >
+                    Build My Media Kit
+                  </button>
+                </div>
+              )}
+
               {/* ======================== TAB 1: SMART MATCHES ======================== */}
               {activeTab === 'matches' && (
                 <div className="space-y-3.5">
-                  {/* Search + DFW Filters */}
                   <div className="space-y-2">
                     <div className="relative">
                       <Search size={14} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${subtleText}`} />
@@ -1004,7 +1055,7 @@ export default function PodcastNetworkTab() {
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search DFW hosts, guests, topics..."
+                        placeholder="Search hosts, guests, topics, cities..."
                         className={`w-full rounded-full pl-9 pr-4 py-2.5 text-xs font-semibold border focus:outline-none focus:border-[#ff4d00] ${
                           isDarkGlass
                             ? 'bg-white/[0.07] border-white/15 text-white placeholder:text-white/40'
@@ -1043,116 +1094,119 @@ export default function PodcastNetworkTab() {
                     </div>
                   </div>
 
-                  {/* Match Cards */}
-                  {matchedProfiles.map(({ profile, score }) => (
-                    <div
-                      key={profile.id}
-                      className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden transition ${glassCard}`}
-                    >
-                      {/* Photo-in-Glass Top Half */}
-                      <div className="relative px-4 pt-36 pb-3 flex flex-col justify-end overflow-hidden">
-                        <div
-                          className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden"
-                          style={{
-                            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                          }}
-                        >
-                          {profile.photoUrl ? (
-                            <img
-                              src={profile.photoUrl}
-                              alt={profile.name}
-                              className="w-full h-full object-cover object-center"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-4xl font-black text-[#ff4d00]">
-                              {getInitials(profile.name)}
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
-                        </div>
-
-                        {/* Top Badges */}
-                        <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
-                          <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                            {score}% Match {profile.inPersonDfw ? '• In-Person DFW' : ''}
-                          </span>
-                          {profile.readyThisWeek && (
-                            <span className="px-2 py-1 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase">
-                              Ready This Week
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="relative z-10">
-                          <h3 className="text-xl font-black tracking-tight drop-shadow-sm">
-                            {profile.name}
-                          </h3>
-                          <p className={`text-xs font-semibold ${mutedText}`}>
-                            {profile.headline} • {profile.city}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="px-4 pb-4 space-y-3">
-                        {/* Testimony / Episode Hook */}
-                        <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
-                          <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                          {profile.testimonyHook}
-                        </p>
-
-                        {/* Topic & Vibe Pills */}
-                        <div className="flex flex-wrap gap-1.5">
-                          {profile.lanes.slice(0, 3).map((lane) => (
-                            <span
-                              key={lane}
-                              className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
-                            >
-                              {lane}
-                            </span>
-                          ))}
-                          {profile.vibes[0] && (
-                            <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                              {profile.vibes[0]}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* 30s Mic Check Bar */}
-                        <button
-                          type="button"
-                          onClick={() => toggleMicCheck(profile.id)}
-                          className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                              {playingMicId === profile.id ? (
-                                <Pause size={12} />
-                              ) : (
-                                <Play size={12} className="ml-0.5" />
-                              )}
-                            </span>
-                            <span className="text-xs font-bold">
-                              {playingMicId === profile.id ? 'Playing 30s Mic Check...' : '30s Mic Check'}
-                            </span>
-                          </div>
-                          <span className={`text-[10px] font-bold ${mutedText}`}>
-                            {profile.micCheckDuration || '0:30'}
-                          </span>
-                        </button>
-
-                        {/* Connect & Book CTA */}
-                        <button
-                          type="button"
-                          onClick={() => setBookingTarget(profile)}
-                          className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition active:scale-[0.98]"
-                        >
-                          <Calendar size={14} /> Connect &amp; Book Episode
-                        </button>
-                      </div>
+                  {matchedProfiles.length === 0 ? (
+                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                      <p className="text-sm font-black">No matches found yet</p>
+                      <p className={`text-xs ${mutedText}`}>
+                        As Christian podcasters, guests, and creatives create their Media Kits, they’ll appear here ranked by match score.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    matchedProfiles.map(({ profile, score }) => (
+                      <div
+                        key={profile.user_id}
+                        className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden transition ${glassCard}`}
+                      >
+                        <div className="relative px-4 pt-36 pb-3 flex flex-col justify-end overflow-hidden">
+                          <div
+                            className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden"
+                            style={{
+                              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
+                              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
+                            }}
+                          >
+                            {profile.photo_url ? (
+                              <img
+                                src={profile.photo_url}
+                                alt={profile.name}
+                                className="w-full h-full object-cover object-center"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-4xl font-black text-[#ff4d00]">
+                                {getInitials(profile.name)}
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                          </div>
+
+                          <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
+                            <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                              {score}% Match {profile.in_person_dfw ? '• In-Person DFW' : ''}
+                            </span>
+                            {profile.ready_this_week && (
+                              <span className="px-2 py-1 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase">
+                                Ready This Week
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="relative z-10">
+                            <h3 className="text-xl font-black tracking-tight drop-shadow-sm">
+                              {profile.name}
+                            </h3>
+                            <p className={`text-xs font-semibold ${mutedText}`}>
+                              {profile.headline || profile.role} • {profile.city}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="px-4 pb-4 space-y-3">
+                          {profile.testimony_hook && (
+                            <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
+                              <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                              {profile.testimony_hook}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {(profile.lanes || []).slice(0, 3).map((lane) => (
+                              <span
+                                key={lane}
+                                className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                              >
+                                {lane}
+                              </span>
+                            ))}
+                            {profile.vibes?.[0] && (
+                              <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                {profile.vibes[0]}
+                              </span>
+                            )}
+                          </div>
+
+                          {profile.mic_check_url && (
+                            <button
+                              type="button"
+                              onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                              className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                                  {playingMicId === profile.user_id ? (
+                                    <Pause size={12} />
+                                  ) : (
+                                    <Play size={12} className="ml-0.5" />
+                                  )}
+                                </span>
+                                <span className="text-xs font-bold">
+                                  {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
+                                </span>
+                              </div>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setBookingTarget(profile)}
+                            className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition active:scale-[0.98]"
+                          >
+                            <Calendar size={14} /> Connect &amp; Book Episode
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
 
@@ -1161,7 +1215,7 @@ export default function PodcastNetworkTab() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="text-sm font-black">DFW Needs This Week</h2>
+                      <h2 className="text-sm font-black">DFW Needs</h2>
                       <p className={`text-[11px] ${mutedText}`}>
                         Last-minute guest fills, editors &amp; cross-promo swaps
                       </p>
@@ -1175,78 +1229,107 @@ export default function PodcastNetworkTab() {
                     </button>
                   </div>
 
-                  {needs.map((n) => (
-                    <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black uppercase">
-                          {n.tag}
-                        </span>
-                        <span className={`text-[10px] font-semibold ${mutedText}`}>
-                          {n.city} • {n.createdAt}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-black leading-snug">{n.title}</h3>
-                      <p className={`text-xs leading-relaxed ${mutedText}`}>{n.details}</p>
-                      <div className="pt-1 flex items-center justify-between">
-                        <span className={`text-[11px] font-bold flex items-center gap-1 ${mutedText}`}>
-                          <Clock size={11} className="text-[#ff4d00]" /> {n.timeframe} • {n.authorName}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => showToast(`Sent interest ping to ${n.authorName}`)}
-                          className={`px-3 py-1 rounded-full border text-[11px] font-extrabold transition ${glassPill}`}
-                        >
-                          I’m In
-                        </button>
-                      </div>
+                  {needs.length === 0 ? (
+                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                      <p className="text-sm font-black">No active DFW needs yet</p>
+                      <p className={`text-xs ${mutedText}`}>
+                        Need a guest this week, looking for a show to be on, or want to swap promos? Tap "Post Need" above.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    needs.map((n) => (
+                      <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black uppercase">
+                            {n.tag}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-semibold ${mutedText}`}>
+                              {n.city} • {formatShortDate(n.created_at)}
+                            </span>
+                            {n.user_id === userId && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteNeed(n.id)}
+                                className="text-white/40 hover:text-red-400"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <h3 className="text-sm font-black leading-snug">{n.title}</h3>
+                        {n.details && <p className={`text-xs leading-relaxed ${mutedText}`}>{n.details}</p>}
+                        <div className="pt-1 flex items-center justify-between">
+                          <span className={`text-[11px] font-bold flex items-center gap-1 ${mutedText}`}>
+                            <Clock size={11} className="text-[#ff4d00]" /> {n.timeframe || 'Flexible'} • {n.author_name}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
 
               {/* ======================== TAB 3: DFW STUDIOS ======================== */}
               {activeTab === 'studios' && (
                 <div className="space-y-3">
-                  <div>
-                    <h2 className="text-sm font-black">DFW Studios &amp; Church Media Rooms</h2>
-                    <p className={`text-[11px] ${mutedText}`}>
-                      Trusted local spaces for in-person audio &amp; video recordings
-                    </p>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-black">DFW Studios &amp; Media Rooms</h2>
+                      <p className={`text-[11px] ${mutedText}`}>
+                        Local spaces for in-person audio &amp; video recordings
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowStudioModal(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
+                    >
+                      <Plus size={13} /> List Space
+                    </button>
                   </div>
 
-                  {SAMPLE_STUDIOS.map((st) => (
-                    <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d00]">
-                            {st.type}
-                          </span>
-                          <h3 className="text-base font-black">{st.name}</h3>
-                          <p className={`text-xs font-semibold flex items-center gap-1 ${mutedText}`}>
-                            <MapPin size={11} /> {st.city} • {st.availability}
-                          </p>
-                        </div>
-                        <span className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${glassSub}`}>
-                          {st.rateLabel}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] font-bold">
-                        <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                          <Mic size={11} className="inline mr-1 text-[#ff4d00]" /> {st.mics} Mics
-                        </span>
-                        <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                          <Camera size={11} className="inline mr-1 text-[#ff4d00]" /> {st.videoCameras} Cameras
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => showToast(`Requested studio time at ${st.name}`)}
-                        className="w-full py-2 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black transition"
-                      >
-                        Request Studio Slot
-                      </button>
+                  {studios.length === 0 ? (
+                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                      <p className="text-sm font-black">No DFW studios listed yet</p>
+                      <p className={`text-xs ${mutedText}`}>
+                        Have a podcast studio or church media room in DFW? Tap "List Space" to add it to the directory.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    studios.map((st) => (
+                      <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d00]">
+                              {st.type}
+                            </span>
+                            <h3 className="text-base font-black">{st.name}</h3>
+                            <p className={`text-xs font-semibold flex items-center gap-1 ${mutedText}`}>
+                              <MapPin size={11} /> {st.city} • {st.availability}
+                            </p>
+                          </div>
+                          <span className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${glassSub}`}>
+                            {st.rate_label}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] font-bold">
+                          <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
+                            <Mic size={11} className="inline mr-1 text-[#ff4d00]" /> {st.mics} Mics
+                          </span>
+                          <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
+                            <Camera size={11} className="inline mr-1 text-[#ff4d00]" /> {st.video_cameras} Cameras
+                          </span>
+                        </div>
+                        {st.contact_info && (
+                          <p className={`text-xs font-semibold ${mutedText}`}>
+                            Booking contact: <span className="text-[#ff4d00]">{st.contact_info}</span>
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
 
@@ -1260,46 +1343,55 @@ export default function PodcastNetworkTab() {
                     </p>
                   </div>
 
-                  {bookings.map((bk) => (
-                    <button
-                      key={bk.id}
-                      type="button"
-                      onClick={() => setActiveBookingId(bk.id)}
-                      className={`w-full text-left p-4 rounded-[24px] border backdrop-blur-2xl flex items-center justify-between gap-3 transition active:scale-[0.98] ${glassCard}`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
-                          {bk.partnerPhotoUrl ? (
-                            <img
-                              src={bk.partnerPhotoUrl}
-                              alt={bk.partnerName}
-                              className="w-full h-full object-cover object-center"
-                            />
-                          ) : (
-                            getInitials(bk.partnerName)
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-black truncate">{bk.partnerName}</p>
-                          <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
-                            {bk.showTitle}
-                          </p>
-                          <p className="text-[10px] font-bold text-[#ff4d00] mt-0.5">
-                            {bk.dateLabel} • {bk.format}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase shrink-0 ${
-                          bk.releaseSigned
-                            ? 'bg-emerald-500/20 text-emerald-400'
-                            : 'bg-[#ff4d00]/20 text-[#ff4d00]'
-                        }`}
+                  {bookings.length === 0 ? (
+                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                      <p className="text-sm font-black">No Episode Rooms yet</p>
+                      <p className={`text-xs ${mutedText}`}>
+                        Tap "Connect &amp; Book Episode" on any match to open a shared Episode Room with a digital release form.
+                      </p>
+                    </div>
+                  ) : (
+                    bookings.map((bk) => (
+                      <button
+                        key={bk.id}
+                        type="button"
+                        onClick={() => setActiveBookingId(bk.id)}
+                        className={`w-full text-left p-4 rounded-[24px] border backdrop-blur-2xl flex items-center justify-between gap-3 transition active:scale-[0.98] ${glassCard}`}
                       >
-                        {bk.releaseSigned ? 'Release Signed' : 'Sign Release'}
-                      </span>
-                    </button>
-                  ))}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
+                            {bk.guest_photo_url ? (
+                              <img
+                                src={bk.guest_photo_url}
+                                alt={bk.guest_name}
+                                className="w-full h-full object-cover object-center"
+                              />
+                            ) : (
+                              getInitials(bk.guest_name)
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-black truncate">{bk.guest_name}</p>
+                            <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
+                              {bk.show_title}
+                            </p>
+                            <p className="text-[10px] font-bold text-[#ff4d00] mt-0.5">
+                              {bk.date_label} • {bk.format}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase shrink-0 ${
+                            bk.release_signed
+                              ? 'bg-emerald-500/20 text-emerald-400'
+                              : 'bg-[#ff4d00]/20 text-[#ff4d00]'
+                          }`}
+                        >
+                          {bk.release_signed ? 'Release Signed' : 'Sign Release'}
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
               )}
             </>
@@ -1342,9 +1434,7 @@ export default function PodcastNetworkTab() {
                     type="button"
                     onClick={() => setBookFormat(fmt)}
                     className={`py-2 rounded-xl border text-xs font-extrabold transition ${
-                      bookFormat === fmt
-                        ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
-                        : glassSub
+                      bookFormat === fmt ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
                     }`}
                   >
                     {fmt}
@@ -1353,9 +1443,10 @@ export default function PodcastNetworkTab() {
               </div>
               <input
                 type="text"
+                required
                 value={bookDate}
                 onChange={(e) => setBookDate(e.target.value)}
-                placeholder="Proposed Day & Time (e.g. Thu 2:00 PM)"
+                placeholder="Proposed Day & Time (e.g. Thu 2:00 PM CST)"
                 className={inputClass}
               />
               <textarea
@@ -1369,9 +1460,10 @@ export default function PodcastNetworkTab() {
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider shadow-lg"
+              disabled={isCreatingBooking}
+              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider shadow-lg disabled:opacity-50"
             >
-              Open Episode Room
+              {isCreatingBooking ? 'Creating Room...' : 'Open Episode Room'}
             </button>
           </form>
         </div>
@@ -1402,7 +1494,7 @@ export default function PodcastNetworkTab() {
 
             <p className={`text-[11px] leading-relaxed p-3 rounded-2xl border ${glassSub}`}>
               I grant permission for audio, video, and promotional clips recorded for{' '}
-              <strong>{activeBooking.showTitle}</strong> to be published and shared across podcast
+              <strong>{activeBooking.show_title}</strong> to be published and shared across podcast
               and social platforms, honoring the host and guest equally.
             </p>
 
@@ -1498,9 +1590,107 @@ export default function PodcastNetworkTab() {
             />
             <button
               type="submit"
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider"
+              disabled={isPostingNeed}
+              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
             >
-              Publish to DFW Board
+              {isPostingNeed ? 'Publishing...' : 'Publish to DFW Board'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ======================== MODAL: LIST DFW STUDIO ======================== */}
+      {showStudioModal && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setShowStudioModal(false)}
+        >
+          <form
+            onSubmit={handlePostStudio}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3 shadow-2xl ${
+              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black">List a DFW Studio</h3>
+              <button
+                type="button"
+                onClick={() => setShowStudioModal(false)}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={studioName}
+              onChange={(e) => setStudioName(e.target.value)}
+              placeholder="Studio or Church Media Room Name"
+              className={inputClass}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={studioCity} onChange={(e) => setStudioCity(e.target.value)} className={inputClass}>
+                {DFW_CITIES.map((c) => (
+                  <option key={c} value={c} className="text-slate-900">{c}</option>
+                ))}
+              </select>
+              <select
+                value={studioType}
+                onChange={(e) => setStudioType(e.target.value as any)}
+                className={inputClass}
+              >
+                <option value="Creator Studio" className="text-slate-900">Creator Studio</option>
+                <option value="Church Media Room" className="text-slate-900">Church Media Room</option>
+                <option value="Partner Space" className="text-slate-900">Partner Space</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                min={1}
+                value={studioMics}
+                onChange={(e) => setStudioMics(Number(e.target.value))}
+                placeholder="Mics"
+                className={inputClass}
+              />
+              <input
+                type="number"
+                min={0}
+                value={studioCameras}
+                onChange={(e) => setStudioCameras(Number(e.target.value))}
+                placeholder="Cameras"
+                className={inputClass}
+              />
+            </div>
+            <input
+              type="text"
+              value={studioRate}
+              onChange={(e) => setStudioRate(e.target.value)}
+              placeholder="Rate (e.g. Free for Members, $60/hr)"
+              className={inputClass}
+            />
+            <input
+              type="text"
+              value={studioAvailability}
+              onChange={(e) => setStudioAvailability(e.target.value)}
+              placeholder="Availability (e.g. Mon–Thu Daytime)"
+              className={inputClass}
+            />
+            <input
+              type="text"
+              value={studioContact}
+              onChange={(e) => setStudioContact(e.target.value)}
+              placeholder="Booking Email, IG, or Link"
+              className={inputClass}
+            />
+            <button
+              type="submit"
+              disabled={isPostingStudio}
+              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+            >
+              {isPostingStudio ? 'Saving...' : 'Add to DFW Directory'}
             </button>
           </form>
         </div>
@@ -1512,7 +1702,8 @@ export default function PodcastNetworkTab() {
           className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setShowProfileModal(false)}
         >
-          <div
+          <form
+            onSubmit={handleSaveProfile}
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
               isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
@@ -1537,25 +1728,29 @@ export default function PodcastNetworkTab() {
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
+                disabled={isUploadingAvatar}
                 className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
               >
-                {myProfile.photoUrl ? (
-                  <img src={myProfile.photoUrl} alt="Me" className="w-full h-full object-cover object-center" />
+                {isUploadingAvatar ? (
+                  <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
+                ) : draftProfile.photo_url ? (
+                  <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
                 ) : (
-                  getInitials(myProfile.name)
+                  getInitials(draftProfile.name || 'T')
                 )}
               </button>
               <div className="flex-1 space-y-1.5">
                 <input
                   type="text"
-                  value={myProfile.name}
-                  onChange={(e) => setMyProfile((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="Your Name"
+                  required
+                  value={draftProfile.name}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Your Full Name"
                   className={inputClass}
                 />
                 <select
-                  value={myProfile.city}
-                  onChange={(e) => setMyProfile((p) => ({ ...p, city: e.target.value }))}
+                  value={draftProfile.city}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, city: e.target.value }))}
                   className={inputClass}
                 >
                   {DFW_CITIES.map((c) => (
@@ -1575,9 +1770,9 @@ export default function PodcastNetworkTab() {
                   <button
                     key={r}
                     type="button"
-                    onClick={() => setMyProfile((p) => ({ ...p, role: r }))}
+                    onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
                     className={`py-1.5 rounded-xl border text-[10px] font-extrabold transition ${
-                      myProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                      draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
                     }`}
                   >
                     {r}
@@ -1588,27 +1783,85 @@ export default function PodcastNetworkTab() {
 
             <input
               type="text"
-              value={myProfile.showName || ''}
-              onChange={(e) => setMyProfile((p) => ({ ...p, showName: e.target.value }))}
+              value={draftProfile.headline || ''}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, headline: e.target.value }))}
+              placeholder="Headline (e.g. Host • Faith & Culture Pod)"
+              className={inputClass}
+            />
+            <input
+              type="text"
+              value={draftProfile.show_name || ''}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, show_name: e.target.value }))}
               placeholder="Podcast / Brand Name (optional)"
               className={inputClass}
             />
             <textarea
               rows={2}
-              value={myProfile.bio}
-              onChange={(e) => setMyProfile((p) => ({ ...p, bio: e.target.value }))}
+              value={draftProfile.bio || ''}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, bio: e.target.value }))}
               placeholder="Short bio for hosts & guests..."
               className={`${inputClass} resize-none`}
             />
+            <input
+              type="text"
+              value={draftProfile.testimony_hook || ''}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, testimony_hook: e.target.value }))}
+              placeholder="Episode / Testimony Hook (What God's been teaching you)"
+              className={inputClass}
+            />
+            <textarea
+              rows={2}
+              value={talkingPointsText}
+              onChange={(e) => setTalkingPointsText(e.target.value)}
+              placeholder="Talking Points (one per line)"
+              className={`${inputClass} resize-none`}
+            />
+
+            {/* 30s Mic Check Audio Upload */}
+            <button
+              type="button"
+              onClick={() => audioInputRef.current?.click()}
+              disabled={isUploadingAudio}
+              className={`w-full py-2.5 px-3 rounded-2xl border border-dashed text-xs font-bold flex items-center justify-center gap-2 transition ${glassSub}`}
+            >
+              {isUploadingAudio ? (
+                <Loader2 size={14} className="animate-spin text-[#ff4d00]" />
+              ) : (
+                <Upload size={14} className="text-[#ff4d00]" />
+              )}
+              {draftProfile.mic_check_url ? 'Replace 30s Mic Check Audio' : 'Upload 30s Mic Check Audio (MP3/M4A)'}
+            </button>
+
+            {/* Toggles */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
+                className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
+                  draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                }`}
+              >
+                {draftProfile.in_person_dfw ? '✓ In-Person DFW' : 'Remote Only'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDraftProfile((p) => ({ ...p, ready_this_week: !p.ready_this_week }))}
+                className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
+                  draftProfile.ready_this_week ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                }`}
+              >
+                {draftProfile.ready_this_week ? '✓ Ready This Week' : 'Standard Booking'}
+              </button>
+            </div>
 
             {/* Faith Lanes */}
             <div className="space-y-1.5">
               <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
-                Content Lanes (Updates Match %)
+                Content Lanes
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {FAITH_LANES.map((lane) => {
-                  const active = myProfile.lanes.includes(lane);
+                  const active = draftProfile.lanes.includes(lane);
                   return (
                     <button
                       key={lane}
@@ -1630,7 +1883,7 @@ export default function PodcastNetworkTab() {
               <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
               <div className="flex flex-wrap gap-1.5">
                 {SHOW_VIBES.map((vibe) => {
-                  const active = myProfile.vibes.includes(vibe);
+                  const active = draftProfile.vibes.includes(vibe);
                   return (
                     <button
                       key={vibe}
@@ -1648,16 +1901,13 @@ export default function PodcastNetworkTab() {
             </div>
 
             <button
-              type="button"
-              onClick={() => {
-                setShowProfileModal(false);
-                showToast('Media Kit updated & matches refreshed');
-              }}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider"
+              type="submit"
+              disabled={isSavingProfile || !draftProfile.name.trim()}
+              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40"
             >
-              Save Media Kit
+              {isSavingProfile ? 'Saving...' : 'Save Media Kit'}
             </button>
-          </div>
+          </form>
         </div>
       )}
     </div>
