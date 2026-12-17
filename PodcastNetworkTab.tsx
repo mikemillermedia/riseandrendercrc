@@ -34,6 +34,9 @@ import {
   Award,
   Coffee,
   Lock,
+  Radio,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -45,6 +48,14 @@ export type BookingFormat = 'In-Person (DFW)' | 'Remote' | '15-Min Coffee / Vibe
 interface PodcastNetworkTabProps {
   supabase?: any;
   userId?: string | null;
+}
+
+export interface SocialLinks {
+  podcast?: string;
+  youtube?: string;
+  instagram?: string;
+  tiktok?: string;
+  website?: string;
 }
 
 export interface PodcastProfile {
@@ -64,6 +75,7 @@ export interface PodcastProfile {
   ready_this_week: boolean;
   photo_url?: string;
   mic_check_url?: string;
+  social_links?: SocialLinks;
 }
 
 export interface PodcastConnection {
@@ -199,6 +211,31 @@ function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function normalizeUrl(raw?: string, platform?: keyof SocialLinks): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (platform === 'instagram' && trimmed.startsWith('@')) {
+    return `https://instagram.com/${trimmed.slice(1)}`;
+  }
+  if (platform === 'tiktok' && trimmed.startsWith('@')) {
+    return `https://tiktok.com/${trimmed}`;
+  }
+  return `https://${trimmed}`;
+}
+
+function getSocialPills(links?: SocialLinks) {
+  if (!links) return [];
+  const items: { key: keyof SocialLinks; label: string; url: string }[] = [];
+  if (links.podcast?.trim()) items.push({ key: 'podcast', label: 'Podcast', url: normalizeUrl(links.podcast, 'podcast') });
+  if (links.youtube?.trim()) items.push({ key: 'youtube', label: 'YouTube', url: normalizeUrl(links.youtube, 'youtube') });
+  if (links.instagram?.trim()) items.push({ key: 'instagram', label: 'Instagram', url: normalizeUrl(links.instagram, 'instagram') });
+  if (links.tiktok?.trim()) items.push({ key: 'tiktok', label: 'TikTok', url: normalizeUrl(links.tiktok, 'tiktok') });
+  if (links.website?.trim()) items.push({ key: 'website', label: 'Website', url: normalizeUrl(links.website, 'website') });
+  return items;
+}
+
 export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTabProps) {
   const navigate = useNavigate();
   const [isDarkGlass, setIsDarkGlass] = useState(true);
@@ -269,6 +306,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     ready_this_week: false,
     photo_url: '',
     mic_check_url: '',
+    social_links: {},
   });
   const [talkingPointsText, setTalkingPointsText] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -382,12 +420,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         const mine = allProfiles.find((p) => p.user_id === userId) || null;
         setMyProfile(mine);
         if (mine) {
-          setDraftProfile(mine);
+          setDraftProfile({ ...mine, social_links: mine.social_links || {} });
           setTalkingPointsText((mine.talking_points || []).join('\n'));
         } else {
           const { data: baseProf } = await supabase
             .from('profiles')
-            .select('first_name, last_name, display_name, avatar_url, bio')
+            .select('first_name, last_name, display_name, avatar_url, bio, instagram_handle')
             .eq('id', userId)
             .single();
           if (baseProf) {
@@ -401,6 +439,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               name: fullName,
               photo_url: baseProf.avatar_url || '',
               bio: baseProf.bio || '',
+              social_links: {
+                ...(prev.social_links || {}),
+                instagram: baseProf.instagram_handle || '',
+              },
             }));
           }
         }
@@ -699,7 +741,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button, a')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
@@ -743,11 +785,20 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         .map((s) => s.trim())
         .filter(Boolean);
 
+      const cleanSocials: SocialLinks = {
+        podcast: draftProfile.social_links?.podcast?.trim() || '',
+        youtube: draftProfile.social_links?.youtube?.trim() || '',
+        instagram: draftProfile.social_links?.instagram?.trim() || '',
+        tiktok: draftProfile.social_links?.tiktok?.trim() || '',
+        website: draftProfile.social_links?.website?.trim() || '',
+      };
+
       const payload: PodcastProfile = {
         ...draftProfile,
         user_id: userId,
         name: draftProfile.name.trim(),
         talking_points: parsedPoints,
+        social_links: cleanSocials,
       };
 
       const { error } = await supabase
@@ -1075,6 +1126,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       vibes: prev.vibes.includes(vibe)
         ? prev.vibes.filter((v) => v !== vibe)
         : [...prev.vibes, vibe],
+    }));
+  };
+
+  const updateSocialField = (field: keyof SocialLinks, value: string) => {
+    setDraftProfile((prev) => ({
+      ...prev,
+      social_links: {
+        ...(prev.social_links || {}),
+        [field]: value,
+      },
     }));
   };
 
@@ -1560,6 +1621,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             const followsMe = isFollowedBy(profile.user_id);
                             const followerCount = getFollowerCount(profile.user_id);
                             const earnedKudos = getProfileKudos(profile.user_id);
+                            const socialPills = getSocialPills(profile.social_links);
 
                             return (
                               <div
@@ -1655,6 +1717,30 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
                                       {profile.bio}
                                     </p>
+                                  )}
+
+                                  {/* Podcast & Social Platform Links */}
+                                  {socialPills.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {socialPills.map((sp) => (
+                                        <a
+                                          key={sp.key}
+                                          href={sp.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                                        >
+                                          {sp.key === 'podcast' ? (
+                                            <Radio size={10} className="text-[#ff4d00]" />
+                                          ) : sp.key === 'website' ? (
+                                            <Globe size={10} className="text-[#ff4d00]" />
+                                          ) : (
+                                            <ExternalLink size={10} className="text-[#ff4d00]" />
+                                          )}
+                                          {sp.label}
+                                        </a>
+                                      ))}
+                                    </div>
                                   )}
 
                                   {/* Earned Reputation Badges */}
@@ -1784,6 +1870,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       const followsMe = isFollowedBy(profile.user_id);
                       const mutual = following && followsMe;
                       const earnedKudos = getProfileKudos(profile.user_id);
+                      const socialPills = getSocialPills(profile.social_links);
 
                       return (
                         <div
@@ -1817,6 +1904,29 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               <p className="text-[10px] font-bold text-[#ff4d00]">{score}% Match</p>
                             </div>
                           </div>
+
+                          {socialPills.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {socialPills.map((sp) => (
+                                <a
+                                  key={sp.key}
+                                  href={sp.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 transition ${glassPill}`}
+                                >
+                                  {sp.key === 'podcast' ? (
+                                    <Radio size={10} className="text-[#ff4d00]" />
+                                  ) : sp.key === 'website' ? (
+                                    <Globe size={10} className="text-[#ff4d00]" />
+                                  ) : (
+                                    <ExternalLink size={10} className="text-[#ff4d00]" />
+                                  )}
+                                  {sp.label}
+                                </a>
+                              ))}
+                            </div>
+                          )}
 
                           {earnedKudos.length > 0 && (
                             <div className="flex flex-wrap gap-1">
@@ -2489,6 +2599,52 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               placeholder="Talking Points (one per line)"
               className={`${inputClass} resize-none`}
             />
+
+            {/* Podcast & Social Platform Links */}
+            <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+              <p className="text-[11px] font-black flex items-center gap-1.5">
+                <Link2 size={13} className="text-[#ff4d00]" /> Podcast &amp; Social Links
+              </p>
+              <input
+                type="text"
+                value={draftProfile.social_links?.podcast || ''}
+                onChange={(e) => updateSocialField('podcast', e.target.value)}
+                placeholder="Podcast Link (Spotify, Apple Podcasts, or RSS)"
+                className={inputClass}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={draftProfile.social_links?.youtube || ''}
+                  onChange={(e) => updateSocialField('youtube', e.target.value)}
+                  placeholder="YouTube URL"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.social_links?.instagram || ''}
+                  onChange={(e) => updateSocialField('instagram', e.target.value)}
+                  placeholder="Instagram (@handle or URL)"
+                  className={inputClass}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={draftProfile.social_links?.tiktok || ''}
+                  onChange={(e) => updateSocialField('tiktok', e.target.value)}
+                  placeholder="TikTok (@handle or URL)"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.social_links?.website || ''}
+                  onChange={(e) => updateSocialField('website', e.target.value)}
+                  placeholder="Website / Linktree"
+                  className={inputClass}
+                />
+              </div>
+            </div>
 
             {/* 30s Mic Check: In-Browser Voice Recorder + Upload + Preview */}
             <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
