@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Mic,
   MapPin,
@@ -24,6 +25,7 @@ import {
   Send,
   Loader2,
   Upload,
+  LogOut,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -167,6 +169,7 @@ function formatShortDate(iso: string) {
 }
 
 export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTabProps) {
+  const navigate = useNavigate();
   const [isDarkGlass, setIsDarkGlass] = useState(true);
   const [activeTab, setActiveTab] = useState<'matches' | 'needs' | 'studios' | 'bookings'>('matches');
   const [searchQuery, setSearchQuery] = useState('');
@@ -254,6 +257,19 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2400);
+  };
+
+  // Sign out handler
+  const handleLogout = async () => {
+    try {
+      localStorage.removeItem('millerites_temp_session');
+      sessionStorage.removeItem('millerites_active_tab');
+      if (supabase) await supabase.auth.signOut();
+    } catch (err) {
+      console.error('Logout error:', err);
+    } finally {
+      navigate('/', { replace: true });
+    }
   };
 
   // Load all live data from Supabase
@@ -800,6 +816,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
           >
             <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
+              isDarkGlass
+                ? 'bg-white/[0.1] hover:bg-red-500/20 border-white/15 text-white/75 hover:text-red-400 hover:border-red-500/40'
+                : 'bg-white/80 hover:bg-red-50 border-slate-200/90 text-slate-600 hover:text-red-600 hover:border-red-200 shadow-sm'
+            }`}
+          >
+            <LogOut size={14} />
           </button>
         </div>
       </header>
