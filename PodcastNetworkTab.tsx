@@ -183,7 +183,7 @@ const KUDOS_BADGES = [
   'Published & Shared Clips',
 ];
 
-const WAVEFORM_BARS = [35, 65, 90, 50, 80, 45, 95, 60, 75, 40, 85, 55, 70, 45];
+const WAVEFORM_BARS = [30, 60, 88, 48, 76, 40, 96, 58, 74, 36, 86, 52, 68, 42, 78, 46];
 
 function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
   if (!me) return 75;
@@ -267,8 +267,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [wizardStep, setWizardStep] = useState(0);
   const [isEditingKit, setIsEditingKit] = useState(false);
 
-  // Swipe Deck & 3D Flip State
+  // Swipe Deck & 3D Flip State + Motion-Only Grain/Halation Trigger
   const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
+  const [isFlipAnimating, setIsFlipAnimating] = useState(false);
+  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
   const [passedIds, setPassedIds] = useState<string[]>(() => {
     try {
@@ -378,6 +381,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
+  // Motion state: true only during active drag, flip transition, swipe exit, or audio playback
+  const isInMotion = isDragging || Boolean(exitDirection) || isFlipAnimating || Boolean(playingMicId);
+
+  const triggerCardFlip = (nextId: string | null) => {
+    setFlippedCardId(nextId);
+    setIsFlipAnimating(true);
+    if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+    flipTimerRef.current = setTimeout(() => setIsFlipAnimating(false), 700);
+  };
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2400);
@@ -477,6 +490,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     return () => {
       audioPlayerRef.current?.pause();
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -494,7 +508,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Cancel editing inside My Kit -> revert unsaved changes & return to View Mode
   const handleCancelKitEdit = () => {
     if (isRecordingMic) stopMicRecording();
     if (myProfile) {
@@ -529,11 +542,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
 
-      const preferredTypes = [
-        'audio/webm;codecs=opus',
-        'audio/webm',
-        'audio/mp4',
-      ];
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
       const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
@@ -764,7 +773,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       setDragX(0);
       setDragY(0);
       setIsDragging(false);
-    }, 220);
+    }, 240);
   };
 
   const handleUndoPass = () => {
@@ -790,7 +799,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging || !dragStartRef.current) return;
     setDragX(e.clientX - dragStartRef.current.x);
-    setDragY((e.clientY - dragStartRef.current.y) * 0.25);
+    setDragY((e.clientY - dragStartRef.current.y) * 0.22);
   };
 
   const handlePointerUp = () => {
@@ -814,7 +823,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
 
-  // Save My Media Kit Profile to Supabase (used by both Onboarding Wizard & Edit Mode)
+  // Save My Media Kit Profile to Supabase
   const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!supabase || !userId || !draftProfile.name.trim()) return;
@@ -1069,7 +1078,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     const { x, y } = getCanvasPoint(e);
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = isDarkGlass ? '#ffffff' : '#0f172a';
+    ctx.strokeStyle = isDarkGlass ? '#ffffff' : '#111113';
     ctx.lineTo(x, y);
     ctx.stroke();
   };
@@ -1180,57 +1189,125 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }));
   };
 
-  // Theme tokens
+  // Neutral Minimal Editorial Theme Tokens
   const glassCard = isDarkGlass
-    ? 'bg-white/[0.07] border-white/15 text-white shadow-[0_20px_50px_rgba(0,0,0,0.45)]'
-    : 'bg-white/75 border-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.08)]';
+    ? 'bg-[#141417]/88 border-white/[0.09] text-[#f5f5f7] shadow-[0_24px_60px_rgba(0,0,0,0.55)]'
+    : 'bg-white/92 border-black/[0.07] text-[#111113] shadow-[0_18px_45px_rgba(17,17,19,0.06)]';
 
   const glassSub = isDarkGlass
-    ? 'bg-white/[0.06] border-white/15 text-white'
-    : 'bg-white/70 border-slate-200/80 text-slate-900';
+    ? 'bg-white/[0.04] border-white/[0.08] text-[#f5f5f7]'
+    : 'bg-[#f6f5f2] border-black/[0.06] text-[#111113]';
 
   const glassPill = isDarkGlass
-    ? 'bg-white/[0.1] hover:bg-white/[0.18] border-white/15 text-white'
-    : 'bg-white/80 hover:bg-white border-slate-200/90 text-slate-800 shadow-sm';
+    ? 'bg-white/[0.06] hover:bg-white/[0.12] border-white/[0.1] text-[#e5e5ea]'
+    : 'bg-white hover:bg-[#faf9f7] border-black/[0.08] text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.04)]';
+
+  const primaryBtn = isDarkGlass
+    ? 'bg-[#f5f5f7] hover:bg-white text-[#111113] shadow-sm'
+    : 'bg-[#111113] hover:bg-black text-white shadow-sm';
 
   const inputClass = isDarkGlass
-    ? 'w-full rounded-xl px-3 py-2 text-xs border bg-black/35 border-white/15 text-white placeholder:text-white/40 focus:outline-none focus:border-[#ff4d00]'
-    : 'w-full rounded-xl px-3 py-2 text-xs border bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#ff4d00]';
+    ? 'w-full rounded-xl px-3.5 py-2.5 text-xs border bg-white/[0.04] border-white/[0.1] text-white placeholder:text-white/35 focus:outline-none focus:border-white/35 transition'
+    : 'w-full rounded-xl px-3.5 py-2.5 text-xs border bg-[#f7f6f3] border-black/[0.08] text-[#111113] placeholder:text-black/35 focus:outline-none focus:border-black/30 transition';
 
-  const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
-  const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
+  const mutedText = isDarkGlass ? 'text-white/55' : 'text-black/50';
+  const subtleText = isDarkGlass ? 'text-white/38' : 'text-black/38';
 
   const connectOpacity = Math.min(1, Math.max(0, (dragX - 25) / 80));
   const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
-
   const mySocialPills = getSocialPills(myProfile?.social_links);
 
   return (
     <>
+      {/* MOTION-ONLY FILM GRAIN & SLOW INFREQUENT HALATION KEYFRAMES */}
+      <style>{`
+        @keyframes pn-halation-breath {
+          0%, 72%, 100% {
+            opacity: 0;
+            transform: translate3d(0, 0, 0) scale(1);
+          }
+          84% {
+            opacity: 0.42;
+            transform: translate3d(-14px, 8px, 0) scale(1.06);
+          }
+          92% {
+            opacity: 0.28;
+            transform: translate3d(6px, -4px, 0) scale(1.03);
+          }
+        }
+        @keyframes pn-grain-drift {
+          0% { transform: translate(0, 0); }
+          50% { transform: translate(-1.5%, 1%); }
+          100% { transform: translate(0, 0); }
+        }
+        .pn-ambient-halation {
+          animation: pn-halation-breath 28s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        .pn-grain-motion {
+          animation: pn-grain-drift 2.4s steps(3) infinite;
+        }
+      `}</style>
+
       <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
       <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={handleAudioUpload} />
 
-      {/* TOAST (Rendered above mobile nav & modals) */}
+      {/* TOAST */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-2xl">
+        <div
+          className={`fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full text-xs font-bold tracking-tight shadow-2xl border backdrop-blur-xl ${
+            isDarkGlass
+              ? 'bg-[#1c1c20]/95 border-white/15 text-white'
+              : 'bg-[#111113]/95 border-black/10 text-white'
+          }`}
+        >
           {toast}
         </div>
       )}
 
       <div
-        className="fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
-        style={{
-          background: isDarkGlass
-            ? 'radial-gradient(ellipse at 85% 15%, rgba(255, 77, 0, 0.22) 0%, transparent 48%), radial-gradient(ellipse at 15% 85%, rgba(255, 120, 40, 0.14) 0%, transparent 46%), #0b0d14'
-            : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.15) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
-        }}
+        className={`fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500 ${
+          isDarkGlass ? 'bg-[#0b0b0d]' : 'bg-[#f3f2ee]'
+        }`}
       >
+        {/* SUBTLE INFREQUENT AMBIENT HALATION (Rests 72% of the time, slow 28s cycle) */}
+        <div
+          className="pointer-events-none fixed inset-0 z-0 pn-ambient-halation"
+          style={{
+            background: isDarkGlass
+              ? 'radial-gradient(ellipse at 86% 12%, rgba(232, 108, 48, 0.28) 0%, rgba(217, 130, 80, 0.08) 32%, transparent 60%)'
+              : 'radial-gradient(ellipse at 84% 14%, rgba(232, 128, 72, 0.16) 0%, transparent 55%)',
+          }}
+        />
+
+        {/* MOTION-ACTIVATED HALATION BLOOM (Only visible while dragging, flipping, or playing audio) */}
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out"
+          style={{
+            opacity: isInMotion ? 1 : 0,
+            background: isDarkGlass
+              ? 'radial-gradient(ellipse at 82% 16%, rgba(235, 102, 44, 0.24) 0%, transparent 52%), radial-gradient(ellipse at 18% 82%, rgba(255, 255, 255, 0.06) 0%, transparent 48%)'
+              : 'radial-gradient(ellipse at 82% 16%, rgba(235, 120, 60, 0.14) 0%, transparent 52%)',
+          }}
+        />
+
+        {/* MOTION-ACTIVATED FILM GRAIN OVERLAY (Zero grit at rest; subtle tactile grain only during motion) */}
+        <div
+          className={`pointer-events-none fixed -inset-4 z-[1] transition-opacity duration-500 ease-out ${
+            isInMotion ? 'pn-grain-motion' : ''
+          }`}
+          style={{
+            opacity: isInMotion ? (isDarkGlass ? 0.16 : 0.09) : 0,
+            mixBlendMode: isDarkGlass ? 'overlay' : 'multiply',
+            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+          }}
+        />
+
         {/* HEADER */}
         <header
-          className={`shrink-0 px-4 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
+          className={`relative z-10 shrink-0 px-4 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
             isDarkGlass
-              ? 'bg-black/30 border-white/10 text-white'
-              : 'bg-white/65 border-slate-200/70 text-slate-900'
+              ? 'bg-[#0b0b0d]/80 border-white/[0.07] text-[#f5f5f7]'
+              : 'bg-[#f3f2ee]/85 border-black/[0.06] text-[#111113]'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1238,23 +1315,35 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               <button
                 type="button"
                 onClick={() => setActiveBookingId(null)}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center ${glassPill}`}
+                className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
               >
                 <ArrowLeft size={14} />
               </button>
             ) : (
-              <div className="w-8 h-8 rounded-xl bg-[#ff4d00] text-white flex items-center justify-center shadow-lg shrink-0">
-                <Mic size={16} />
+              <div
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
+                  isDarkGlass
+                    ? 'bg-white/[0.06] border-white/[0.12] text-white'
+                    : 'bg-white border-black/[0.08] text-[#111113] shadow-xs'
+                }`}
+              >
+                <Mic size={15} />
               </div>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black tracking-wide truncate">{BRAND_NAME}</span>
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[9px] font-black uppercase">
-                  <MapPin size={9} /> DFW
+                <span className="text-sm font-black tracking-[0.06em] truncate">{BRAND_NAME}</span>
+                <span
+                  className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
+                    isDarkGlass
+                      ? 'bg-[#e85d2a]/15 text-[#f08c62] border border-[#e85d2a]/25'
+                      : 'bg-black/[0.06] text-black/65'
+                  }`}
+                >
+                  DFW
                 </span>
               </div>
-              <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
+              <p className={`text-[10px] font-medium truncate ${mutedText}`}>
                 {activeBooking
                   ? 'Episode Room'
                   : `${myFollowerCount} Followers • ${myFollowingCount} Following`}
@@ -1267,14 +1356,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               type="button"
               onClick={() => setIsDarkGlass((d) => !d)}
               className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
-              title="Toggle Light / Dark Glass"
+              title="Toggle Light / Dark"
             >
               {isDarkGlass ? <Sun size={14} /> : <Moon size={14} />}
             </button>
             <button
               type="button"
               onClick={handleOpenMyKit}
-              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
+              className={`inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
             >
               <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
             </button>
@@ -1282,29 +1371,25 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               type="button"
               onClick={handleLogout}
               title="Sign Out"
-              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
-                isDarkGlass
-                  ? 'bg-white/[0.1] hover:bg-red-500/20 border-white/15 text-white/75 hover:text-red-400 hover:border-red-500/40'
-                  : 'bg-white/80 hover:bg-red-50 border-slate-200/90 text-slate-600 hover:text-red-600 hover:border-red-200 shadow-sm'
-              }`}
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
             >
-              <LogOut size={14} />
+              <LogOut size={13} />
             </button>
           </div>
         </header>
 
         {/* SEGMENTED NAV */}
         {!activeBooking && (
-          <div className="shrink-0 px-4 pt-3 pb-2 max-w-lg w-full mx-auto">
+          <div className="relative z-10 shrink-0 px-4 pt-3 pb-2 max-w-lg w-full mx-auto">
             <div
               className={`grid grid-cols-4 p-1 rounded-full border backdrop-blur-xl ${
-                isDarkGlass ? 'bg-white/[0.06] border-white/15' : 'bg-slate-200/70 border-white'
+                isDarkGlass ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-black/[0.05] border-black/[0.04]'
               }`}
             >
               {(
                 [
                   { id: 'matches', label: 'Discover' },
-                  { id: 'needs', label: 'DFW Needs' },
+                  { id: 'needs', label: 'Needs' },
                   { id: 'studios', label: 'Studios' },
                   { id: 'bookings', label: `Rooms (${bookings.length})` },
                 ] as const
@@ -1313,12 +1398,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`py-1.5 rounded-full text-[11px] font-extrabold transition truncate px-1 ${
+                  className={`py-1.5 rounded-full text-[11px] font-bold transition truncate px-1 ${
                     activeTab === t.id
-                      ? 'bg-[#ff4d00] text-white shadow'
+                      ? isDarkGlass
+                        ? 'bg-white/[0.14] text-white shadow-xs'
+                        : 'bg-white text-[#111113] shadow-xs'
                       : isDarkGlass
-                      ? 'text-white/70 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-white/50 hover:text-white/80'
+                      : 'text-black/45 hover:text-black/80'
                   }`}
                 >
                   {t.label}
@@ -1329,16 +1416,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         )}
 
         {/* MAIN CONTENT */}
-        <main className="flex-1 overflow-y-auto px-4 pt-2 pb-32 md:pb-10">
+        <main className="relative z-10 flex-1 overflow-y-auto px-4 pt-2 pb-32 md:pb-10">
           <div className="max-w-lg mx-auto space-y-4">
             {isLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-2">
-                <Loader2 size={22} className="animate-spin text-[#ff4d00]" />
-                <p className={`text-xs font-bold ${mutedText}`}>Loading network...</p>
+                <Loader2 size={20} className={`animate-spin ${mutedText}`} />
+                <p className={`text-xs font-medium ${mutedText}`}>Loading network...</p>
               </div>
             ) : activeBooking ? (
               /* ======================== EPISODE ROOM VIEW ======================== */
-              <div className={`rounded-[30px] border backdrop-blur-3xl overflow-hidden ${glassCard}`}>
+              <div className={`rounded-[28px] border backdrop-blur-2xl overflow-hidden ${glassCard}`}>
                 <div className="relative px-5 pt-40 pb-4 flex flex-col justify-end overflow-hidden">
                   <div
                     className="pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden"
@@ -1354,51 +1441,47 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         className="w-full h-full object-cover object-center"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/30 to-transparent text-4xl font-black text-[#ff4d00]">
+                      <div className="w-full h-full flex items-center justify-center bg-white/[0.04] text-4xl font-black opacity-40">
                         {getInitials(activeBooking.guest_name)}
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/30" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/35" />
                   </div>
 
-                  <div className="absolute top-3.5 right-3.5 z-10 px-3 py-1 rounded-full bg-black/55 border border-[#ff4d00]/50 backdrop-blur-xl text-[10px] font-extrabold text-[#ff9a62] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                  <div className="absolute top-3.5 right-3.5 z-10 px-3 py-1 rounded-full bg-black/55 border border-white/15 backdrop-blur-xl text-[10px] font-bold text-white/90 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#e85d2a]" />
                     {activeBooking.status} • {activeBooking.date_label}
                   </div>
 
                   <div className="relative z-10">
-                    <h2 className="text-2xl font-black tracking-tight">{activeBooking.guest_name}</h2>
-                    <p className={`text-xs font-semibold ${mutedText}`}>
+                    <h2 className="text-2xl font-bold tracking-tight">{activeBooking.guest_name}</h2>
+                    <p className={`text-xs font-medium ${mutedText}`}>
                       {activeBooking.guest_headline} • {activeBooking.guest_city}
                     </p>
-                    <p className="text-[11px] font-bold text-[#ff4d00] mt-1">
+                    <p className="text-[11px] font-semibold text-[#e85d2a] mt-1">
                       {activeBooking.show_title} ({activeBooking.format})
                     </p>
                   </div>
                 </div>
 
                 <div className="px-5 pb-6 space-y-3.5">
-                  {/* Auto-Populated Press Kit */}
                   <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
-                    <p className="text-xs font-black flex items-center gap-1.5">
-                      <FileCheck2 size={14} className="text-[#ff4d00]" /> Guest Press Kit
+                    <p className="text-xs font-bold flex items-center gap-1.5">
+                      <FileCheck2 size={14} className={mutedText} /> Guest Press Kit
                     </p>
                     <div className="space-y-1.5 text-xs">
                       {activeBooking.guest_bio && (
                         <p className="flex items-start gap-2">
-                          <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                          <span className="opacity-90">{activeBooking.guest_bio}</span>
+                          <CheckCircle2 size={14} className="text-emerald-500 shrink-0 mt-0.5" />
+                          <span className="opacity-85">{activeBooking.guest_bio}</span>
                         </p>
                       )}
                       {(activeBooking.guest_talking_points || []).length > 0 && (
                         <div className="flex items-start gap-2">
-                          <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                          <CheckCircle2 size={14} className="text-emerald-500 shrink-0 mt-0.5" />
                           <div className="flex flex-wrap gap-1">
                             {activeBooking.guest_talking_points.map((tp, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold"
-                              >
+                              <span key={idx} className={`px-2 py-0.5 rounded-md border text-[10px] font-medium ${glassPill}`}>
                                 {tp}
                               </span>
                             ))}
@@ -1408,13 +1491,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     </div>
                   </div>
 
-                  {/* Digital Media Release Form */}
                   <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck size={15} className="text-[#ff4d00]" />
+                        <ShieldCheck size={15} className={mutedText} />
                         <div>
-                          <p className="text-xs font-black">Media Release Form</p>
+                          <p className="text-xs font-bold">Media Release Form</p>
                           <p className={`text-[10px] ${mutedText}`}>
                             {activeBooking.release_signed
                               ? `Signed ${activeBooking.release_signed_at}`
@@ -1423,8 +1505,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         </div>
                       </div>
                       {activeBooking.release_signed ? (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-[10px] font-black">
-                          ✓ Signed Digitally
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-[10px] font-bold">
+                          ✓ Signed
                         </span>
                       ) : (
                         <button
@@ -1433,14 +1515,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             setShowSignatureModal(true);
                             setTimeout(clearSignature, 50);
                           }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-[10px] font-black shadow"
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10px] font-bold ${primaryBtn}`}
                         >
                           <PenTool size={11} /> Sign Now
                         </button>
                       )}
                     </div>
                     {activeBooking.release_signature_data_url && (
-                      <div className="p-2 rounded-xl bg-black/25 border border-white/10 flex items-center justify-center">
+                      <div className="p-2 rounded-xl bg-black/20 border border-white/10 flex items-center justify-center">
                         <img
                           src={activeBooking.release_signature_data_url}
                           alt="Digital signature"
@@ -1450,11 +1532,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     )}
                   </div>
 
-                  {/* Prep Questions */}
                   {(activeBooking.prep_questions || []).length > 0 && (
                     <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
-                      <p className="text-xs font-black">Prep Questions</p>
-                      <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-90">
+                      <p className="text-xs font-bold">Prep Questions</p>
+                      <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-85">
                         {activeBooking.prep_questions.map((q, idx) => (
                           <li key={idx}>{q}</li>
                         ))}
@@ -1462,14 +1543,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     </div>
                   )}
 
-                  {/* One-Click Reputation Kudos */}
                   <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
                     <div className="flex items-center gap-1.5">
-                      <Award size={14} className="text-[#ff4d00]" />
-                      <p className="text-xs font-black">Give Reputation Kudos</p>
+                      <Award size={14} className={mutedText} />
+                      <p className="text-xs font-bold">Give Reputation Kudos</p>
                     </div>
                     <p className={`text-[10px] ${mutedText}`}>
-                      Tap to endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — displays as verified badges on their profile.
+                      Endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — appears as verified badges on their profile.
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {KUDOS_BADGES.map((badge) => {
@@ -1485,9 +1565,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             type="button"
                             disabled={togglingKudoBadge === badge}
                             onClick={() => handleToggleKudo(activeBooking, badge)}
-                            className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold transition flex items-center gap-1 ${
+                            className={`px-3 py-1.5 rounded-full border text-[10px] font-semibold transition flex items-center gap-1 ${
                               awarded
-                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                                 : glassPill
                             }`}
                           >
@@ -1499,10 +1579,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     </div>
                   </div>
 
-                  {/* Post-Episode Promo / Clip Drop */}
                   <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
-                    <p className="text-xs font-black flex items-center gap-1.5">
-                      <Link2 size={14} className="text-[#ff4d00]" /> Episode Links &amp; Promo Clips
+                    <p className="text-xs font-bold flex items-center gap-1.5">
+                      <Link2 size={14} className={mutedText} /> Episode Links &amp; Promo Clips
                     </p>
                     {(activeBooking.clip_links || []).length > 0 && (
                       <div className="space-y-1.5">
@@ -1512,7 +1591,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             href={cl.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#ff9a62] truncate"
+                            className={`block px-3 py-2 rounded-xl border text-xs font-semibold truncate ${glassPill}`}
                           >
                             {cl.label} → {cl.url}
                           </a>
@@ -1539,7 +1618,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <button
                         type="submit"
                         disabled={!clipUrl.trim()}
-                        className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-40 shadow-lg"
+                        className={`w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-35 transition ${primaryBtn}`}
                       >
                         <Send size={13} /> Drop Episode Clips &amp; Links
                       </button>
@@ -1549,14 +1628,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             ) : (
               <>
-                {/* ONBOARDING CARD IF USER SKIPPED THE POPUP */}
                 {!myProfile && (
-                  <div className={`p-5 rounded-[28px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
-                    <div className="w-11 h-11 rounded-2xl bg-[#ff4d00]/20 text-[#ff4d00] flex items-center justify-center mx-auto">
-                      <Mic size={20} />
+                  <div className={`p-5 rounded-[24px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center mx-auto ${glassSub}`}>
+                      <Mic size={18} />
                     </div>
                     <div>
-                      <h2 className="text-base font-black">Finish Your Quick-Start Kit</h2>
+                      <h2 className="text-base font-bold tracking-tight">Finish Your Quick-Start Kit</h2>
                       <p className={`text-xs mt-1 ${mutedText}`}>
                         Answer 4 quick questions so DFW podcasters can swipe right and connect with you.
                       </p>
@@ -1567,7 +1645,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         setWizardStep(0);
                         setShowOnboardingWizard(true);
                       }}
-                      className="px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                      className={`px-5 py-2.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
                     >
                       Start Quick Setup
                     </button>
@@ -1585,10 +1663,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search hosts, guests, topics, cities..."
-                          className={`w-full rounded-full pl-9 pr-4 py-2.5 text-xs font-semibold border focus:outline-none focus:border-[#ff4d00] ${
+                          className={`w-full rounded-full pl-9 pr-4 py-2 text-xs font-medium border focus:outline-none transition ${
                             isDarkGlass
-                              ? 'bg-white/[0.07] border-white/15 text-white placeholder:text-white/40'
-                              : 'bg-white/80 border-slate-200 text-slate-900 placeholder:text-slate-400'
+                              ? 'bg-white/[0.04] border-white/[0.09] text-white placeholder:text-white/35 focus:border-white/25'
+                              : 'bg-white border-black/[0.07] text-[#111113] placeholder:text-black/35 focus:border-black/25'
                           }`}
                         />
                       </div>
@@ -1597,7 +1675,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                         {(
                           [
-                            { id: 'all', label: `Swipe Deck (${swipeDeck.length})` },
+                            { id: 'all', label: `Deck (${swipeDeck.length})` },
                             { id: 'following', label: 'Following' },
                             { id: 'connected', label: 'Connected' },
                           ] as const
@@ -1606,10 +1684,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             key={nf.id}
                             type="button"
                             onClick={() => setNetworkFilter(nf.id)}
-                            className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                              networkFilter === nf.id
-                                ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
-                                : glassPill
+                            className={`px-3 py-1 rounded-full border text-[10px] font-bold whitespace-nowrap transition ${
+                              networkFilter === nf.id ? primaryBtn : glassPill
                             }`}
                           >
                             {nf.label}
@@ -1619,10 +1695,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         <button
                           type="button"
                           onClick={() => setDfwOnly((v) => !v)}
-                          className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                            dfwOnly
-                              ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]'
-                              : glassPill
+                          className={`px-3 py-1 rounded-full border text-[10px] font-bold whitespace-nowrap transition ${
+                            dfwOnly ? primaryBtn : glassPill
                           }`}
                         >
                           <MapPin size={10} className="inline mr-1" />
@@ -1634,10 +1708,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             key={r}
                             type="button"
                             onClick={() => setRoleFilter(r)}
-                            className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                              roleFilter === r
-                                ? 'bg-white text-slate-900 border-white'
-                                : glassPill
+                            className={`px-3 py-1 rounded-full border text-[10px] font-bold whitespace-nowrap transition ${
+                              roleFilter === r ? primaryBtn : glassPill
                             }`}
                           >
                             {r}
@@ -1646,18 +1718,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       </div>
                     </div>
 
-                    {/* SWIPE DECK VIEW (When networkFilter === 'all') */}
+                    {/* SWIPE DECK VIEW */}
                     {networkFilter === 'all' ? (
                       currentSwipeCard ? (
                         <div className="space-y-4">
-                          <p className={`text-center text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
-                            Swipe Right to Connect • Swipe Left to Pass ({swipeDeck.length} left)
-                          </p>
-
                           <div className="relative select-none" style={{ perspective: '1400px' }}>
                             {nextSwipeCard && (
                               <div
-                                className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
+                                className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-45 scale-[0.96] transition-transform ${glassCard}`}
                               />
                             )}
 
@@ -1672,17 +1740,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               const talkingPoints = profile.talking_points || [];
 
                               return (
-                                /* OUTER SWIPE WRAPPER */
                                 <div
                                   onPointerDown={handlePointerDown}
                                   onPointerMove={handlePointerMove}
                                   onPointerUp={handlePointerUp}
                                   onPointerCancel={handlePointerUp}
                                   style={{
-                                    transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.045}deg)`,
+                                    transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.04}deg)`,
                                     transition: isDragging
                                       ? 'none'
-                                      : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                      : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                                   }}
                                   className="relative z-10 touch-pan-y cursor-grab active:cursor-grabbing"
                                 >
@@ -1690,7 +1757,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   {connectOpacity > 0 && (
                                     <div
                                       style={{ opacity: connectOpacity }}
-                                      className="pointer-events-none absolute top-8 left-5 z-40 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
+                                      className="pointer-events-none absolute top-8 left-5 z-40 px-3.5 py-1 rounded-xl border border-emerald-400/70 bg-black/55 backdrop-blur-md text-emerald-300 font-bold text-sm tracking-[0.18em] uppercase -rotate-6"
                                     >
                                       CONNECT
                                     </div>
@@ -1698,7 +1765,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   {passOpacity > 0 && (
                                     <div
                                       style={{ opacity: passOpacity }}
-                                      className="pointer-events-none absolute top-8 right-5 z-40 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
+                                      className="pointer-events-none absolute top-8 right-5 z-40 px-3.5 py-1 rounded-xl border border-white/40 bg-black/55 backdrop-blur-md text-white/85 font-bold text-sm tracking-[0.18em] uppercase rotate-6"
                                     >
                                       PASS
                                     </div>
@@ -1712,7 +1779,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                         ? 'rotateY(180deg) scale(0.995)'
                                         : 'rotateY(0deg) scale(1)',
                                       transition:
-                                        'transform 620ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                        'transform 640ms cubic-bezier(0.22, 1, 0.36, 1)',
                                     }}
                                     className="relative w-full"
                                   >
@@ -1722,17 +1789,17 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                         backfaceVisibility: 'hidden',
                                         WebkitBackfaceVisibility: 'hidden',
                                       }}
-                                      className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden ${glassCard} ${
+                                      className={`rounded-[28px] border backdrop-blur-2xl overflow-hidden ${glassCard} ${
                                         isFlipped ? 'pointer-events-none' : ''
                                       }`}
                                     >
-                                      {/* HERO PHOTO + HEADER */}
-                                      <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
+                                      {/* HERO PORTRAIT */}
+                                      <div className="relative px-4 pt-48 pb-3 flex flex-col justify-end overflow-hidden">
                                         <div
-                                          className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
+                                          className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden"
                                           style={{
-                                            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
-                                            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 100%)',
+                                            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 100%)',
                                           }}
                                         >
                                           {profile.photo_url ? (
@@ -1743,55 +1810,56 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                               className="w-full h-full object-cover object-center"
                                             />
                                           ) : (
-                                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
+                                            <div className="w-full h-full flex items-center justify-center bg-white/[0.04] text-5xl font-black opacity-30">
                                               {getInitials(profile.name)}
                                             </div>
                                           )}
-                                          <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                                          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/35" />
                                         </div>
 
-                                        <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
+                                        <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex items-center justify-between gap-1.5">
                                           <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                                              <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                                            <span className="px-2.5 py-1 rounded-full bg-black/50 border border-white/15 backdrop-blur-xl text-[10px] font-semibold text-white/95 flex items-center gap-1.5">
+                                              <span className="w-1.5 h-1.5 rounded-full bg-[#e85d2a]" />
                                               {score}% Match
                                             </span>
                                             {followsMe && (
-                                              <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                                              <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#111113] text-[9px] font-bold uppercase tracking-wider">
                                                 Follows You
                                               </span>
                                             )}
                                           </div>
-                                          <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
+                                          <span className="px-2.5 py-1 rounded-full bg-black/45 border border-white/10 backdrop-blur-xl text-[10px] font-semibold text-white/80 flex items-center gap-1 shrink-0">
                                             <Users size={10} /> {followerCount}
                                           </span>
                                         </div>
 
                                         <div className="relative z-10 space-y-1">
-                                          <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
+                                          <h3 className="text-2xl font-bold tracking-tight">
                                             {profile.name}
                                           </h3>
-                                          <p className={`text-xs font-semibold ${mutedText}`}>
+                                          <p className={`text-xs font-medium ${mutedText}`}>
                                             {profile.headline || profile.role} • {profile.city}
                                           </p>
 
                                           {profile.show_name && (
-                                            <p className="text-[11px] font-extrabold text-[#ff4d00] flex items-center gap-1.5 pt-0.5">
+                                            <p className={`text-[11px] font-semibold flex items-center gap-1.5 pt-0.5 ${isDarkGlass ? 'text-[#f08c62]' : 'text-[#c94e22]'}`}>
                                               <Radio size={11} /> {profile.show_name}
                                             </p>
                                           )}
 
-                                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                            <span className="px-2 py-0.5 rounded-md bg-[#ff4d00]/20 border border-[#ff4d00]/30 text-[#ff4d00] text-[9px] font-black uppercase tracking-wider">
+                                          {/* NEUTRAL LOGISTICS PILLS */}
+                                          <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                            <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
                                               {profile.role}
                                             </span>
                                             {profile.in_person_dfw && (
-                                              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                              <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 ${glassPill}`}>
                                                 <MapPin size={9} /> In-Person DFW
                                               </span>
                                             )}
                                             {profile.ready_this_week && (
-                                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                              <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 ${glassPill}`}>
                                                 <Clock size={9} /> Ready This Week
                                               </span>
                                             )}
@@ -1800,42 +1868,46 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </div>
 
                                       <div className="px-4 pb-4 space-y-3">
-                                        {/* 30s MIC CHECK MINI-PLAYER */}
+                                        {/* SLEEK 30s MIC CHECK MINI-PLAYER */}
                                         {profile.mic_check_url && (
                                           <button
                                             type="button"
                                             onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                            className={`w-full px-3 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
+                                            className={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
                                               isPlayingThis
-                                                ? 'bg-[#ff4d00]/15 border-[#ff4d00]/50'
+                                                ? isDarkGlass
+                                                  ? 'bg-white/[0.09] border-white/25'
+                                                  : 'bg-black/[0.06] border-black/20'
                                                 : glassSub
                                             }`}
                                           >
-                                            <span className="w-8 h-8 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow shrink-0">
+                                            <span
+                                              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${primaryBtn}`}
+                                            >
                                               {isPlayingThis ? (
-                                                <Pause size={13} />
+                                                <Pause size={12} />
                                               ) : (
-                                                <Play size={13} className="ml-0.5" />
+                                                <Play size={12} className="ml-0.5" />
                                               )}
                                             </span>
-                                            <div className="flex-1 min-w-0 text-left space-y-1">
+                                            <div className="flex-1 min-w-0 text-left space-y-1.5">
                                               <div className="flex items-center justify-between">
-                                                <span className="text-[11px] font-black">
-                                                  {isPlayingThis ? 'Playing 30s Mic Check...' : '30s Mic Check Intro'}
+                                                <span className="text-[11px] font-semibold">
+                                                  {isPlayingThis ? 'Playing Mic Check...' : '30s Mic Check'}
                                                 </span>
-                                                <span className="text-[10px] font-bold text-[#ff4d00]">0:30</span>
+                                                <span className={`text-[10px] font-medium tabular-nums ${mutedText}`}>0:30</span>
                                               </div>
-                                              <div className="flex items-end gap-1 h-4">
+                                              <div className="flex items-end gap-[3px] h-3.5">
                                                 {WAVEFORM_BARS.map((height, idx) => (
                                                   <span
                                                     key={idx}
                                                     style={{ height: `${height}%` }}
-                                                    className={`flex-1 rounded-full transition-all ${
+                                                    className={`flex-1 rounded-full transition-colors ${
                                                       isPlayingThis
-                                                        ? 'bg-[#ff4d00] animate-pulse'
+                                                        ? 'bg-[#e85d2a] animate-pulse'
                                                         : isDarkGlass
                                                         ? 'bg-white/25'
-                                                        : 'bg-slate-400/50'
+                                                        : 'bg-black/20'
                                                     }`}
                                                   />
                                                 ))}
@@ -1844,46 +1916,19 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                           </button>
                                         )}
 
-                                        {profile.testimony_hook && (
-                                          <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border line-clamp-2 ${glassSub}`}>
-                                            <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                                            {profile.testimony_hook}
-                                          </p>
-                                        )}
-
                                         {profile.bio && (
                                           <p className={`text-xs leading-relaxed line-clamp-2 ${mutedText}`}>
                                             {profile.bio}
                                           </p>
                                         )}
 
-                                        <div className="flex flex-wrap gap-1.5">
-                                          {(profile.lanes || []).slice(0, 3).map((lane) => (
-                                            <span
-                                              key={lane}
-                                              className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
-                                            >
-                                              {lane}
-                                            </span>
-                                          ))}
-                                          {profile.vibes?.[0] && (
-                                            <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                                              {profile.vibes[0]}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        {/* ALWAYS-VISIBLE FLIP CARD BUTTON */}
+                                        {/* ALWAYS-VISIBLE FLIP BUTTON */}
                                         <button
                                           type="button"
-                                          onClick={() => setFlippedCardId(profile.user_id)}
-                                          className={`w-full py-2 rounded-2xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
-                                            isDarkGlass
-                                              ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/15 text-white/90'
-                                              : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800'
-                                          }`}
+                                          onClick={() => triggerCardFlip(profile.user_id)}
+                                          className={`w-full py-2 rounded-2xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.99] ${glassPill}`}
                                         >
-                                          <RefreshCw size={12} className="text-[#ff4d00]" /> Flip for Full Kit
+                                          <RefreshCw size={12} className={mutedText} /> Flip for Full Kit
                                         </button>
                                       </div>
                                     </div>
@@ -1895,16 +1940,19 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                         backfaceVisibility: 'hidden',
                                         WebkitBackfaceVisibility: 'hidden',
                                       }}
-                                      className={`absolute inset-0 rounded-[28px] border backdrop-blur-3xl flex flex-col overflow-hidden ${
+                                      className={`absolute inset-0 rounded-[28px] border backdrop-blur-2xl flex flex-col overflow-hidden ${
                                         isDarkGlass
-                                          ? 'bg-[#141722]/95 border-white/20 text-white shadow-[0_24px_60px_rgba(0,0,0,0.6)]'
-                                          : 'bg-white/95 border-white text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.12)]'
+                                          ? 'bg-[#141417]/96 border-white/[0.12] text-[#f5f5f7] shadow-[0_24px_60px_rgba(0,0,0,0.65)]'
+                                          : 'bg-white/96 border-black/[0.08] text-[#111113] shadow-[0_20px_50px_rgba(17,17,19,0.1)]'
                                       } ${!isFlipped ? 'pointer-events-none' : ''}`}
                                     >
-                                      {/* Back Header */}
-                                      <div className="shrink-0 px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
+                                      <div
+                                        className={`shrink-0 px-4 py-3.5 border-b flex items-center justify-between gap-2 ${
+                                          isDarkGlass ? 'border-white/[0.08]' : 'border-black/[0.06]'
+                                        }`}
+                                      >
                                         <div className="flex items-center gap-2.5 min-w-0">
-                                          <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/60 bg-black/30 flex items-center justify-center font-black text-xs">
+                                          <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-white/[0.06] flex items-center justify-center font-bold text-xs">
                                             {profile.photo_url ? (
                                               <img src={profile.photo_url} alt={profile.name} className="w-full h-full object-cover" />
                                             ) : (
@@ -1912,8 +1960,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                             )}
                                           </div>
                                           <div className="min-w-0">
-                                            <p className="text-sm font-black truncate">{profile.name}</p>
-                                            <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
+                                            <p className="text-sm font-bold truncate">{profile.name}</p>
+                                            <p className={`text-[10px] font-medium truncate ${mutedText}`}>
                                               {profile.role} • {profile.city}
                                             </p>
                                           </div>
@@ -1921,32 +1969,31 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                                         <button
                                           type="button"
-                                          onClick={() => setFlippedCardId(null)}
-                                          className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 shrink-0 transition active:scale-95 ${glassPill}`}
+                                          onClick={() => triggerCardFlip(null)}
+                                          className={`px-3 py-1.5 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 shrink-0 transition active:scale-95 ${glassPill}`}
                                         >
-                                          <RefreshCw size={11} className="text-[#ff4d00]" /> Flip Back
+                                          <RefreshCw size={11} /> Flip Back
                                         </button>
                                       </div>
 
-                                      {/* Back Scrollable Content */}
                                       <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
                                         {profile.show_name && (
-                                          <p className="text-xs font-extrabold text-[#ff4d00] flex items-center gap-1.5">
+                                          <p className={`text-xs font-semibold flex items-center gap-1.5 ${isDarkGlass ? 'text-[#f08c62]' : 'text-[#c94e22]'}`}>
                                             <Radio size={12} /> {profile.show_name}
                                           </p>
                                         )}
 
                                         {profile.bio && (
                                           <div className="space-y-1">
-                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>About</p>
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest ${subtleText}`}>About</p>
                                             <p className={`text-xs leading-relaxed ${mutedText}`}>{profile.bio}</p>
                                           </div>
                                         )}
 
                                         {profile.testimony_hook && (
                                           <div className={`p-3 rounded-2xl border space-y-1 ${glassSub}`}>
-                                            <p className="text-[9px] font-black uppercase tracking-wider text-[#ff4d00] flex items-center gap-1">
-                                              <Sparkles size={10} /> Testimony / Episode Hook
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 ${subtleText}`}>
+                                              <Sparkles size={10} className="text-[#e85d2a]" /> Testimony / Hook
                                             </p>
                                             <p className="text-xs leading-relaxed">{profile.testimony_hook}</p>
                                           </div>
@@ -1954,13 +2001,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                                         {talkingPoints.length > 0 && (
                                           <div className={`p-3 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest ${subtleText}`}>
                                               Episode Topics
                                             </p>
-                                            <ul className="space-y-1 text-xs opacity-90">
+                                            <ul className="space-y-1 text-xs opacity-85">
                                               {talkingPoints.map((tp, idx) => (
                                                 <li key={idx} className="flex items-start gap-1.5">
-                                                  <span className="text-[#ff4d00] font-black">•</span>
+                                                  <span className="text-[#e85d2a]">•</span>
                                                   <span>{tp}</span>
                                                 </li>
                                               ))}
@@ -1970,7 +2017,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                                         {socialPills.length > 0 && (
                                           <div className="space-y-1.5">
-                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest ${subtleText}`}>
                                               Podcast &amp; Socials
                                             </p>
                                             <div className="flex flex-wrap gap-1.5">
@@ -1980,14 +2027,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                                   href={sp.url}
                                                   target="_blank"
                                                   rel="noopener noreferrer"
-                                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 transition ${glassPill}`}
                                                 >
                                                   {sp.key === 'podcast' ? (
-                                                    <Radio size={10} className="text-[#ff4d00]" />
+                                                    <Radio size={10} />
                                                   ) : sp.key === 'website' ? (
-                                                    <Globe size={10} className="text-[#ff4d00]" />
+                                                    <Globe size={10} />
                                                   ) : (
-                                                    <ExternalLink size={10} className="text-[#ff4d00]" />
+                                                    <ExternalLink size={10} />
                                                   )}
                                                   {sp.label}
                                                 </a>
@@ -1998,14 +2045,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                                         {earnedKudos.length > 0 && (
                                           <div className="space-y-1.5">
-                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest ${subtleText}`}>
                                               Verified Kudos
                                             </p>
                                             <div className="flex flex-wrap gap-1.5">
                                               {earnedKudos.map(([badge, count]) => (
                                                 <span
                                                   key={badge}
-                                                  className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
+                                                  className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-semibold inline-flex items-center gap-1"
                                                 >
                                                   <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
                                                 </span>
@@ -2016,17 +2063,17 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                                         {((profile.lanes || []).length > 0 || (profile.vibes || []).length > 0) && (
                                           <div className="space-y-1.5">
-                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
-                                              Lanes &amp; Show Vibe
+                                            <p className={`text-[9px] font-bold uppercase tracking-widest ${subtleText}`}>
+                                              Lanes &amp; Vibe
                                             </p>
                                             <div className="flex flex-wrap gap-1.5">
                                               {(profile.lanes || []).map((lane) => (
-                                                <span key={lane} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}>
+                                                <span key={lane} className={`px-2.5 py-1 rounded-full border text-[10px] font-medium ${glassSub}`}>
                                                   {lane}
                                                 </span>
                                               ))}
                                               {(profile.vibes || []).map((vibe) => (
-                                                <span key={vibe} className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                                <span key={vibe} className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold ${glassPill}`}>
                                                   {vibe}
                                                 </span>
                                               ))}
@@ -2041,15 +2088,15 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             })()}
                           </div>
 
-                          {/* SWIPE ACTION BUTTONS */}
+                          {/* MINIMAL SWIPE ACTION BUTTONS */}
                           <div className="flex items-center justify-center gap-4 pt-1">
                             <button
                               type="button"
                               onClick={() => triggerSwipeAction('left', currentSwipeCard.profile)}
                               title="Pass"
-                              className={`w-14 h-14 rounded-full border flex items-center justify-center text-rose-400 hover:bg-rose-500/15 hover:border-rose-400/50 transition active:scale-90 ${glassCard}`}
+                              className={`w-13 h-13 w-[52px] h-[52px] rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
                             >
-                              <X size={24} />
+                              <X size={20} />
                             </button>
 
                             {passedIds.length > 0 && (
@@ -2059,7 +2106,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 title="Undo Pass"
                                 className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
                               >
-                                <RotateCcw size={15} />
+                                <RotateCcw size={14} />
                               </button>
                             )}
 
@@ -2067,28 +2114,28 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               type="button"
                               onClick={() => triggerSwipeAction('right', currentSwipeCard.profile)}
                               title="Connect"
-                              className="w-14 h-14 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white flex items-center justify-center shadow-xl shadow-[#ff4d00]/30 transition active:scale-90"
+                              className={`w-[52px] h-[52px] rounded-full flex items-center justify-center transition active:scale-90 ${primaryBtn}`}
                             >
-                              <UserPlus size={22} />
+                              <Plus size={22} />
                             </button>
                           </div>
                         </div>
                       ) : (
                         <div className={`p-8 rounded-[28px] border text-center space-y-3 ${glassCard}`}>
-                          <div className="w-12 h-12 rounded-2xl bg-[#ff4d00]/15 text-[#ff4d00] flex items-center justify-center mx-auto">
-                            <CheckCircle2 size={24} />
+                          <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto ${glassSub}`}>
+                            <CheckCircle2 size={20} />
                           </div>
-                          <p className="text-base font-black">You’ve seen everyone!</p>
+                          <p className="text-base font-bold">You’ve seen everyone</p>
                           <p className={`text-xs ${mutedText}`}>
                             {passedIds.length > 0
-                              ? `You’ve cycled through all available profiles (${passedIds.length} passed). Want to take another look?`
-                              : 'Check your Connected tab to book episodes or coffee chats, or check back as new DFW creators join.'}
+                              ? `You’ve cycled through all available profiles (${passedIds.length} passed).`
+                              : 'Check your Connected tab to book episodes or coffee chats.'}
                           </p>
                           {passedIds.length > 0 && (
                             <button
                               type="button"
                               onClick={handleResetDeck}
-                              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
                             >
                               <RotateCcw size={13} /> Review Passed Profiles
                             </button>
@@ -2097,13 +2144,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       )
                     ) : /* FOLLOWING / CONNECTED LIST VIEW */ matchedProfiles.length === 0 ? (
                       <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                        <p className="text-sm font-black">
+                        <p className="text-sm font-bold">
                           {networkFilter === 'following'
-                            ? 'You are not following anyone yet'
+                            ? 'Not following anyone yet'
                             : 'No mutual connections yet'}
                         </p>
                         <p className={`text-xs ${mutedText}`}>
-                          Switch back to the Swipe Deck and swipe right on creators you want to connect with.
+                          Switch to Deck and swipe right on creators you want to connect with.
                         </p>
                       </div>
                     ) : (
@@ -2120,7 +2167,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-3 ${glassCard}`}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
+                              <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 bg-white/[0.06] flex items-center justify-center font-bold">
                                 {profile.photo_url ? (
                                   <img
                                     src={profile.photo_url}
@@ -2133,17 +2180,17 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <h3 className="text-sm font-black truncate">{profile.name}</h3>
+                                  <h3 className="text-sm font-bold truncate">{profile.name}</h3>
                                   {mutual && (
-                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase shrink-0">
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[9px] font-bold uppercase shrink-0">
                                       Connected
                                     </span>
                                   )}
                                 </div>
-                                <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
+                                <p className={`text-[11px] font-medium truncate ${mutedText}`}>
                                   {profile.headline || profile.role} • {profile.city}
                                 </p>
-                                <p className="text-[10px] font-bold text-[#ff4d00]">{score}% Match</p>
+                                <p className={`text-[10px] font-semibold ${subtleText}`}>{score}% Match</p>
                               </div>
                             </div>
 
@@ -2155,14 +2202,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     href={sp.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 transition ${glassPill}`}
+                                    className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 transition ${glassPill}`}
                                   >
                                     {sp.key === 'podcast' ? (
-                                      <Radio size={10} className="text-[#ff4d00]" />
+                                      <Radio size={10} />
                                     ) : sp.key === 'website' ? (
-                                      <Globe size={10} className="text-[#ff4d00]" />
+                                      <Globe size={10} />
                                     ) : (
-                                      <ExternalLink size={10} className="text-[#ff4d00]" />
+                                      <ExternalLink size={10} />
                                     )}
                                     {sp.label}
                                   </a>
@@ -2175,7 +2222,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 {earnedKudos.map(([badge, count]) => (
                                   <span
                                     key={badge}
-                                    className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold inline-flex items-center gap-1"
+                                    className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[9px] font-semibold inline-flex items-center gap-1"
                                   >
                                     <Award size={9} /> {badge} {count > 1 ? `×${count}` : ''}
                                   </span>
@@ -2188,7 +2235,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 type="button"
                                 disabled={togglingFollowId === profile.user_id}
                                 onClick={() => handleToggleFollow(profile)}
-                                className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition ${glassSub}`}
+                                className={`flex-1 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition ${glassPill}`}
                               >
                                 <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
                               </button>
@@ -2197,14 +2244,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 <button
                                   type="button"
                                   onClick={() => setBookingTarget(profile)}
-                                  className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
+                                  className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${primaryBtn}`}
                                 >
                                   <Calendar size={13} /> Book / Coffee
                                 </button>
                               ) : (
                                 <div
                                   title="Booking unlocks once they swipe right back"
-                                  className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 opacity-60 ${glassSub}`}
+                                  className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-medium flex items-center justify-center gap-1 opacity-55 ${glassSub}`}
                                 >
                                   <Lock size={11} /> Awaiting Mutual
                                 </div>
@@ -2222,7 +2269,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h2 className="text-sm font-black">DFW Needs</h2>
+                        <h2 className="text-sm font-bold">DFW Needs</h2>
                         <p className={`text-[11px] ${mutedText}`}>
                           Last-minute guest fills, editors &amp; cross-promo swaps
                         </p>
@@ -2230,46 +2277,46 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <button
                         type="button"
                         onClick={() => setShowNeedModal(true)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
+                        className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
                       >
                         <Plus size={13} /> Post Need
                       </button>
                     </div>
 
                     {needs.length === 0 ? (
-                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                        <p className="text-sm font-black">No active DFW needs yet</p>
+                      <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-bold">No active DFW needs yet</p>
                         <p className={`text-xs ${mutedText}`}>
-                          Need a guest this week, looking for a show to be on, or want to swap promos? Tap "Post Need" above.
+                          Need a guest this week or want to swap promos? Tap "Post Need" above.
                         </p>
                       </div>
                     ) : (
                       needs.map((n) => (
                         <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black uppercase">
+                            <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
                               {n.tag}
                             </span>
                             <div className="flex items-center gap-2">
-                              <span className={`text-[10px] font-semibold ${mutedText}`}>
+                              <span className={`text-[10px] font-medium ${mutedText}`}>
                                 {n.city} • {formatShortDate(n.created_at)}
                               </span>
                               {n.user_id === userId && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteNeed(n.id)}
-                                  className="text-white/40 hover:text-red-400"
+                                  className="opacity-45 hover:text-red-400"
                                 >
                                   <Trash2 size={12} />
                                 </button>
                               )}
                             </div>
                           </div>
-                          <h3 className="text-sm font-black leading-snug">{n.title}</h3>
+                          <h3 className="text-sm font-bold leading-snug">{n.title}</h3>
                           {n.details && <p className={`text-xs leading-relaxed ${mutedText}`}>{n.details}</p>}
                           <div className="pt-1 flex items-center justify-between">
-                            <span className={`text-[11px] font-bold flex items-center gap-1 ${mutedText}`}>
-                              <Clock size={11} className="text-[#ff4d00]" /> {n.timeframe || 'Flexible'} • {n.author_name}
+                            <span className={`text-[11px] font-medium flex items-center gap-1 ${mutedText}`}>
+                              <Clock size={11} /> {n.timeframe || 'Flexible'} • {n.author_name}
                             </span>
                           </div>
                         </div>
@@ -2283,7 +2330,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h2 className="text-sm font-black">DFW Studios &amp; Media Rooms</h2>
+                        <h2 className="text-sm font-bold">DFW Studios &amp; Media Rooms</h2>
                         <p className={`text-[11px] ${mutedText}`}>
                           Local spaces for in-person audio &amp; video recordings
                         </p>
@@ -2291,17 +2338,17 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <button
                         type="button"
                         onClick={() => setShowStudioModal(true)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
+                        className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
                       >
                         <Plus size={13} /> List Space
                       </button>
                     </div>
 
                     {studios.length === 0 ? (
-                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                        <p className="text-sm font-black">No DFW studios listed yet</p>
+                      <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-bold">No DFW studios listed yet</p>
                         <p className={`text-xs ${mutedText}`}>
-                          Have a podcast studio or church media room in DFW? Tap "List Space" to add it to the directory.
+                          Have a podcast studio or church media room in DFW? Tap "List Space" to add it.
                         </p>
                       </div>
                     ) : (
@@ -2309,29 +2356,29 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d00]">
+                              <span className={`text-[10px] font-bold uppercase tracking-wider ${subtleText}`}>
                                 {st.type}
                               </span>
-                              <h3 className="text-base font-black">{st.name}</h3>
-                              <p className={`text-xs font-semibold flex items-center gap-1 ${mutedText}`}>
+                              <h3 className="text-base font-bold">{st.name}</h3>
+                              <p className={`text-xs font-medium flex items-center gap-1 ${mutedText}`}>
                                 <MapPin size={11} /> {st.city} • {st.availability}
                               </p>
                             </div>
-                            <span className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${glassSub}`}>
+                            <span className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold ${glassSub}`}>
                               {st.rate_label}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] font-bold">
+                          <div className="flex items-center gap-2 text-[11px] font-medium">
                             <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                              <Mic size={11} className="inline mr-1 text-[#ff4d00]" /> {st.mics} Mics
+                              <Mic size={11} className="inline mr-1" /> {st.mics} Mics
                             </span>
                             <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                              <Camera size={11} className="inline mr-1 text-[#ff4d00]" /> {st.video_cameras} Cameras
+                              <Camera size={11} className="inline mr-1" /> {st.video_cameras} Cameras
                             </span>
                           </div>
                           {st.contact_info && (
-                            <p className={`text-xs font-semibold ${mutedText}`}>
-                              Booking contact: <span className="text-[#ff4d00]">{st.contact_info}</span>
+                            <p className={`text-xs font-medium ${mutedText}`}>
+                              Booking contact: <span className="font-semibold text-[#e85d2a]">{st.contact_info}</span>
                             </p>
                           )}
                         </div>
@@ -2344,15 +2391,15 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 {activeTab === 'bookings' && (
                   <div className="space-y-3">
                     <div>
-                      <h2 className="text-sm font-black">Your Episode Rooms</h2>
+                      <h2 className="text-sm font-bold">Your Episode Rooms</h2>
                       <p className={`text-[11px] ${mutedText}`}>
                         Tap any room for Press Kit, Prep Questions, Kudos &amp; Release Form
                       </p>
                     </div>
 
                     {bookings.length === 0 ? (
-                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                        <p className="text-sm font-black">No Episode Rooms yet</p>
+                      <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-bold">No Episode Rooms yet</p>
                         <p className={`text-xs ${mutedText}`}>
                           Once you and a creator mutually connect, tap "Book / Coffee" in your Connected tab to open a room.
                         </p>
@@ -2366,7 +2413,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           className={`w-full text-left p-4 rounded-[24px] border backdrop-blur-2xl flex items-center justify-between gap-3 transition active:scale-[0.98] ${glassCard}`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
+                            <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 bg-white/[0.06] flex items-center justify-center font-bold">
                               {bk.guest_photo_url ? (
                                 <img
                                   src={bk.guest_photo_url}
@@ -2378,23 +2425,23 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-sm font-black truncate">{bk.guest_name}</p>
-                              <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
+                              <p className="text-sm font-bold truncate">{bk.guest_name}</p>
+                              <p className={`text-[11px] font-medium truncate ${mutedText}`}>
                                 {bk.show_title}
                               </p>
-                              <p className="text-[10px] font-bold text-[#ff4d00] mt-0.5">
+                              <p className={`text-[10px] font-semibold mt-0.5 ${subtleText}`}>
                                 {bk.date_label} • {bk.format}
                               </p>
                             </div>
                           </div>
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase shrink-0 ${
+                            className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase shrink-0 ${
                               bk.release_signed
-                                ? 'bg-emerald-500/20 text-emerald-400'
-                                : 'bg-[#ff4d00]/20 text-[#ff4d00]'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : glassPill
                             }`}
                           >
-                            {bk.release_signed ? 'Release Signed' : 'Sign Release'}
+                            {bk.release_signed ? 'Signed' : 'Sign Release'}
                           </span>
                         </button>
                       ))
@@ -2409,16 +2456,15 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
       {/* ======================== MODAL: FIRST-TIME QUICK-START WIZARD ======================== */}
       {showOnboardingWizard && (
-        <div className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[95] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
           <div
             className={`w-full max-w-md max-h-[86vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
             }`}
           >
-            {/* Wizard Header & Progress */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#ff4d00]">
+                <span className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
                   Quick Setup • Step {wizardStep + 1} of 4
                 </span>
                 <button
@@ -2427,7 +2473,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     if (isRecordingMic) stopMicRecording();
                     setShowOnboardingWizard(false);
                   }}
-                  className={`text-[10px] font-bold ${mutedText} hover:underline`}
+                  className={`text-[10px] font-semibold ${mutedText} hover:underline`}
                 >
                   Skip for now
                 </button>
@@ -2436,21 +2482,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 {[0, 1, 2, 3].map((step) => (
                   <div
                     key={step}
-                    className={`h-1.5 rounded-full transition-all ${
-                      step <= wizardStep ? 'bg-[#ff4d00]' : 'bg-white/15'
+                    className={`h-1 rounded-full transition-all ${
+                      step <= wizardStep
+                        ? isDarkGlass
+                          ? 'bg-white'
+                          : 'bg-[#111113]'
+                        : isDarkGlass
+                        ? 'bg-white/15'
+                        : 'bg-black/10'
                     }`}
                   />
                 ))}
               </div>
             </div>
 
-            {/* STEP 1: BASICS */}
             {wizardStep === 0 && (
               <div className="space-y-3.5">
                 <div>
-                  <h3 className="text-lg font-black">Welcome to {BRAND_NAME}</h3>
+                  <h3 className="text-lg font-bold tracking-tight">Welcome to {BRAND_NAME}</h3>
                   <p className={`text-xs ${mutedText}`}>
-                    Let’s build your Media Kit in 4 quick steps. Who are you &amp; where are you based?
+                    Build your Media Kit in 4 quick steps. Who are you &amp; where are you based?
                   </p>
                 </div>
 
@@ -2459,14 +2510,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={isUploadingAvatar}
-                    className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
+                    className={`relative w-16 h-16 rounded-2xl overflow-hidden border flex items-center justify-center font-bold text-lg shrink-0 ${glassSub}`}
                   >
                     {isUploadingAvatar ? (
-                      <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
+                      <Loader2 size={18} className="animate-spin" />
                     ) : draftProfile.photo_url ? (
                       <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
                     ) : (
-                      <Camera size={18} className="text-[#ff4d00]" />
+                      <Camera size={18} className={mutedText} />
                     )}
                   </button>
                   <div className="flex-1 space-y-1.5">
@@ -2492,15 +2543,15 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>What’s your main role?</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Main Role</p>
                   <div className="grid grid-cols-2 gap-2">
                     {(['Host', 'Guest', 'Creative', 'Studio Host'] as const).map((r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
-                        className={`py-2.5 rounded-xl border text-xs font-extrabold transition ${
-                          draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                        className={`py-2.5 rounded-xl border text-xs font-bold transition ${
+                          draftProfile.role === r ? primaryBtn : glassSub
                         }`}
                       >
                         {r}
@@ -2512,8 +2563,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 <button
                   type="button"
                   onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
-                  className={`w-full py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
-                    draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                  className={`w-full py-2.5 px-3 rounded-xl border text-xs font-semibold transition ${
+                    draftProfile.in_person_dfw ? primaryBtn : glassSub
                   }`}
                 >
                   {draftProfile.in_person_dfw ? '✓ Open to In-Person DFW Recordings' : 'Remote Recordings Only'}
@@ -2521,13 +2572,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             )}
 
-            {/* STEP 2: STORY */}
             {wizardStep === 1 && (
               <div className="space-y-3">
                 <div>
-                  <h3 className="text-lg font-black">Tell Your Story</h3>
+                  <h3 className="text-lg font-bold tracking-tight">Tell Your Story</h3>
                   <p className={`text-xs ${mutedText}`}>
-                    Give hosts and guests a quick snapshot of what you do and what’s on your heart.
+                    Give hosts and guests a quick snapshot of what you do.
                   </p>
                 </div>
 
@@ -2556,24 +2606,23 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   type="text"
                   value={draftProfile.testimony_hook || ''}
                   onChange={(e) => setDraftProfile((p) => ({ ...p, testimony_hook: e.target.value }))}
-                  placeholder="Testimony / Episode Hook (What God's been teaching you)"
+                  placeholder="Testimony / Episode Hook"
                   className={inputClass}
                 />
               </div>
             )}
 
-            {/* STEP 3: LANES & VIBE */}
             {wizardStep === 2 && (
               <div className="space-y-3.5">
                 <div>
-                  <h3 className="text-lg font-black">Pick Your Lanes &amp; Vibe</h3>
+                  <h3 className="text-lg font-bold tracking-tight">Pick Your Lanes &amp; Vibe</h3>
                   <p className={`text-xs ${mutedText}`}>
-                    This powers your DFW Match % so you see the best fits first.
+                    Powers your DFW Match % so you see the best fits first.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Content Lanes</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Content Lanes</p>
                   <div className="flex flex-wrap gap-1.5">
                     {FAITH_LANES.map((lane) => {
                       const active = draftProfile.lanes.includes(lane);
@@ -2582,8 +2631,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           key={lane}
                           type="button"
                           onClick={() => toggleLane(lane)}
-                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-bold transition ${
-                            active ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-semibold transition ${
+                            active ? primaryBtn : glassSub
                           }`}
                         >
                           {lane}
@@ -2594,7 +2643,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Show Vibe</p>
                   <div className="flex flex-wrap gap-1.5">
                     {SHOW_VIBES.map((vibe) => {
                       const active = draftProfile.vibes.includes(vibe);
@@ -2603,8 +2652,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           key={vibe}
                           type="button"
                           onClick={() => toggleVibe(vibe)}
-                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-bold transition ${
-                            active ? 'bg-white text-slate-900 border-white' : glassSub
+                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-semibold transition ${
+                            active ? primaryBtn : glassSub
                           }`}
                         >
                           {vibe}
@@ -2616,26 +2665,25 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             )}
 
-            {/* STEP 4: VOICE & LINKS */}
             {wizardStep === 3 && (
               <div className="space-y-3">
                 <div>
-                  <h3 className="text-lg font-black">Voice &amp; Platforms</h3>
+                  <h3 className="text-lg font-bold tracking-tight">Voice &amp; Platforms</h3>
                   <p className={`text-xs ${mutedText}`}>
-                    Optional — add a 30s voice intro and links so people can check out your work before swiping right.
+                    Optional — add a 30s voice intro and links so people can check out your work.
                   </p>
                 </div>
 
                 <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                   <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-black flex items-center gap-1.5">
-                      <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
+                    <p className="text-[11px] font-bold flex items-center gap-1.5">
+                      <Mic size={13} /> 30s Mic Check Intro
                     </p>
                     {draftProfile.mic_check_url && !isRecordingMic && (
                       <button
                         type="button"
                         onClick={() => toggleMicCheck('wizard-preview', draftProfile.mic_check_url)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold ${glassPill}`}
                       >
                         {playingMicId === 'wizard-preview' ? <Pause size={10} /> : <Play size={10} />}
                         {playingMicId === 'wizard-preview' ? 'Pause' : 'Preview'}
@@ -2647,7 +2695,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <button
                         type="button"
                         onClick={stopMicRecording}
-                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
+                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 animate-pulse"
                       >
                         <Square size={12} className="fill-white" /> Stop (0:{recordSecondsLeft.toString().padStart(2, '0')})
                       </button>
@@ -2657,7 +2705,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           type="button"
                           onClick={startMicRecording}
                           disabled={isUploadingAudio}
-                          className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className={`py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 ${primaryBtn}`}
                         >
                           <Mic size={13} /> Record 30s
                         </button>
@@ -2665,9 +2713,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           type="button"
                           onClick={() => audioInputRef.current?.click()}
                           disabled={isUploadingAudio}
-                          className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
+                          className={`py-2 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 ${glassPill}`}
                         >
-                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin text-[#ff4d00]" /> : <Upload size={13} className="text-[#ff4d00]" />}
+                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                           Upload
                         </button>
                       </>
@@ -2703,13 +2751,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             )}
 
-            {/* Wizard Navigation */}
             <div className="flex items-center gap-2 pt-2">
               {wizardStep > 0 && (
                 <button
                   type="button"
                   onClick={() => setWizardStep((s) => s - 1)}
-                  className={`px-4 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center gap-1 ${glassPill}`}
+                  className={`px-4 py-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 ${glassPill}`}
                 >
                   <ArrowLeft size={13} /> Back
                 </button>
@@ -2720,7 +2767,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   type="button"
                   disabled={wizardStep === 0 && !draftProfile.name.trim()}
                   onClick={() => setWizardStep((s) => s + 1)}
-                  className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-40 shadow-lg"
+                  className={`flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40 transition ${primaryBtn}`}
                 >
                   Next <ArrowRight size={13} />
                 </button>
@@ -2729,7 +2776,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   type="button"
                   disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
                   onClick={() => handleSaveProfile()}
-                  className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40 shadow-lg"
+                  className={`flex-1 py-2.5 rounded-full text-xs font-bold disabled:opacity-40 transition ${primaryBtn}`}
                 >
                   {isSavingProfile ? 'Saving...' : 'Finish & Launch Kit'}
                 </button>
@@ -2752,13 +2799,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           <div
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-[#f6f5f2] border-black/10 text-[#111113]'
             }`}
           >
-            {/* Header */}
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-black">{isEditingKit ? 'Edit Media Kit' : 'My Media Kit'}</h3>
+                <h3 className="text-base font-bold tracking-tight">{isEditingKit ? 'Edit Media Kit' : 'My Kit'}</h3>
                 <p className={`text-[11px] ${mutedText}`}>
                   {isEditingKit ? 'Changes save once you tap Save Changes' : 'How DFW hosts & guests see you'}
                 </p>
@@ -2772,7 +2818,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       setTalkingPointsText((myProfile.talking_points || []).join('\n'));
                       setIsEditingKit(true);
                     }}
-                    className="inline-flex items-center gap-1 px-3 h-7 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[10px] font-black shadow"
+                    className={`inline-flex items-center gap-1 px-3 h-7 rounded-full border text-[10px] font-bold transition ${glassPill}`}
                   >
                     <Edit2 size={10} /> Edit
                   </button>
@@ -2792,130 +2838,129 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             </div>
 
             {!isEditingKit ? (
-              /* ---------- CLEAN READ-ONLY VIEW MODE ---------- */
-              <div className="space-y-3.5">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0">
-                    {myProfile.photo_url ? (
-                      <img src={myProfile.photo_url} alt={myProfile.name} className="w-full h-full object-cover object-center" />
-                    ) : (
-                      getInitials(myProfile.name)
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-lg font-black truncate">{myProfile.name}</h4>
-                    <p className={`text-xs font-semibold truncate ${mutedText}`}>
-                      {myProfile.headline || myProfile.role}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      <span className="px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[9px] font-black uppercase">
-                        {myProfile.role}
-                      </span>
-                      <span className={`text-[10px] font-semibold ${mutedText}`}>
-                        {myProfile.city}
-                      </span>
-                      {myProfile.in_person_dfw && (
-                        <span className="text-[10px] font-bold text-emerald-400">• In-Person</span>
+              <div className="space-y-3">
+                {/* Stacked Clean Editorial Cards */}
+                <div className={`p-4 rounded-2xl border space-y-3 ${glassCard}`}>
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/[0.06] flex items-center justify-center font-bold text-lg shrink-0">
+                      {myProfile.photo_url ? (
+                        <img src={myProfile.photo_url} alt={myProfile.name} className="w-full h-full object-cover object-center" />
+                      ) : (
+                        getInitials(myProfile.name)
                       )}
                     </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-lg font-bold tracking-tight truncate">{myProfile.name}</h4>
+                      <p className={`text-xs font-medium truncate ${mutedText}`}>
+                        {myProfile.headline || myProfile.role}
+                      </p>
+                      <p className={`text-[11px] font-medium ${subtleText}`}>{myProfile.city}</p>
+                    </div>
                   </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
+                      {myProfile.role}
+                    </span>
+                    {myProfile.in_person_dfw && (
+                      <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
+                        In-Person DFW
+                      </span>
+                    )}
+                    {myProfile.ready_this_week && (
+                      <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
+                        Ready This Week
+                      </span>
+                    )}
+                  </div>
+
+                  {myProfile.bio && <p className={`text-xs leading-relaxed ${mutedText}`}>{myProfile.bio}</p>}
                 </div>
-
-                {myProfile.show_name && (
-                  <p className="text-xs font-bold text-[#ff4d00] flex items-center gap-1.5">
-                    <Radio size={12} /> {myProfile.show_name}
-                  </p>
-                )}
-
-                {myProfile.testimony_hook && (
-                  <p className={`text-xs leading-relaxed px-3 py-2.5 rounded-2xl border ${glassSub}`}>
-                    <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                    {myProfile.testimony_hook}
-                  </p>
-                )}
-
-                {myProfile.bio && (
-                  <p className={`text-xs leading-relaxed ${mutedText}`}>{myProfile.bio}</p>
-                )}
 
                 {myProfile.mic_check_url && (
                   <button
                     type="button"
                     onClick={() => toggleMicCheck('my-kit-view', myProfile.mic_check_url)}
-                    className={`w-full px-3 py-2.5 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                    className={`w-full p-3.5 rounded-2xl border flex items-center gap-3 transition ${glassCard}`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-7 h-7 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow">
-                        {playingMicId === 'my-kit-view' ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
-                      </span>
-                      <span className="text-xs font-bold">
-                        {playingMicId === 'my-kit-view' ? 'Playing 30s Mic Check...' : 'Play My 30s Mic Check'}
-                      </span>
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${primaryBtn}`}>
+                      {playingMicId === 'my-kit-view' ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
+                    </span>
+                    <div className="flex-1 text-left space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">30s Mic Check</span>
+                        <span className={`text-[10px] ${mutedText}`}>0:30</span>
+                      </div>
+                      <div className="flex items-end gap-[3px] h-3">
+                        {WAVEFORM_BARS.map((h, i) => (
+                          <span
+                            key={i}
+                            style={{ height: `${h}%` }}
+                            className={`flex-1 rounded-full ${
+                              playingMicId === 'my-kit-view'
+                                ? 'bg-[#e85d2a] animate-pulse'
+                                : isDarkGlass
+                                ? 'bg-white/25'
+                                : 'bg-black/20'
+                            }`}
+                          />
+                        ))}
+                      </div>
                     </div>
                   </button>
                 )}
 
-                {mySocialPills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {mySocialPills.map((sp) => (
-                      <a
-                        key={sp.key}
-                        href={sp.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
-                      >
-                        {sp.key === 'podcast' ? (
-                          <Radio size={10} className="text-[#ff4d00]" />
-                        ) : sp.key === 'website' ? (
-                          <Globe size={10} className="text-[#ff4d00]" />
-                        ) : (
-                          <ExternalLink size={10} className="text-[#ff4d00]" />
-                        )}
-                        {sp.label}
-                      </a>
-                    ))}
-                  </div>
-                )}
-
-                {((myProfile.lanes || []).length > 0 || (myProfile.vibes || []).length > 0) && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {(myProfile.lanes || []).map((lane) => (
-                      <span key={lane} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}>
-                        {lane}
-                      </span>
-                    ))}
-                    {(myProfile.vibes || []).map((vibe) => (
-                      <span key={vibe} className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                        {vibe}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
                 {(myProfile.talking_points || []).length > 0 && (
-                  <div className={`p-3 rounded-2xl border space-y-1.5 ${glassSub}`}>
-                    <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Talking Points</p>
-                    <ul className="list-disc list-inside space-y-1 text-xs opacity-90">
+                  <div className={`p-4 rounded-2xl border space-y-2 ${glassCard}`}>
+                    <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Episode Topics</p>
+                    <ul className="space-y-1.5 text-xs opacity-85">
                       {myProfile.talking_points.map((tp, idx) => (
-                        <li key={idx}>{tp}</li>
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="text-[#e85d2a]">•</span>
+                          <span>{tp}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>
                 )}
+
+                {mySocialPills.length > 0 && (
+                  <div className={`p-4 rounded-2xl border space-y-2 ${glassCard}`}>
+                    <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Podcast &amp; Socials</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mySocialPills.map((sp) => (
+                        <a
+                          key={sp.key}
+                          href={sp.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 transition ${glassPill}`}
+                        >
+                          {sp.key === 'podcast' ? (
+                            <Radio size={10} />
+                          ) : sp.key === 'website' ? (
+                            <Globe size={10} />
+                          ) : (
+                            <ExternalLink size={10} />
+                          )}
+                          {sp.label}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
-              /* ---------- EDIT MODE (SOLIDIFIES ON SUBMIT) ---------- */
               <form onSubmit={handleSaveProfile} className="space-y-3.5">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={isUploadingAvatar}
-                    className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
+                    className={`relative w-16 h-16 rounded-2xl overflow-hidden border flex items-center justify-center font-bold text-lg shrink-0 ${glassSub}`}
                   >
                     {isUploadingAvatar ? (
-                      <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
+                      <Loader2 size={18} className="animate-spin" />
                     ) : draftProfile.photo_url ? (
                       <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
                     ) : (
@@ -2951,8 +2996,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       key={r}
                       type="button"
                       onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
-                      className={`py-1.5 rounded-xl border text-[10px] font-extrabold transition ${
-                        draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                      className={`py-1.5 rounded-xl border text-[10px] font-bold transition ${
+                        draftProfile.role === r ? primaryBtn : glassSub
                       }`}
                     >
                       {r}
@@ -2996,10 +3041,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   className={`${inputClass} resize-none`}
                 />
 
-                {/* Podcast & Social Links */}
                 <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
-                  <p className="text-[11px] font-black flex items-center gap-1.5">
-                    <Link2 size={13} className="text-[#ff4d00]" /> Podcast &amp; Social Links
+                  <p className="text-[11px] font-bold flex items-center gap-1.5">
+                    <Link2 size={13} /> Podcast &amp; Social Links
                   </p>
                   <input
                     type="text"
@@ -3042,17 +3086,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   </div>
                 </div>
 
-                {/* 30s Mic Check Recorder */}
                 <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
                   <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-black flex items-center gap-1.5">
-                      <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
+                    <p className="text-[11px] font-bold flex items-center gap-1.5">
+                      <Mic size={13} /> 30s Mic Check Intro
                     </p>
                     {draftProfile.mic_check_url && !isRecordingMic && (
                       <button
                         type="button"
                         onClick={() => toggleMicCheck('draft-preview', draftProfile.mic_check_url)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold ${glassPill}`}
                       >
                         {playingMicId === 'draft-preview' ? <Pause size={10} /> : <Play size={10} />}
                         {playingMicId === 'draft-preview' ? 'Pause' : 'Preview'}
@@ -3064,9 +3107,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <button
                         type="button"
                         onClick={stopMicRecording}
-                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
+                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 animate-pulse"
                       >
-                        <Square size={12} className="fill-white" /> Stop Recording (0:{recordSecondsLeft.toString().padStart(2, '0')})
+                        <Square size={12} className="fill-white" /> Stop (0:{recordSecondsLeft.toString().padStart(2, '0')})
                       </button>
                     ) : (
                       <>
@@ -3074,7 +3117,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           type="button"
                           onClick={startMicRecording}
                           disabled={isUploadingAudio}
-                          className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className={`py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 ${primaryBtn}`}
                         >
                           <Mic size={13} /> Record 30s
                         </button>
@@ -3082,9 +3125,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           type="button"
                           onClick={() => audioInputRef.current?.click()}
                           disabled={isUploadingAudio}
-                          className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
+                          className={`py-2 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 ${glassPill}`}
                         >
-                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin text-[#ff4d00]" /> : <Upload size={13} className="text-[#ff4d00]" />}
+                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                           Upload File
                         </button>
                       </>
@@ -3092,13 +3135,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   </div>
                 </div>
 
-                {/* Toggles */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
-                    className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
-                      draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                    className={`py-2 px-3 rounded-xl border text-[10px] font-bold transition ${
+                      draftProfile.in_person_dfw ? primaryBtn : glassSub
                     }`}
                   >
                     {draftProfile.in_person_dfw ? '✓ In-Person DFW' : 'Remote Only'}
@@ -3106,17 +3148,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <button
                     type="button"
                     onClick={() => setDraftProfile((p) => ({ ...p, ready_this_week: !p.ready_this_week }))}
-                    className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
-                      draftProfile.ready_this_week ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                    className={`py-2 px-3 rounded-xl border text-[10px] font-bold transition ${
+                      draftProfile.ready_this_week ? primaryBtn : glassSub
                     }`}
                   >
                     {draftProfile.ready_this_week ? '✓ Ready This Week' : 'Standard Booking'}
                   </button>
                 </div>
 
-                {/* Faith Lanes */}
                 <div className="space-y-1.5">
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Content Lanes</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Content Lanes</p>
                   <div className="flex flex-wrap gap-1.5">
                     {FAITH_LANES.map((lane) => {
                       const active = draftProfile.lanes.includes(lane);
@@ -3125,8 +3166,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           key={lane}
                           type="button"
                           onClick={() => toggleLane(lane)}
-                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
-                            active ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                          className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold transition ${
+                            active ? primaryBtn : glassSub
                           }`}
                         >
                           {lane}
@@ -3136,9 +3177,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   </div>
                 </div>
 
-                {/* Show Vibes */}
                 <div className="space-y-1.5">
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Show Vibe</p>
                   <div className="flex flex-wrap gap-1.5">
                     {SHOW_VIBES.map((vibe) => {
                       const active = draftProfile.vibes.includes(vibe);
@@ -3147,8 +3187,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           key={vibe}
                           type="button"
                           onClick={() => toggleVibe(vibe)}
-                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
-                            active ? 'bg-white text-slate-900 border-white' : glassSub
+                          className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold transition ${
+                            active ? primaryBtn : glassSub
                           }`}
                         >
                           {vibe}
@@ -3162,14 +3202,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <button
                     type="button"
                     onClick={handleCancelKitEdit}
-                    className={`px-4 py-2.5 rounded-2xl border text-xs font-extrabold ${glassPill}`}
+                    className={`px-4 py-2.5 rounded-full border text-xs font-semibold ${glassPill}`}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
-                    className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40 shadow-lg"
+                    className={`flex-1 py-2.5 rounded-full text-xs font-bold disabled:opacity-40 transition ${primaryBtn}`}
                   >
                     {isSavingProfile ? 'Saving...' : 'Save Changes'}
                   </button>
@@ -3190,12 +3230,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             onSubmit={handleCreateBooking}
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3.5 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-black">Book {bookingTarget.name}</h3>
+                <h3 className="text-base font-bold">Book {bookingTarget.name}</h3>
                 <p className={`text-[11px] ${mutedText}`}>Opens a shared Episode Room &amp; Release Form</p>
               </div>
               <button
@@ -3214,8 +3254,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     key={fmt}
                     type="button"
                     onClick={() => setBookFormat(fmt)}
-                    className={`py-2 rounded-xl border text-xs font-extrabold transition ${
-                      bookFormat === fmt ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                    className={`py-2 rounded-xl border text-xs font-bold transition ${
+                      bookFormat === fmt ? primaryBtn : glassSub
                     }`}
                   >
                     {fmt}
@@ -3225,10 +3265,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               <button
                 type="button"
                 onClick={() => setBookFormat('15-Min Coffee / Vibe Check')}
-                className={`w-full py-2 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                  bookFormat === '15-Min Coffee / Vibe Check'
-                    ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
-                    : glassSub
+                className={`w-full py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                  bookFormat === '15-Min Coffee / Vibe Check' ? primaryBtn : glassSub
                 }`}
               >
                 <Coffee size={13} /> 15-Min Coffee / Vibe Check
@@ -3254,7 +3292,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="submit"
               disabled={isCreatingBooking}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider shadow-lg disabled:opacity-50"
+              className={`w-full py-2.5 rounded-full text-xs font-bold disabled:opacity-50 transition ${primaryBtn}`}
             >
               {isCreatingBooking ? 'Creating Room...' : 'Open Episode Room'}
             </button>
@@ -3271,11 +3309,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           <div
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3.5 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
             }`}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">Digital Media Release</h3>
+              <h3 className="text-base font-bold">Digital Media Release</h3>
               <button
                 type="button"
                 onClick={() => setShowSignatureModal(false)}
@@ -3297,7 +3335,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 <button
                   type="button"
                   onClick={clearSignature}
-                  className="text-[#ff4d00] inline-flex items-center gap-1"
+                  className="text-[#e85d2a] inline-flex items-center gap-1"
                 >
                   <Trash2 size={10} /> Clear
                 </button>
@@ -3314,7 +3352,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 onTouchMove={moveSigDraw}
                 onTouchEnd={endSigDraw}
                 className={`w-full h-32 rounded-2xl border touch-none cursor-crosshair ${
-                  isDarkGlass ? 'bg-black/40 border-white/20' : 'bg-slate-50 border-slate-300'
+                  isDarkGlass ? 'bg-black/40 border-white/15' : 'bg-[#f7f6f3] border-black/15'
                 }`}
               />
             </div>
@@ -3322,7 +3360,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="button"
               onClick={saveReleaseSignature}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider shadow-lg"
+              className={`w-full py-2.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
             >
               Confirm &amp; Sign Release
             </button>
@@ -3340,11 +3378,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             onSubmit={handlePostNeed}
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
             }`}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">Post to DFW Needs</h3>
+              <h3 className="text-base font-bold">Post to DFW Needs</h3>
               <button
                 type="button"
                 onClick={() => setShowNeedModal(false)}
@@ -3384,7 +3422,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="submit"
               disabled={isPostingNeed}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+              className={`w-full py-2.5 rounded-full text-xs font-bold disabled:opacity-50 transition ${primaryBtn}`}
             >
               {isPostingNeed ? 'Publishing...' : 'Publish to DFW Board'}
             </button>
@@ -3402,11 +3440,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             onSubmit={handlePostStudio}
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm rounded-[28px] border backdrop-blur-3xl p-5 space-y-3 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
             }`}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">List a DFW Studio</h3>
+              <h3 className="text-base font-bold">List a DFW Studio</h3>
               <button
                 type="button"
                 onClick={() => setShowStudioModal(false)}
@@ -3481,7 +3519,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="submit"
               disabled={isPostingStudio}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+              className={`w-full py-2.5 rounded-full text-xs font-bold disabled:opacity-50 transition ${primaryBtn}`}
             >
               {isPostingStudio ? 'Saving...' : 'Add to DFW Directory'}
             </button>
