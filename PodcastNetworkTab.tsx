@@ -39,8 +39,7 @@ import {
   Globe,
   ExternalLink,
   Edit2,
-  ChevronDown,
-  ChevronUp,
+  RefreshCw,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -268,8 +267,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [wizardStep, setWizardStep] = useState(0);
   const [isEditingKit, setIsEditingKit] = useState(false);
 
-  // Swipe Deck State
-  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  // Swipe Deck & 3D Flip State
+  const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
   const [passedIds, setPassedIds] = useState<string[]>(() => {
     try {
@@ -750,7 +749,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     if (exitDirection) return;
     audioPlayerRef.current?.pause();
     setPlayingMicId(null);
-    setExpandedCardId(null);
+    setFlippedCardId(null);
     setExitDirection(direction);
     setDragX(direction === 'right' ? 420 : -420);
 
@@ -770,13 +769,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const handleUndoPass = () => {
     if (passedIds.length === 0) return;
-    setExpandedCardId(null);
+    setFlippedCardId(null);
     setPassedIds((prev) => prev.slice(0, -1));
     showToast('Brought back previous profile');
   };
 
   const handleResetDeck = () => {
-    setExpandedCardId(null);
+    setFlippedCardId(null);
     setPassedIds([]);
     showToast('Deck reset — cycling through all profiles');
   };
@@ -1655,7 +1654,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             Swipe Right to Connect • Swipe Left to Pass ({swipeDeck.length} left)
                           </p>
 
-                          <div className="relative select-none">
+                          <div className="relative select-none" style={{ perspective: '1400px' }}>
                             {nextSwipeCard && (
                               <div
                                 className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
@@ -1668,16 +1667,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               const followerCount = getFollowerCount(profile.user_id);
                               const earnedKudos = getProfileKudos(profile.user_id);
                               const socialPills = getSocialPills(profile.social_links);
-                              const isExpanded = expandedCardId === profile.user_id;
+                              const isFlipped = flippedCardId === profile.user_id;
                               const isPlayingThis = playingMicId === profile.user_id;
                               const talkingPoints = profile.talking_points || [];
-                              const hasMoreDetails =
-                                (profile.bio && profile.bio.length > 110) ||
-                                talkingPoints.length > 2 ||
-                                socialPills.length > 0 ||
-                                earnedKudos.length > 0;
 
                               return (
+                                /* OUTER SWIPE WRAPPER */
                                 <div
                                   onPointerDown={handlePointerDown}
                                   onPointerMove={handlePointerMove}
@@ -1689,12 +1684,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       ? 'none'
                                       : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                                   }}
-                                  className={`relative z-10 rounded-[28px] border backdrop-blur-3xl overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing ${glassCard}`}
+                                  className="relative z-10 touch-pan-y cursor-grab active:cursor-grabbing"
                                 >
+                                  {/* CONNECT / PASS SWIPE STAMPS */}
                                   {connectOpacity > 0 && (
                                     <div
                                       style={{ opacity: connectOpacity }}
-                                      className="pointer-events-none absolute top-8 left-5 z-30 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
+                                      className="pointer-events-none absolute top-8 left-5 z-40 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
                                     >
                                       CONNECT
                                     </div>
@@ -1702,244 +1698,343 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   {passOpacity > 0 && (
                                     <div
                                       style={{ opacity: passOpacity }}
-                                      className="pointer-events-none absolute top-8 right-5 z-30 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
+                                      className="pointer-events-none absolute top-8 right-5 z-40 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
                                     >
                                       PASS
                                     </div>
                                   )}
 
-                                  {/* HERO PHOTO + HEADER */}
-                                  <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
+                                  {/* 3D APPLE-MOTION FLIPPER STAGE */}
+                                  <div
+                                    style={{
+                                      transformStyle: 'preserve-3d',
+                                      transform: isFlipped
+                                        ? 'rotateY(180deg) scale(0.995)'
+                                        : 'rotateY(0deg) scale(1)',
+                                      transition:
+                                        'transform 620ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                    }}
+                                    className="relative w-full"
+                                  >
+                                    {/* ==================== FRONT FACE ==================== */}
                                     <div
-                                      className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
                                       style={{
-                                        maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
-                                        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                        backfaceVisibility: 'hidden',
+                                        WebkitBackfaceVisibility: 'hidden',
                                       }}
+                                      className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden ${glassCard} ${
+                                        isFlipped ? 'pointer-events-none' : ''
+                                      }`}
                                     >
-                                      {profile.photo_url ? (
-                                        <img
-                                          src={profile.photo_url}
-                                          alt={profile.name}
-                                          draggable={false}
-                                          className="w-full h-full object-cover object-center"
-                                        />
-                                      ) : (
-                                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
-                                          {getInitials(profile.name)}
-                                        </div>
-                                      )}
-                                      <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
-                                    </div>
-
-                                    <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                                          {score}% Match
-                                        </span>
-                                        {followsMe && (
-                                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
-                                            Follows You
-                                          </span>
-                                        )}
-                                      </div>
-                                      <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
-                                        <Users size={10} /> {followerCount}
-                                      </span>
-                                    </div>
-
-                                    <div className="relative z-10 space-y-1">
-                                      <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
-                                        {profile.name}
-                                      </h3>
-                                      <p className={`text-xs font-semibold ${mutedText}`}>
-                                        {profile.headline || profile.role} • {profile.city}
-                                      </p>
-
-                                      {/* SHOW / BRAND NAME */}
-                                      {profile.show_name && (
-                                        <p className="text-[11px] font-extrabold text-[#ff4d00] flex items-center gap-1.5 pt-0.5">
-                                          <Radio size={11} /> {profile.show_name}
-                                        </p>
-                                      )}
-
-                                      {/* AT-A-GLANCE LOGISTICS PILLS */}
-                                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                        <span className="px-2 py-0.5 rounded-md bg-[#ff4d00]/20 border border-[#ff4d00]/30 text-[#ff4d00] text-[9px] font-black uppercase tracking-wider">
-                                          {profile.role}
-                                        </span>
-                                        {profile.in_person_dfw && (
-                                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-extrabold inline-flex items-center gap-1">
-                                            <MapPin size={9} /> In-Person DFW
-                                          </span>
-                                        )}
-                                        {profile.ready_this_week && (
-                                          <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[9px] font-extrabold inline-flex items-center gap-1">
-                                            <Clock size={9} /> Ready This Week
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="px-4 pb-4 space-y-3">
-                                    {/* UPGRADED 30s MIC CHECK MINI-PLAYER WITH WAVEFORM */}
-                                    {profile.mic_check_url && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                        className={`w-full px-3 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
-                                          isPlayingThis
-                                            ? 'bg-[#ff4d00]/15 border-[#ff4d00]/50'
-                                            : glassSub
-                                        }`}
-                                      >
-                                        <span className="w-8 h-8 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow shrink-0">
-                                          {isPlayingThis ? (
-                                            <Pause size={13} />
-                                          ) : (
-                                            <Play size={13} className="ml-0.5" />
-                                          )}
-                                        </span>
-                                        <div className="flex-1 min-w-0 text-left space-y-1">
-                                          <div className="flex items-center justify-between">
-                                            <span className="text-[11px] font-black">
-                                              {isPlayingThis ? 'Playing 30s Mic Check...' : '30s Mic Check Intro'}
-                                            </span>
-                                            <span className="text-[10px] font-bold text-[#ff4d00]">0:30</span>
-                                          </div>
-                                          <div className="flex items-end gap-1 h-4">
-                                            {WAVEFORM_BARS.map((height, idx) => (
-                                              <span
-                                                key={idx}
-                                                style={{ height: `${height}%` }}
-                                                className={`flex-1 rounded-full transition-all ${
-                                                  isPlayingThis
-                                                    ? 'bg-[#ff4d00] animate-pulse'
-                                                    : isDarkGlass
-                                                    ? 'bg-white/25'
-                                                    : 'bg-slate-400/50'
-                                                }`}
-                                              />
-                                            ))}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    )}
-
-                                    {profile.testimony_hook && (
-                                      <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
-                                        <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                                        {profile.testimony_hook}
-                                      </p>
-                                    )}
-
-                                    {profile.bio && (
-                                      <p className={`text-xs leading-relaxed ${isExpanded ? '' : 'line-clamp-2'} ${mutedText}`}>
-                                        {profile.bio}
-                                      </p>
-                                    )}
-
-                                    {/* TOP TALKING POINTS PREVIEW (2 when collapsed, all when expanded) */}
-                                    {talkingPoints.length > 0 && (
-                                      <div className={`p-2.5 rounded-2xl border space-y-1 ${glassSub}`}>
-                                        <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
-                                          Episode Topics
-                                        </p>
-                                        <ul className="space-y-1 text-[11px] font-medium opacity-90">
-                                          {(isExpanded ? talkingPoints : talkingPoints.slice(0, 2)).map((tp, idx) => (
-                                            <li key={idx} className="flex items-start gap-1.5">
-                                              <span className="text-[#ff4d00] font-black">•</span>
-                                              <span>{tp}</span>
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      </div>
-                                    )}
-
-                                    {/* LANES & VIBE */}
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {(profile.lanes || []).slice(0, isExpanded ? 8 : 3).map((lane) => (
-                                        <span
-                                          key={lane}
-                                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                      {/* HERO PHOTO + HEADER */}
+                                      <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
+                                        <div
+                                          className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
+                                          style={{
+                                            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                          }}
                                         >
-                                          {lane}
-                                        </span>
-                                      ))}
-                                      {profile.vibes?.[0] && (
-                                        <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                                          {profile.vibes[0]}
-                                        </span>
-                                      )}
+                                          {profile.photo_url ? (
+                                            <img
+                                              src={profile.photo_url}
+                                              alt={profile.name}
+                                              draggable={false}
+                                              className="w-full h-full object-cover object-center"
+                                            />
+                                          ) : (
+                                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
+                                              {getInitials(profile.name)}
+                                            </div>
+                                          )}
+                                          <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                                        </div>
+
+                                        <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
+                                              <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                                              {score}% Match
+                                            </span>
+                                            {followsMe && (
+                                              <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                                                Follows You
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
+                                            <Users size={10} /> {followerCount}
+                                          </span>
+                                        </div>
+
+                                        <div className="relative z-10 space-y-1">
+                                          <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
+                                            {profile.name}
+                                          </h3>
+                                          <p className={`text-xs font-semibold ${mutedText}`}>
+                                            {profile.headline || profile.role} • {profile.city}
+                                          </p>
+
+                                          {profile.show_name && (
+                                            <p className="text-[11px] font-extrabold text-[#ff4d00] flex items-center gap-1.5 pt-0.5">
+                                              <Radio size={11} /> {profile.show_name}
+                                            </p>
+                                          )}
+
+                                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                            <span className="px-2 py-0.5 rounded-md bg-[#ff4d00]/20 border border-[#ff4d00]/30 text-[#ff4d00] text-[9px] font-black uppercase tracking-wider">
+                                              {profile.role}
+                                            </span>
+                                            {profile.in_person_dfw && (
+                                              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                                <MapPin size={9} /> In-Person DFW
+                                              </span>
+                                            )}
+                                            {profile.ready_this_week && (
+                                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                                <Clock size={9} /> Ready This Week
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      <div className="px-4 pb-4 space-y-3">
+                                        {/* 30s MIC CHECK MINI-PLAYER */}
+                                        {profile.mic_check_url && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                                            className={`w-full px-3 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
+                                              isPlayingThis
+                                                ? 'bg-[#ff4d00]/15 border-[#ff4d00]/50'
+                                                : glassSub
+                                            }`}
+                                          >
+                                            <span className="w-8 h-8 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow shrink-0">
+                                              {isPlayingThis ? (
+                                                <Pause size={13} />
+                                              ) : (
+                                                <Play size={13} className="ml-0.5" />
+                                              )}
+                                            </span>
+                                            <div className="flex-1 min-w-0 text-left space-y-1">
+                                              <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-black">
+                                                  {isPlayingThis ? 'Playing 30s Mic Check...' : '30s Mic Check Intro'}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-[#ff4d00]">0:30</span>
+                                              </div>
+                                              <div className="flex items-end gap-1 h-4">
+                                                {WAVEFORM_BARS.map((height, idx) => (
+                                                  <span
+                                                    key={idx}
+                                                    style={{ height: `${height}%` }}
+                                                    className={`flex-1 rounded-full transition-all ${
+                                                      isPlayingThis
+                                                        ? 'bg-[#ff4d00] animate-pulse'
+                                                        : isDarkGlass
+                                                        ? 'bg-white/25'
+                                                        : 'bg-slate-400/50'
+                                                    }`}
+                                                  />
+                                                ))}
+                                              </div>
+                                            </div>
+                                          </button>
+                                        )}
+
+                                        {profile.testimony_hook && (
+                                          <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border line-clamp-2 ${glassSub}`}>
+                                            <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                                            {profile.testimony_hook}
+                                          </p>
+                                        )}
+
+                                        {profile.bio && (
+                                          <p className={`text-xs leading-relaxed line-clamp-2 ${mutedText}`}>
+                                            {profile.bio}
+                                          </p>
+                                        )}
+
+                                        <div className="flex flex-wrap gap-1.5">
+                                          {(profile.lanes || []).slice(0, 3).map((lane) => (
+                                            <span
+                                              key={lane}
+                                              className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                            >
+                                              {lane}
+                                            </span>
+                                          ))}
+                                          {profile.vibes?.[0] && (
+                                            <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                              {profile.vibes[0]}
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {/* ALWAYS-VISIBLE FLIP CARD BUTTON */}
+                                        <button
+                                          type="button"
+                                          onClick={() => setFlippedCardId(profile.user_id)}
+                                          className={`w-full py-2 rounded-2xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                                            isDarkGlass
+                                              ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/15 text-white/90'
+                                              : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800'
+                                          }`}
+                                        >
+                                          <RefreshCw size={12} className="text-[#ff4d00]" /> Flip for Full Kit
+                                        </button>
+                                      </div>
                                     </div>
 
-                                    {/* EXPANDED DETAILS: SOCIAL LINKS & REPUTATION BADGES */}
-                                    {isExpanded && (
-                                      <div className="space-y-2.5 pt-1 border-t border-white/10">
+                                    {/* ==================== BACK FACE (FULL MEDIA KIT) ==================== */}
+                                    <div
+                                      style={{
+                                        transform: 'rotateY(180deg)',
+                                        backfaceVisibility: 'hidden',
+                                        WebkitBackfaceVisibility: 'hidden',
+                                      }}
+                                      className={`absolute inset-0 rounded-[28px] border backdrop-blur-3xl flex flex-col overflow-hidden ${
+                                        isDarkGlass
+                                          ? 'bg-[#141722]/95 border-white/20 text-white shadow-[0_24px_60px_rgba(0,0,0,0.6)]'
+                                          : 'bg-white/95 border-white text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.12)]'
+                                      } ${!isFlipped ? 'pointer-events-none' : ''}`}
+                                    >
+                                      {/* Back Header */}
+                                      <div className="shrink-0 px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                          <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/60 bg-black/30 flex items-center justify-center font-black text-xs">
+                                            {profile.photo_url ? (
+                                              <img src={profile.photo_url} alt={profile.name} className="w-full h-full object-cover" />
+                                            ) : (
+                                              getInitials(profile.name)
+                                            )}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <p className="text-sm font-black truncate">{profile.name}</p>
+                                            <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
+                                              {profile.role} • {profile.city}
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => setFlippedCardId(null)}
+                                          className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 shrink-0 transition active:scale-95 ${glassPill}`}
+                                        >
+                                          <RefreshCw size={11} className="text-[#ff4d00]" /> Flip Back
+                                        </button>
+                                      </div>
+
+                                      {/* Back Scrollable Content */}
+                                      <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
+                                        {profile.show_name && (
+                                          <p className="text-xs font-extrabold text-[#ff4d00] flex items-center gap-1.5">
+                                            <Radio size={12} /> {profile.show_name}
+                                          </p>
+                                        )}
+
+                                        {profile.bio && (
+                                          <div className="space-y-1">
+                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>About</p>
+                                            <p className={`text-xs leading-relaxed ${mutedText}`}>{profile.bio}</p>
+                                          </div>
+                                        )}
+
+                                        {profile.testimony_hook && (
+                                          <div className={`p-3 rounded-2xl border space-y-1 ${glassSub}`}>
+                                            <p className="text-[9px] font-black uppercase tracking-wider text-[#ff4d00] flex items-center gap-1">
+                                              <Sparkles size={10} /> Testimony / Episode Hook
+                                            </p>
+                                            <p className="text-xs leading-relaxed">{profile.testimony_hook}</p>
+                                          </div>
+                                        )}
+
+                                        {talkingPoints.length > 0 && (
+                                          <div className={`p-3 rounded-2xl border space-y-1.5 ${glassSub}`}>
+                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                              Episode Topics
+                                            </p>
+                                            <ul className="space-y-1 text-xs opacity-90">
+                                              {talkingPoints.map((tp, idx) => (
+                                                <li key={idx} className="flex items-start gap-1.5">
+                                                  <span className="text-[#ff4d00] font-black">•</span>
+                                                  <span>{tp}</span>
+                                                </li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
+
                                         {socialPills.length > 0 && (
-                                          <div className="flex flex-wrap gap-1.5">
-                                            {socialPills.map((sp) => (
-                                              <a
-                                                key={sp.key}
-                                                href={sp.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
-                                              >
-                                                {sp.key === 'podcast' ? (
-                                                  <Radio size={10} className="text-[#ff4d00]" />
-                                                ) : sp.key === 'website' ? (
-                                                  <Globe size={10} className="text-[#ff4d00]" />
-                                                ) : (
-                                                  <ExternalLink size={10} className="text-[#ff4d00]" />
-                                                )}
-                                                {sp.label}
-                                              </a>
-                                            ))}
+                                          <div className="space-y-1.5">
+                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                              Podcast &amp; Socials
+                                            </p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {socialPills.map((sp) => (
+                                                <a
+                                                  key={sp.key}
+                                                  href={sp.url}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                                                >
+                                                  {sp.key === 'podcast' ? (
+                                                    <Radio size={10} className="text-[#ff4d00]" />
+                                                  ) : sp.key === 'website' ? (
+                                                    <Globe size={10} className="text-[#ff4d00]" />
+                                                  ) : (
+                                                    <ExternalLink size={10} className="text-[#ff4d00]" />
+                                                  )}
+                                                  {sp.label}
+                                                </a>
+                                              ))}
+                                            </div>
                                           </div>
                                         )}
 
                                         {earnedKudos.length > 0 && (
-                                          <div className="flex flex-wrap gap-1.5">
-                                            {earnedKudos.map(([badge, count]) => (
-                                              <span
-                                                key={badge}
-                                                className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
-                                              >
-                                                <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
-                                              </span>
-                                            ))}
+                                          <div className="space-y-1.5">
+                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                              Verified Kudos
+                                            </p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {earnedKudos.map(([badge, count]) => (
+                                                <span
+                                                  key={badge}
+                                                  className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
+                                                >
+                                                  <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
+                                                </span>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {((profile.lanes || []).length > 0 || (profile.vibes || []).length > 0) && (
+                                          <div className="space-y-1.5">
+                                            <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                              Lanes &amp; Show Vibe
+                                            </p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {(profile.lanes || []).map((lane) => (
+                                                <span key={lane} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}>
+                                                  {lane}
+                                                </span>
+                                              ))}
+                                              {(profile.vibes || []).map((vibe) => (
+                                                <span key={vibe} className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                                  {vibe}
+                                                </span>
+                                              ))}
+                                            </div>
                                           </div>
                                         )}
                                       </div>
-                                    )}
-
-                                    {/* MORE INFO / LESS INFO TOGGLE */}
-                                    {hasMoreDetails && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setExpandedCardId(isExpanded ? null : profile.user_id)
-                                        }
-                                        className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1 transition ${
-                                          isDarkGlass
-                                            ? 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80'
-                                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                                        }`}
-                                      >
-                                        {isExpanded ? (
-                                          <>
-                                            Less Info <ChevronUp size={13} />
-                                          </>
-                                        ) : (
-                                          <>
-                                            More Info &amp; Links <ChevronDown size={13} />
-                                          </>
-                                        )}
-                                      </button>
-                                    )}
+                                    </div>
                                   </div>
                                 </div>
                               );
