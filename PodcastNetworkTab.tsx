@@ -1,10 +1,3 @@
-Here is the updated PodcastNetworkTab.tsx with a full swipe-right to Connect / swipe-left to Pass card deck in the Discover tab.
-What's New
- * Touch & Mouse Swipe Deck: Drag cards right to Connect/Follow (saves to Supabase) or left to Pass. Live CONNECT / PASS stamps fade in as you drag, plus Pass, Undo, and Connect buttons right underneath for one-tap control.
- * Cycles Through Everyone: Automatically advances to the next unseen person and remembers who you've passed (saved per account) until you've seen everyone.
- * Review Passed / Start Over: Once you've cycled through all profiles, a clean summary card lets you reset your passed list and browse again anytime.
- * Following & Connected Views: Switching the filter pill to Following or Connected shows your saved circle in a clean list so you can easily tap Book to open an Episode Room.
-No SQL or Hub.tsx changes are needed—just replace PodcastNetworkTab.tsx with the full code below.
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
