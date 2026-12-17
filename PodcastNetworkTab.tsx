@@ -29,6 +29,7 @@ import {
   Loader2,
   Upload,
   LogOut,
+  RotateCcw,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -196,6 +197,37 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [studios, setStudios] = useState<DfwStudio[]>([]);
   const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
+
+  // Swipe Deck State
+  const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
+  const [passedIds, setPassedIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`pn_passed_ids_${userId || 'guest'}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dragX, setDragX] = useState(0);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [exitDirection, setExitDirection] = useState<'left' | 'right' | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(passedStorageKey);
+      setPassedIds(saved ? JSON.parse(saved) : []);
+    } catch {
+      setPassedIds([]);
+    }
+  }, [passedStorageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(passedStorageKey, JSON.stringify(passedIds));
+    } catch {}
+  }, [passedIds, passedStorageKey]);
 
   // Draft Profile Form State (for creating/editing My Media Kit)
   const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
@@ -400,7 +432,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         if (error) throw error;
         if (data) setConnections((prev) => [...prev, data]);
         const mutual = isFollowedBy(target.user_id);
-        showToast(mutual ? `You & ${target.name} are now Connected!` : `Following ${target.name}`);
+        showToast(mutual ? `You & ${target.name} are now Connected!` : `Connected with ${target.name}`);
       }
     } catch (err: any) {
       alert('Could not update connection: ' + err.message);
@@ -454,6 +486,80 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       })
       .sort((a, b) => b.score - a.score);
   }, [profiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, connections]);
+
+  // Swipe Deck: unseen profiles (not yet followed and not yet passed)
+  const swipeDeck = useMemo(() => {
+    return matchedProfiles.filter(
+      ({ profile }) => !isFollowing(profile.user_id) && !passedIds.includes(profile.user_id)
+    );
+  }, [matchedProfiles, passedIds, connections]);
+
+  const currentSwipeCard = swipeDeck[0] || null;
+  const nextSwipeCard = swipeDeck[1] || null;
+
+  const triggerSwipeAction = (direction: 'left' | 'right', target: PodcastProfile) => {
+    if (exitDirection) return;
+    audioPlayerRef.current?.pause();
+    setPlayingMicId(null);
+    setExitDirection(direction);
+    setDragX(direction === 'right' ? 420 : -420);
+
+    setTimeout(() => {
+      if (direction === 'right') {
+        handleToggleFollow(target);
+      } else {
+        setPassedIds((prev) => (prev.includes(target.user_id) ? prev : [...prev, target.user_id]));
+        showToast(`Passed on ${target.name}`);
+      }
+      setExitDirection(null);
+      setDragX(0);
+      setDragY(0);
+      setIsDragging(false);
+    }, 220);
+  };
+
+  const handleUndoPass = () => {
+    if (passedIds.length === 0) return;
+    setPassedIds((prev) => prev.slice(0, -1));
+    showToast('Brought back previous profile');
+  };
+
+  const handleResetDeck = () => {
+    setPassedIds([]);
+    showToast('Deck reset — cycling through all profiles');
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !dragStartRef.current) return;
+    setDragX(e.clientX - dragStartRef.current.x);
+    setDragY((e.clientY - dragStartRef.current.y) * 0.25);
+  };
+
+  const handlePointerUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    dragStartRef.current = null;
+    if (!currentSwipeCard) {
+      setDragX(0);
+      setDragY(0);
+      return;
+    }
+    if (dragX > 90) {
+      triggerSwipeAction('right', currentSwipeCard.profile);
+    } else if (dragX < -90) {
+      triggerSwipeAction('left', currentSwipeCard.profile);
+    } else {
+      setDragX(0);
+      setDragY(0);
+    }
+  };
 
   const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
 
@@ -820,6 +926,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const mutedText = isDarkGlass ? 'text-white/60' : 'text-slate-500';
   const subtleText = isDarkGlass ? 'text-white/45' : 'text-slate-400';
 
+  const connectOpacity = Math.min(1, Math.max(0, (dragX - 25) / 80));
+  const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
+
   return (
     <div
       className="fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
@@ -1135,7 +1244,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <div>
                     <h2 className="text-base font-black">Create Your Media Kit</h2>
                     <p className={`text-xs mt-1 ${mutedText}`}>
-                      Set up your Host, Guest, or Creative profile so DFW podcasters can follow and connect with you.
+                      Set up your Host, Guest, or Creative profile so DFW podcasters can swipe right and connect with you.
                     </p>
                   </div>
                   <button
@@ -1148,7 +1257,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 </div>
               )}
 
-              {/* ======================== TAB 1: DISCOVER & FOLLOW ======================== */}
+              {/* ======================== TAB 1: DISCOVER (SWIPE DECK + CONNECTIONS) ======================== */}
               {activeTab === 'matches' && (
                 <div className="space-y-3.5">
                   <div className="space-y-2">
@@ -1171,7 +1280,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                       {(
                         [
-                          { id: 'all', label: 'Everyone' },
+                          { id: 'all', label: `Swipe Deck (${swipeDeck.length})` },
                           { id: 'following', label: 'Following' },
                           { id: 'connected', label: 'Connected' },
                         ] as const
@@ -1220,19 +1329,229 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     </div>
                   </div>
 
-                  {matchedProfiles.length === 0 ? (
+                  {/* SWIPE DECK VIEW (When networkFilter === 'all') */}
+                  {networkFilter === 'all' ? (
+                    currentSwipeCard ? (
+                      <div className="space-y-4">
+                        <p className={`text-center text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
+                          Swipe Right to Connect • Swipe Left to Pass ({swipeDeck.length} left)
+                        </p>
+
+                        <div className="relative select-none">
+                          {/* Next Card Preview Underneath */}
+                          {nextSwipeCard && (
+                            <div
+                              className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
+                            />
+                          )}
+
+                          {/* Active Draggable Card */}
+                          {(() => {
+                            const { profile, score } = currentSwipeCard;
+                            const followsMe = isFollowedBy(profile.user_id);
+                            const followerCount = getFollowerCount(profile.user_id);
+
+                            return (
+                              <div
+                                onPointerDown={handlePointerDown}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={handlePointerUp}
+                                onPointerCancel={handlePointerUp}
+                                style={{
+                                  transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.045}deg)`,
+                                  transition: isDragging
+                                    ? 'none'
+                                    : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                                className={`relative z-10 rounded-[28px] border backdrop-blur-3xl overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing ${glassCard}`}
+                              >
+                                {/* CONNECT / PASS SWIPE STAMPS */}
+                                {connectOpacity > 0 && (
+                                  <div
+                                    style={{ opacity: connectOpacity }}
+                                    className="pointer-events-none absolute top-8 left-5 z-30 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
+                                  >
+                                    CONNECT
+                                  </div>
+                                )}
+                                {passOpacity > 0 && (
+                                  <div
+                                    style={{ opacity: passOpacity }}
+                                    className="pointer-events-none absolute top-8 right-5 z-30 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
+                                  >
+                                    PASS
+                                  </div>
+                                )}
+
+                                <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
+                                  <div
+                                    className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
+                                    style={{
+                                      maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                      WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                    }}
+                                  >
+                                    {profile.photo_url ? (
+                                      <img
+                                        src={profile.photo_url}
+                                        alt={profile.name}
+                                        draggable={false}
+                                        className="w-full h-full object-cover object-center"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
+                                        {getInitials(profile.name)}
+                                      </div>
+                                    )}
+                                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                                  </div>
+
+                                  <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                                        {score}% Match
+                                      </span>
+                                      {followsMe && (
+                                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                                          Follows You
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
+                                      <Users size={10} /> {followerCount}
+                                    </span>
+                                  </div>
+
+                                  <div className="relative z-10">
+                                    <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
+                                      {profile.name}
+                                    </h3>
+                                    <p className={`text-xs font-semibold ${mutedText}`}>
+                                      {profile.headline || profile.role} • {profile.city}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="px-4 pb-5 space-y-3">
+                                  {profile.testimony_hook && (
+                                    <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
+                                      <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                                      {profile.testimony_hook}
+                                    </p>
+                                  )}
+
+                                  {profile.bio && (
+                                    <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
+                                      {profile.bio}
+                                    </p>
+                                  )}
+
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {(profile.lanes || []).slice(0, 3).map((lane) => (
+                                      <span
+                                        key={lane}
+                                        className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                      >
+                                        {lane}
+                                      </span>
+                                    ))}
+                                    {profile.vibes?.[0] && (
+                                      <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                        {profile.vibes[0]}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {profile.mic_check_url && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                                      className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                                    >
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                                          {playingMicId === profile.user_id ? (
+                                            <Pause size={12} />
+                                          ) : (
+                                            <Play size={12} className="ml-0.5" />
+                                          )}
+                                        </span>
+                                        <span className="text-xs font-bold">
+                                          {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
+                                        </span>
+                                      </div>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+
+                        {/* SWIPE ACTION BUTTONS */}
+                        <div className="flex items-center justify-center gap-4 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => triggerSwipeAction('left', currentSwipeCard.profile)}
+                            title="Pass"
+                            className={`w-14 h-14 rounded-full border flex items-center justify-center text-rose-400 hover:bg-rose-500/15 hover:border-rose-400/50 transition active:scale-90 ${glassCard}`}
+                          >
+                            <X size={24} />
+                          </button>
+
+                          {passedIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleUndoPass}
+                              title="Undo Pass"
+                              className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
+                            >
+                              <RotateCcw size={15} />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => triggerSwipeAction('right', currentSwipeCard.profile)}
+                            title="Connect"
+                            className="w-14 h-14 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white flex items-center justify-center shadow-xl shadow-[#ff4d00]/30 transition active:scale-90"
+                          >
+                            <UserPlus size={22} />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={`p-8 rounded-[28px] border text-center space-y-3 ${glassCard}`}>
+                        <div className="w-12 h-12 rounded-2xl bg-[#ff4d00]/15 text-[#ff4d00] flex items-center justify-center mx-auto">
+                          <CheckCircle2 size={24} />
+                        </div>
+                        <p className="text-base font-black">You’ve seen everyone!</p>
+                        <p className={`text-xs ${mutedText}`}>
+                          {passedIds.length > 0
+                            ? `You’ve cycled through all available profiles (${passedIds.length} passed). Want to take another look?`
+                            : 'Check your Following or Connected tabs to book episodes, or check back as new DFW creators join.'}
+                        </p>
+                        {passedIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleResetDeck}
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                          >
+                            <RotateCcw size={13} /> Review Passed Profiles
+                          </button>
+                        )}
+                      </div>
+                    )
+                  ) : /* FOLLOWING / CONNECTED LIST VIEW */ matchedProfiles.length === 0 ? (
                     <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
                       <p className="text-sm font-black">
                         {networkFilter === 'following'
                           ? 'You are not following anyone yet'
-                          : networkFilter === 'connected'
-                          ? 'No mutual connections yet'
-                          : 'No creators found yet'}
+                          : 'No mutual connections yet'}
                       </p>
                       <p className={`text-xs ${mutedText}`}>
-                        {networkFilter === 'all'
-                          ? 'As Christian podcasters, guests, and creatives create their Media Kits, they’ll appear here.'
-                          : 'Switch to Everyone to discover and follow DFW hosts, guests, and creatives.'}
+                        Switch back to the Swipe Deck and swipe right on creators you want to connect with.
                       </p>
                     </div>
                   ) : (
@@ -1240,21 +1559,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       const following = isFollowing(profile.user_id);
                       const followsMe = isFollowedBy(profile.user_id);
                       const mutual = following && followsMe;
-                      const followerCount = getFollowerCount(profile.user_id);
 
                       return (
                         <div
                           key={profile.user_id}
-                          className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden transition ${glassCard}`}
+                          className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-3 ${glassCard}`}
                         >
-                          <div className="relative px-4 pt-36 pb-3 flex flex-col justify-end overflow-hidden">
-                            <div
-                              className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden"
-                              style={{
-                                maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                                WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                              }}
-                            >
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
                               {profile.photo_url ? (
                                 <img
                                   src={profile.photo_url}
@@ -1262,124 +1574,41 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   className="w-full h-full object-cover object-center"
                                 />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-4xl font-black text-[#ff4d00]">
-                                  {getInitials(profile.name)}
-                                </div>
+                                getInitials(profile.name)
                               )}
-                              <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
                             </div>
-
-                            <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                                  {score}% Match
-                                </span>
-                                {mutual ? (
-                                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="text-sm font-black truncate">{profile.name}</h3>
+                                {mutual && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase shrink-0">
                                     Connected
                                   </span>
-                                ) : followsMe ? (
-                                  <span className="px-2.5 py-1 rounded-full bg-black/60 border border-white/25 text-white/90 text-[9px] font-bold">
-                                    Follows You
-                                  </span>
-                                ) : null}
+                                )}
                               </div>
-                              <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
-                                <Users size={10} /> {followerCount}
-                              </span>
-                            </div>
-
-                            <div className="relative z-10">
-                              <h3 className="text-xl font-black tracking-tight drop-shadow-sm">
-                                {profile.name}
-                              </h3>
-                              <p className={`text-xs font-semibold ${mutedText}`}>
+                              <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
                                 {profile.headline || profile.role} • {profile.city}
                               </p>
+                              <p className="text-[10px] font-bold text-[#ff4d00]">{score}% Match</p>
                             </div>
                           </div>
 
-                          <div className="px-4 pb-4 space-y-3">
-                            {profile.testimony_hook && (
-                              <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
-                                <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                                {profile.testimony_hook}
-                              </p>
-                            )}
-
-                            <div className="flex flex-wrap gap-1.5">
-                              {(profile.lanes || []).slice(0, 3).map((lane) => (
-                                <span
-                                  key={lane}
-                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
-                                >
-                                  {lane}
-                                </span>
-                              ))}
-                              {profile.vibes?.[0] && (
-                                <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                                  {profile.vibes[0]}
-                                </span>
-                              )}
-                            </div>
-
-                            {profile.mic_check_url && (
-                              <button
-                                type="button"
-                                onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                                    {playingMicId === profile.user_id ? (
-                                      <Pause size={12} />
-                                    ) : (
-                                      <Play size={12} className="ml-0.5" />
-                                    )}
-                                  </span>
-                                  <span className="text-xs font-bold">
-                                    {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
-                                  </span>
-                                </div>
-                              </button>
-                            )}
-
-                            {/* SOCIAL-FIRST ACTIONS: FOLLOW / CONNECT -> THEN BOOK */}
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={togglingFollowId === profile.user_id}
-                                onClick={() => handleToggleFollow(profile)}
-                                className={`flex-1 py-2.5 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${
-                                  following
-                                    ? isDarkGlass
-                                      ? 'bg-white/10 hover:bg-white/15 border border-white/20 text-white'
-                                      : 'bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900'
-                                    : 'bg-[#ff4d00] hover:bg-orange-600 text-white shadow-lg'
-                                }`}
-                              >
-                                {following ? (
-                                  <>
-                                    <UserCheck size={14} /> {mutual ? 'Connected' : 'Following'}
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserPlus size={14} /> {followsMe ? 'Follow Back' : 'Follow'}
-                                  </>
-                                )}
-                              </button>
-
-                              {following && (
-                                <button
-                                  type="button"
-                                  onClick={() => setBookingTarget(profile)}
-                                  className="px-4 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition active:scale-[0.98] shrink-0"
-                                >
-                                  <Calendar size={14} /> Book
-                                </button>
-                              )}
-                            </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={togglingFollowId === profile.user_id}
+                              onClick={() => handleToggleFollow(profile)}
+                              className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition ${glassSub}`}
+                            >
+                              <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBookingTarget(profile)}
+                              className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
+                            >
+                              <Calendar size={13} /> Book Episode
+                            </button>
                           </div>
                         </div>
                       );
@@ -1525,7 +1754,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
                       <p className="text-sm font-black">No Episode Rooms yet</p>
                       <p className={`text-xs ${mutedText}`}>
-                        Follow a creator first, then tap "Book" to open a shared Episode Room with a digital release form.
+                        Swipe right to connect with a creator, then open your Following or Connected list to book an Episode Room.
                       </p>
                     </div>
                   ) : (
