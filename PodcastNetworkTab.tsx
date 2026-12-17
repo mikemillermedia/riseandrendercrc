@@ -1163,1006 +1163,1008 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
 
   return (
-    <div
-      className="fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
-      style={{
-        background: isDarkGlass
-          ? 'radial-gradient(ellipse at 85% 15%, rgba(255, 77, 0, 0.22) 0%, transparent 48%), radial-gradient(ellipse at 15% 85%, rgba(255, 120, 40, 0.14) 0%, transparent 46%), #0b0d14'
-          : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.15) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
-      }}
-    >
+    <>
       <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
       <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={handleAudioUpload} />
 
-      {/* TOAST */}
+      {/* TOAST (Rendered above mobile nav & modals) */}
       {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-2xl">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#ff4d00] text-white text-xs font-black shadow-2xl">
           {toast}
         </div>
       )}
 
-      {/* HEADER */}
-      <header
-        className={`shrink-0 px-4 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
-          isDarkGlass
-            ? 'bg-black/30 border-white/10 text-white'
-            : 'bg-white/65 border-slate-200/70 text-slate-900'
-        }`}
+      <div
+        className="fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500"
+        style={{
+          background: isDarkGlass
+            ? 'radial-gradient(ellipse at 85% 15%, rgba(255, 77, 0, 0.22) 0%, transparent 48%), radial-gradient(ellipse at 15% 85%, rgba(255, 120, 40, 0.14) 0%, transparent 46%), #0b0d14'
+            : 'radial-gradient(ellipse at 82% 20%, rgba(255, 110, 40, 0.15) 0%, transparent 50%), radial-gradient(ellipse at 18% 80%, rgba(148, 163, 184, 0.22) 0%, transparent 50%), #eef0f5',
+        }}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          {activeBooking ? (
+        {/* HEADER */}
+        <header
+          className={`shrink-0 px-4 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
+            isDarkGlass
+              ? 'bg-black/30 border-white/10 text-white'
+              : 'bg-white/65 border-slate-200/70 text-slate-900'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {activeBooking ? (
+              <button
+                type="button"
+                onClick={() => setActiveBookingId(null)}
+                className={`w-8 h-8 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <ArrowLeft size={14} />
+              </button>
+            ) : (
+              <div className="w-8 h-8 rounded-xl bg-[#ff4d00] text-white flex items-center justify-center shadow-lg shrink-0">
+                <Mic size={16} />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-black tracking-wide truncate">{BRAND_NAME}</span>
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[9px] font-black uppercase">
+                  <MapPin size={9} /> DFW
+                </span>
+              </div>
+              <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
+                {activeBooking
+                  ? 'Episode Room'
+                  : `${myFollowerCount} Followers • ${myFollowingCount} Following`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveBookingId(null)}
-              className={`w-8 h-8 rounded-full border flex items-center justify-center ${glassPill}`}
+              onClick={() => setIsDarkGlass((d) => !d)}
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+              title="Toggle Light / Dark Glass"
             >
-              <ArrowLeft size={14} />
+              {isDarkGlass ? <Sun size={14} /> : <Moon size={14} />}
             </button>
-          ) : (
-            <div className="w-8 h-8 rounded-xl bg-[#ff4d00] text-white flex items-center justify-center shadow-lg shrink-0">
-              <Mic size={16} />
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-black tracking-wide truncate">{BRAND_NAME}</span>
-              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[9px] font-black uppercase">
-                <MapPin size={9} /> DFW
-              </span>
-            </div>
-            <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
-              {activeBooking
-                ? 'Episode Room'
-                : `${myFollowerCount} Followers • ${myFollowingCount} Following`}
-            </p>
+            <button
+              type="button"
+              onClick={() => setShowProfileModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
+            >
+              <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
+                isDarkGlass
+                  ? 'bg-white/[0.1] hover:bg-red-500/20 border-white/15 text-white/75 hover:text-red-400 hover:border-red-500/40'
+                  : 'bg-white/80 hover:bg-red-50 border-slate-200/90 text-slate-600 hover:text-red-600 hover:border-red-200 shadow-sm'
+              }`}
+            >
+              <LogOut size={14} />
+            </button>
           </div>
-        </div>
+        </header>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsDarkGlass((d) => !d)}
-            className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
-            title="Toggle Light / Dark Glass"
-          >
-            {isDarkGlass ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowProfileModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
-          >
-            <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
-              isDarkGlass
-                ? 'bg-white/[0.1] hover:bg-red-500/20 border-white/15 text-white/75 hover:text-red-400 hover:border-red-500/40'
-                : 'bg-white/80 hover:bg-red-50 border-slate-200/90 text-slate-600 hover:text-red-600 hover:border-red-200 shadow-sm'
-            }`}
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
-      </header>
-
-      {/* SEGMENTED NAV */}
-      {!activeBooking && (
-        <div className="shrink-0 px-4 pt-3 pb-2 max-w-lg w-full mx-auto">
-          <div
-            className={`grid grid-cols-4 p-1 rounded-full border backdrop-blur-xl ${
-              isDarkGlass ? 'bg-white/[0.06] border-white/15' : 'bg-slate-200/70 border-white'
-            }`}
-          >
-            {(
-              [
-                { id: 'matches', label: 'Discover' },
-                { id: 'needs', label: 'DFW Needs' },
-                { id: 'studios', label: 'Studios' },
-                { id: 'bookings', label: `Rooms (${bookings.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`py-1.5 rounded-full text-[11px] font-extrabold transition truncate px-1 ${
-                  activeTab === t.id
-                    ? 'bg-[#ff4d00] text-white shadow'
-                    : isDarkGlass
-                    ? 'text-white/70 hover:text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* MAIN CONTENT */}
-      <main className="flex-1 overflow-y-auto px-4 pt-2 pb-28 md:pb-10">
-        <div className="max-w-lg mx-auto space-y-4">
-          {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-2">
-              <Loader2 size={22} className="animate-spin text-[#ff4d00]" />
-              <p className={`text-xs font-bold ${mutedText}`}>Loading network...</p>
-            </div>
-          ) : activeBooking ? (
-            /* ======================== EPISODE ROOM VIEW ======================== */
-            <div className={`rounded-[30px] border backdrop-blur-3xl overflow-hidden ${glassCard}`}>
-              <div className="relative px-5 pt-40 pb-4 flex flex-col justify-end overflow-hidden">
-                <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden"
-                  style={{
-                    maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 46%, rgba(0,0,0,0) 100%)',
-                    WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 46%, rgba(0,0,0,0) 100%)',
-                  }}
+        {/* SEGMENTED NAV */}
+        {!activeBooking && (
+          <div className="shrink-0 px-4 pt-3 pb-2 max-w-lg w-full mx-auto">
+            <div
+              className={`grid grid-cols-4 p-1 rounded-full border backdrop-blur-xl ${
+                isDarkGlass ? 'bg-white/[0.06] border-white/15' : 'bg-slate-200/70 border-white'
+              }`}
+            >
+              {(
+                [
+                  { id: 'matches', label: 'Discover' },
+                  { id: 'needs', label: 'DFW Needs' },
+                  { id: 'studios', label: 'Studios' },
+                  { id: 'bookings', label: `Rooms (${bookings.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`py-1.5 rounded-full text-[11px] font-extrabold transition truncate px-1 ${
+                    activeTab === t.id
+                      ? 'bg-[#ff4d00] text-white shadow'
+                      : isDarkGlass
+                      ? 'text-white/70 hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  {activeBooking.guest_photo_url ? (
-                    <img
-                      src={activeBooking.guest_photo_url}
-                      alt={activeBooking.guest_name}
-                      className="w-full h-full object-cover object-center"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/30 to-transparent text-4xl font-black text-[#ff4d00]">
-                      {getInitials(activeBooking.guest_name)}
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/30" />
-                </div>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-                <div className="absolute top-3.5 right-3.5 z-10 px-3 py-1 rounded-full bg-black/55 border border-[#ff4d00]/50 backdrop-blur-xl text-[10px] font-extrabold text-[#ff9a62] flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                  {activeBooking.status} • {activeBooking.date_label}
-                </div>
-
-                <div className="relative z-10">
-                  <h2 className="text-2xl font-black tracking-tight">{activeBooking.guest_name}</h2>
-                  <p className={`text-xs font-semibold ${mutedText}`}>
-                    {activeBooking.guest_headline} • {activeBooking.guest_city}
-                  </p>
-                  <p className="text-[11px] font-bold text-[#ff4d00] mt-1">
-                    {activeBooking.show_title} ({activeBooking.format})
-                  </p>
-                </div>
+        {/* MAIN CONTENT */}
+        <main className="flex-1 overflow-y-auto px-4 pt-2 pb-32 md:pb-10">
+          <div className="max-w-lg mx-auto space-y-4">
+            {isLoading ? (
+              <div className="py-20 flex flex-col items-center justify-center gap-2">
+                <Loader2 size={22} className="animate-spin text-[#ff4d00]" />
+                <p className={`text-xs font-bold ${mutedText}`}>Loading network...</p>
               </div>
-
-              <div className="px-5 pb-6 space-y-3.5">
-                {/* Auto-Populated Press Kit */}
-                <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
-                  <p className="text-xs font-black flex items-center gap-1.5">
-                    <FileCheck2 size={14} className="text-[#ff4d00]" /> Guest Press Kit
-                  </p>
-                  <div className="space-y-1.5 text-xs">
-                    {activeBooking.guest_bio && (
-                      <p className="flex items-start gap-2">
-                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                        <span className="opacity-90">{activeBooking.guest_bio}</span>
-                      </p>
+            ) : activeBooking ? (
+              /* ======================== EPISODE ROOM VIEW ======================== */
+              <div className={`rounded-[30px] border backdrop-blur-3xl overflow-hidden ${glassCard}`}>
+                <div className="relative px-5 pt-40 pb-4 flex flex-col justify-end overflow-hidden">
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden"
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 46%, rgba(0,0,0,0) 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 46%, rgba(0,0,0,0) 100%)',
+                    }}
+                  >
+                    {activeBooking.guest_photo_url ? (
+                      <img
+                        src={activeBooking.guest_photo_url}
+                        alt={activeBooking.guest_name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/30 to-transparent text-4xl font-black text-[#ff4d00]">
+                        {getInitials(activeBooking.guest_name)}
+                      </div>
                     )}
-                    {(activeBooking.guest_talking_points || []).length > 0 && (
-                      <div className="flex items-start gap-2">
-                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                        <div className="flex flex-wrap gap-1">
-                          {activeBooking.guest_talking_points.map((tp, idx) => (
-                            <span
-                              key={idx}
-                              className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold"
-                            >
-                              {tp}
-                            </span>
-                          ))}
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/30" />
+                  </div>
+
+                  <div className="absolute top-3.5 right-3.5 z-10 px-3 py-1 rounded-full bg-black/55 border border-[#ff4d00]/50 backdrop-blur-xl text-[10px] font-extrabold text-[#ff9a62] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                    {activeBooking.status} • {activeBooking.date_label}
+                  </div>
+
+                  <div className="relative z-10">
+                    <h2 className="text-2xl font-black tracking-tight">{activeBooking.guest_name}</h2>
+                    <p className={`text-xs font-semibold ${mutedText}`}>
+                      {activeBooking.guest_headline} • {activeBooking.guest_city}
+                    </p>
+                    <p className="text-[11px] font-bold text-[#ff4d00] mt-1">
+                      {activeBooking.show_title} ({activeBooking.format})
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-5 pb-6 space-y-3.5">
+                  {/* Auto-Populated Press Kit */}
+                  <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
+                    <p className="text-xs font-black flex items-center gap-1.5">
+                      <FileCheck2 size={14} className="text-[#ff4d00]" /> Guest Press Kit
+                    </p>
+                    <div className="space-y-1.5 text-xs">
+                      {activeBooking.guest_bio && (
+                        <p className="flex items-start gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                          <span className="opacity-90">{activeBooking.guest_bio}</span>
+                        </p>
+                      )}
+                      {(activeBooking.guest_talking_points || []).length > 0 && (
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                          <div className="flex flex-wrap gap-1">
+                            {activeBooking.guest_talking_points.map((tp, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold"
+                              >
+                                {tp}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Digital Media Release Form */}
+                  <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck size={15} className="text-[#ff4d00]" />
+                        <div>
+                          <p className="text-xs font-black">Media Release Form</p>
+                          <p className={`text-[10px] ${mutedText}`}>
+                            {activeBooking.release_signed
+                              ? `Signed ${activeBooking.release_signed_at}`
+                              : 'Audio & video broadcast permission'}
+                          </p>
                         </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Digital Media Release Form */}
-                <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck size={15} className="text-[#ff4d00]" />
-                      <div>
-                        <p className="text-xs font-black">Media Release Form</p>
-                        <p className={`text-[10px] ${mutedText}`}>
-                          {activeBooking.release_signed
-                            ? `Signed ${activeBooking.release_signed_at}`
-                            : 'Audio & video broadcast permission'}
-                        </p>
-                      </div>
+                      {activeBooking.release_signed ? (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-[10px] font-black">
+                          ✓ Signed Digitally
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSignatureModal(true);
+                            setTimeout(clearSignature, 50);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-[10px] font-black shadow"
+                        >
+                          <PenTool size={11} /> Sign Now
+                        </button>
+                      )}
                     </div>
-                    {activeBooking.release_signed ? (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-[10px] font-black">
-                        ✓ Signed Digitally
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowSignatureModal(true);
-                          setTimeout(clearSignature, 50);
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-[10px] font-black shadow"
-                      >
-                        <PenTool size={11} /> Sign Now
-                      </button>
+                    {activeBooking.release_signature_data_url && (
+                      <div className="p-2 rounded-xl bg-black/25 border border-white/10 flex items-center justify-center">
+                        <img
+                          src={activeBooking.release_signature_data_url}
+                          alt="Digital signature"
+                          className="h-12 object-contain"
+                        />
+                      </div>
                     )}
                   </div>
-                  {activeBooking.release_signature_data_url && (
-                    <div className="p-2 rounded-xl bg-black/25 border border-white/10 flex items-center justify-center">
-                      <img
-                        src={activeBooking.release_signature_data_url}
-                        alt="Digital signature"
-                        className="h-12 object-contain"
-                      />
+
+                  {/* Prep Questions */}
+                  {(activeBooking.prep_questions || []).length > 0 && (
+                    <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
+                      <p className="text-xs font-black">Prep Questions</p>
+                      <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-90">
+                        {activeBooking.prep_questions.map((q, idx) => (
+                          <li key={idx}>{q}</li>
+                        ))}
+                      </ol>
                     </div>
                   )}
-                </div>
 
-                {/* Prep Questions */}
-                {(activeBooking.prep_questions || []).length > 0 && (
-                  <div className={`p-3.5 rounded-2xl border space-y-2 ${glassSub}`}>
-                    <p className="text-xs font-black">Prep Questions</p>
-                    <ol className="list-decimal list-inside space-y-1.5 text-xs opacity-90">
-                      {activeBooking.prep_questions.map((q, idx) => (
-                        <li key={idx}>{q}</li>
-                      ))}
-                    </ol>
+                  {/* One-Click Reputation Kudos */}
+                  <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
+                    <div className="flex items-center gap-1.5">
+                      <Award size={14} className="text-[#ff4d00]" />
+                      <p className="text-xs font-black">Give Reputation Kudos</p>
+                    </div>
+                    <p className={`text-[10px] ${mutedText}`}>
+                      Tap to endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — displays as verified badges on their profile.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {KUDOS_BADGES.map((badge) => {
+                        const awarded = kudos.some(
+                          (k) =>
+                            k.booking_id === activeBooking.id &&
+                            k.from_user_id === userId &&
+                            k.badge === badge
+                        );
+                        return (
+                          <button
+                            key={badge}
+                            type="button"
+                            disabled={togglingKudoBadge === badge}
+                            onClick={() => handleToggleKudo(activeBooking, badge)}
+                            className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold transition flex items-center gap-1 ${
+                              awarded
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                                : glassPill
+                            }`}
+                          >
+                            {awarded && <CheckCircle2 size={11} />}
+                            {badge}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Post-Episode Promo / Clip Drop */}
+                  <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
+                    <p className="text-xs font-black flex items-center gap-1.5">
+                      <Link2 size={14} className="text-[#ff4d00]" /> Episode Links &amp; Promo Clips
+                    </p>
+                    {(activeBooking.clip_links || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        {activeBooking.clip_links.map((cl, i) => (
+                          <a
+                            key={i}
+                            href={cl.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#ff9a62] truncate"
+                          >
+                            {cl.label} → {cl.url}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    <form onSubmit={handleAddClipLink} className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={clipLabel}
+                          onChange={(e) => setClipLabel(e.target.value)}
+                          placeholder="Label (e.g. Reel #1)"
+                          className={inputClass}
+                        />
+                        <input
+                          type="url"
+                          value={clipUrl}
+                          onChange={(e) => setClipUrl(e.target.value)}
+                          placeholder="https://..."
+                          className={inputClass}
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!clipUrl.trim()}
+                        className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-40 shadow-lg"
+                      >
+                        <Send size={13} /> Drop Episode Clips &amp; Links
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* ONBOARDING CARD IF USER HASN'T CREATED THEIR MEDIA KIT YET */}
+                {!myProfile && (
+                  <div className={`p-5 rounded-[28px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
+                    <div className="w-11 h-11 rounded-2xl bg-[#ff4d00]/20 text-[#ff4d00] flex items-center justify-center mx-auto">
+                      <Mic size={20} />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-black">Create Your Media Kit</h2>
+                      <p className={`text-xs mt-1 ${mutedText}`}>
+                        Set up your Host, Guest, or Creative profile so DFW podcasters can swipe right and connect with you.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowProfileModal(true)}
+                      className="px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                    >
+                      Build My Media Kit
+                    </button>
                   </div>
                 )}
 
-                {/* One-Click Reputation Kudos */}
-                <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
-                  <div className="flex items-center gap-1.5">
-                    <Award size={14} className="text-[#ff4d00]" />
-                    <p className="text-xs font-black">Give Reputation Kudos</p>
-                  </div>
-                  <p className={`text-[10px] ${mutedText}`}>
-                    Tap to endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — displays as verified badges on their profile.
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {KUDOS_BADGES.map((badge) => {
-                      const awarded = kudos.some(
-                        (k) =>
-                          k.booking_id === activeBooking.id &&
-                          k.from_user_id === userId &&
-                          k.badge === badge
-                      );
-                      return (
-                        <button
-                          key={badge}
-                          type="button"
-                          disabled={togglingKudoBadge === badge}
-                          onClick={() => handleToggleKudo(activeBooking, badge)}
-                          className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold transition flex items-center gap-1 ${
-                            awarded
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                              : glassPill
+                {/* ======================== TAB 1: DISCOVER (SWIPE DECK + CONNECTIONS) ======================== */}
+                {activeTab === 'matches' && (
+                  <div className="space-y-3.5">
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <Search size={14} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${subtleText}`} />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search hosts, guests, topics, cities..."
+                          className={`w-full rounded-full pl-9 pr-4 py-2.5 text-xs font-semibold border focus:outline-none focus:border-[#ff4d00] ${
+                            isDarkGlass
+                              ? 'bg-white/[0.07] border-white/15 text-white placeholder:text-white/40'
+                              : 'bg-white/80 border-slate-200 text-slate-900 placeholder:text-slate-400'
                           }`}
-                        >
-                          {awarded && <CheckCircle2 size={11} />}
-                          {badge}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                        />
+                      </div>
 
-                {/* Post-Episode Promo / Clip Drop */}
-                <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
-                  <p className="text-xs font-black flex items-center gap-1.5">
-                    <Link2 size={14} className="text-[#ff4d00]" /> Episode Links &amp; Promo Clips
-                  </p>
-                  {(activeBooking.clip_links || []).length > 0 && (
-                    <div className="space-y-1.5">
-                      {activeBooking.clip_links.map((cl, i) => (
-                        <a
-                          key={i}
-                          href={cl.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#ff9a62] truncate"
-                        >
-                          {cl.label} → {cl.url}
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                  <form onSubmit={handleAddClipLink} className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={clipLabel}
-                        onChange={(e) => setClipLabel(e.target.value)}
-                        placeholder="Label (e.g. Reel #1)"
-                        className={inputClass}
-                      />
-                      <input
-                        type="url"
-                        value={clipUrl}
-                        onChange={(e) => setClipUrl(e.target.value)}
-                        placeholder="https://..."
-                        className={inputClass}
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!clipUrl.trim()}
-                      className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-40 shadow-lg"
-                    >
-                      <Send size={13} /> Drop Episode Clips &amp; Links
-                    </button>
-                  </form>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* ONBOARDING CARD IF USER HASN'T CREATED THEIR MEDIA KIT YET */}
-              {!myProfile && (
-                <div className={`p-5 rounded-[28px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
-                  <div className="w-11 h-11 rounded-2xl bg-[#ff4d00]/20 text-[#ff4d00] flex items-center justify-center mx-auto">
-                    <Mic size={20} />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-black">Create Your Media Kit</h2>
-                    <p className={`text-xs mt-1 ${mutedText}`}>
-                      Set up your Host, Guest, or Creative profile so DFW podcasters can swipe right and connect with you.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowProfileModal(true)}
-                    className="px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
-                  >
-                    Build My Media Kit
-                  </button>
-                </div>
-              )}
+                      {/* Network + Role Filter Pills */}
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                        {(
+                          [
+                            { id: 'all', label: `Swipe Deck (${swipeDeck.length})` },
+                            { id: 'following', label: 'Following' },
+                            { id: 'connected', label: 'Connected' },
+                          ] as const
+                        ).map((nf) => (
+                          <button
+                            key={nf.id}
+                            type="button"
+                            onClick={() => setNetworkFilter(nf.id)}
+                            className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
+                              networkFilter === nf.id
+                                ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
+                                : glassPill
+                            }`}
+                          >
+                            {nf.label}
+                          </button>
+                        ))}
 
-              {/* ======================== TAB 1: DISCOVER (SWIPE DECK + CONNECTIONS) ======================== */}
-              {activeTab === 'matches' && (
-                <div className="space-y-3.5">
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <Search size={14} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${subtleText}`} />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search hosts, guests, topics, cities..."
-                        className={`w-full rounded-full pl-9 pr-4 py-2.5 text-xs font-semibold border focus:outline-none focus:border-[#ff4d00] ${
-                          isDarkGlass
-                            ? 'bg-white/[0.07] border-white/15 text-white placeholder:text-white/40'
-                            : 'bg-white/80 border-slate-200 text-slate-900 placeholder:text-slate-400'
-                        }`}
-                      />
-                    </div>
-
-                    {/* Network + Role Filter Pills */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                      {(
-                        [
-                          { id: 'all', label: `Swipe Deck (${swipeDeck.length})` },
-                          { id: 'following', label: 'Following' },
-                          { id: 'connected', label: 'Connected' },
-                        ] as const
-                      ).map((nf) => (
                         <button
-                          key={nf.id}
                           type="button"
-                          onClick={() => setNetworkFilter(nf.id)}
+                          onClick={() => setDfwOnly((v) => !v)}
                           className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                            networkFilter === nf.id
-                              ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
+                            dfwOnly
+                              ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]'
                               : glassPill
                           }`}
                         >
-                          {nf.label}
+                          <MapPin size={10} className="inline mr-1" />
+                          In-Person DFW
                         </button>
-                      ))}
 
-                      <button
-                        type="button"
-                        onClick={() => setDfwOnly((v) => !v)}
-                        className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                          dfwOnly
-                            ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]'
-                            : glassPill
-                        }`}
-                      >
-                        <MapPin size={10} className="inline mr-1" />
-                        In-Person DFW
-                      </button>
-
-                      {(['All', 'Host', 'Guest', 'Creative'] as const).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => setRoleFilter(r)}
-                          className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
-                            roleFilter === r
-                              ? 'bg-white text-slate-900 border-white'
-                              : glassPill
-                          }`}
-                        >
-                          {r}
-                        </button>
-                      ))}
+                        {(['All', 'Host', 'Guest', 'Creative'] as const).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => setRoleFilter(r)}
+                            className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
+                              roleFilter === r
+                                ? 'bg-white text-slate-900 border-white'
+                                : glassPill
+                            }`}
+                          >
+                            {r}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* SWIPE DECK VIEW (When networkFilter === 'all') */}
-                  {networkFilter === 'all' ? (
-                    currentSwipeCard ? (
-                      <div className="space-y-4">
-                        <p className={`text-center text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
-                          Swipe Right to Connect • Swipe Left to Pass ({swipeDeck.length} left)
-                        </p>
+                    {/* SWIPE DECK VIEW (When networkFilter === 'all') */}
+                    {networkFilter === 'all' ? (
+                      currentSwipeCard ? (
+                        <div className="space-y-4">
+                          <p className={`text-center text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
+                            Swipe Right to Connect • Swipe Left to Pass ({swipeDeck.length} left)
+                          </p>
 
-                        <div className="relative select-none">
-                          {/* Next Card Preview Underneath */}
-                          {nextSwipeCard && (
-                            <div
-                              className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
-                            />
-                          )}
-
-                          {/* Active Draggable Card */}
-                          {(() => {
-                            const { profile, score } = currentSwipeCard;
-                            const followsMe = isFollowedBy(profile.user_id);
-                            const followerCount = getFollowerCount(profile.user_id);
-                            const earnedKudos = getProfileKudos(profile.user_id);
-                            const socialPills = getSocialPills(profile.social_links);
-
-                            return (
+                          <div className="relative select-none">
+                            {/* Next Card Preview Underneath */}
+                            {nextSwipeCard && (
                               <div
-                                onPointerDown={handlePointerDown}
-                                onPointerMove={handlePointerMove}
-                                onPointerUp={handlePointerUp}
-                                onPointerCancel={handlePointerUp}
-                                style={{
-                                  transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.045}deg)`,
-                                  transition: isDragging
-                                    ? 'none'
-                                    : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-                                }}
-                                className={`relative z-10 rounded-[28px] border backdrop-blur-3xl overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing ${glassCard}`}
-                              >
-                                {/* CONNECT / PASS SWIPE STAMPS */}
-                                {connectOpacity > 0 && (
-                                  <div
-                                    style={{ opacity: connectOpacity }}
-                                    className="pointer-events-none absolute top-8 left-5 z-30 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
-                                  >
-                                    CONNECT
-                                  </div>
-                                )}
-                                {passOpacity > 0 && (
-                                  <div
-                                    style={{ opacity: passOpacity }}
-                                    className="pointer-events-none absolute top-8 right-5 z-30 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
-                                  >
-                                    PASS
-                                  </div>
-                                )}
+                                className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
+                              />
+                            )}
 
-                                <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
-                                  <div
-                                    className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
-                                    style={{
-                                      maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
-                                      WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
-                                    }}
-                                  >
-                                    {profile.photo_url ? (
-                                      <img
-                                        src={profile.photo_url}
-                                        alt={profile.name}
-                                        draggable={false}
-                                        className="w-full h-full object-cover object-center"
-                                      />
-                                    ) : (
-                                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
-                                        {getInitials(profile.name)}
+                            {/* Active Draggable Card */}
+                            {(() => {
+                              const { profile, score } = currentSwipeCard;
+                              const followsMe = isFollowedBy(profile.user_id);
+                              const followerCount = getFollowerCount(profile.user_id);
+                              const earnedKudos = getProfileKudos(profile.user_id);
+                              const socialPills = getSocialPills(profile.social_links);
+
+                              return (
+                                <div
+                                  onPointerDown={handlePointerDown}
+                                  onPointerMove={handlePointerMove}
+                                  onPointerUp={handlePointerUp}
+                                  onPointerCancel={handlePointerUp}
+                                  style={{
+                                    transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.045}deg)`,
+                                    transition: isDragging
+                                      ? 'none'
+                                      : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                  }}
+                                  className={`relative z-10 rounded-[28px] border backdrop-blur-3xl overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing ${glassCard}`}
+                                >
+                                  {/* CONNECT / PASS SWIPE STAMPS */}
+                                  {connectOpacity > 0 && (
+                                    <div
+                                      style={{ opacity: connectOpacity }}
+                                      className="pointer-events-none absolute top-8 left-5 z-30 px-4 py-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 backdrop-blur-md text-emerald-300 font-black text-lg tracking-widest uppercase -rotate-12"
+                                    >
+                                      CONNECT
+                                    </div>
+                                  )}
+                                  {passOpacity > 0 && (
+                                    <div
+                                      style={{ opacity: passOpacity }}
+                                      className="pointer-events-none absolute top-8 right-5 z-30 px-4 py-1.5 rounded-xl border-2 border-rose-400 bg-rose-500/20 backdrop-blur-md text-rose-300 font-black text-lg tracking-widest uppercase rotate-12"
+                                    >
+                                      PASS
+                                    </div>
+                                  )}
+
+                                  <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
+                                    <div
+                                      className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
+                                      style={{
+                                        maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)',
+                                      }}
+                                    >
+                                      {profile.photo_url ? (
+                                        <img
+                                          src={profile.photo_url}
+                                          alt={profile.name}
+                                          draggable={false}
+                                          className="w-full h-full object-cover object-center"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-5xl font-black text-[#ff4d00]">
+                                          {getInitials(profile.name)}
+                                        </div>
+                                      )}
+                                      <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                                    </div>
+
+                                    <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                                          {score}% Match
+                                        </span>
+                                        {followsMe && (
+                                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                                            Follows You
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
+                                        <Users size={10} /> {followerCount}
+                                      </span>
+                                    </div>
+
+                                    <div className="relative z-10">
+                                      <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
+                                        {profile.name}
+                                      </h3>
+                                      <p className={`text-xs font-semibold ${mutedText}`}>
+                                        {profile.headline || profile.role} • {profile.city}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="px-4 pb-5 space-y-3">
+                                    {profile.testimony_hook && (
+                                      <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
+                                        <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                                        {profile.testimony_hook}
+                                      </p>
+                                    )}
+
+                                    {profile.bio && (
+                                      <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
+                                        {profile.bio}
+                                      </p>
+                                    )}
+
+                                    {/* Podcast & Social Platform Links */}
+                                    {socialPills.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {socialPills.map((sp) => (
+                                          <a
+                                            key={sp.key}
+                                            href={sp.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                                          >
+                                            {sp.key === 'podcast' ? (
+                                              <Radio size={10} className="text-[#ff4d00]" />
+                                            ) : sp.key === 'website' ? (
+                                              <Globe size={10} className="text-[#ff4d00]" />
+                                            ) : (
+                                              <ExternalLink size={10} className="text-[#ff4d00]" />
+                                            )}
+                                            {sp.label}
+                                          </a>
+                                        ))}
                                       </div>
                                     )}
-                                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
-                                  </div>
 
-                                  <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                                        {score}% Match
-                                      </span>
-                                      {followsMe && (
-                                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
-                                          Follows You
+                                    {/* Earned Reputation Badges */}
+                                    {earnedKudos.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {earnedKudos.map(([badge, count]) => (
+                                          <span
+                                            key={badge}
+                                            className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
+                                          >
+                                            <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {(profile.lanes || []).slice(0, 3).map((lane) => (
+                                        <span
+                                          key={lane}
+                                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                        >
+                                          {lane}
+                                        </span>
+                                      ))}
+                                      {profile.vibes?.[0] && (
+                                        <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                          {profile.vibes[0]}
                                         </span>
                                       )}
                                     </div>
-                                    <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
-                                      <Users size={10} /> {followerCount}
-                                    </span>
-                                  </div>
 
-                                  <div className="relative z-10">
-                                    <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
-                                      {profile.name}
-                                    </h3>
-                                    <p className={`text-xs font-semibold ${mutedText}`}>
-                                      {profile.headline || profile.role} • {profile.city}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <div className="px-4 pb-5 space-y-3">
-                                  {profile.testimony_hook && (
-                                    <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
-                                      <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                                      {profile.testimony_hook}
-                                    </p>
-                                  )}
-
-                                  {profile.bio && (
-                                    <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
-                                      {profile.bio}
-                                    </p>
-                                  )}
-
-                                  {/* Podcast & Social Platform Links */}
-                                  {socialPills.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {socialPills.map((sp) => (
-                                        <a
-                                          key={sp.key}
-                                          href={sp.url}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
-                                        >
-                                          {sp.key === 'podcast' ? (
-                                            <Radio size={10} className="text-[#ff4d00]" />
-                                          ) : sp.key === 'website' ? (
-                                            <Globe size={10} className="text-[#ff4d00]" />
-                                          ) : (
-                                            <ExternalLink size={10} className="text-[#ff4d00]" />
-                                          )}
-                                          {sp.label}
-                                        </a>
-                                      ))}
-                                    </div>
-                                  )}
-
-                                  {/* Earned Reputation Badges */}
-                                  {earnedKudos.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {earnedKudos.map(([badge, count]) => (
-                                        <span
-                                          key={badge}
-                                          className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
-                                        >
-                                          <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  )}
-
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {(profile.lanes || []).slice(0, 3).map((lane) => (
-                                      <span
-                                        key={lane}
-                                        className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                    {profile.mic_check_url && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                                        className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
                                       >
-                                        {lane}
-                                      </span>
-                                    ))}
-                                    {profile.vibes?.[0] && (
-                                      <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                                        {profile.vibes[0]}
-                                      </span>
+                                        <div className="flex items-center gap-2.5">
+                                          <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                                            {playingMicId === profile.user_id ? (
+                                              <Pause size={12} />
+                                            ) : (
+                                              <Play size={12} className="ml-0.5" />
+                                            )}
+                                          </span>
+                                          <span className="text-xs font-bold">
+                                            {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
+                                          </span>
+                                        </div>
+                                      </button>
                                     )}
                                   </div>
-
-                                  {profile.mic_check_url && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                      className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
-                                    >
-                                      <div className="flex items-center gap-2.5">
-                                        <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                                          {playingMicId === profile.user_id ? (
-                                            <Pause size={12} />
-                                          ) : (
-                                            <Play size={12} className="ml-0.5" />
-                                          )}
-                                        </span>
-                                        <span className="text-xs font-bold">
-                                          {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
-                                        </span>
-                                      </div>
-                                    </button>
-                                  )}
                                 </div>
-                              </div>
-                            );
-                          })()}
+                              );
+                            })()}
+                          </div>
+
+                          {/* SWIPE ACTION BUTTONS */}
+                          <div className="flex items-center justify-center gap-4 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => triggerSwipeAction('left', currentSwipeCard.profile)}
+                              title="Pass"
+                              className={`w-14 h-14 rounded-full border flex items-center justify-center text-rose-400 hover:bg-rose-500/15 hover:border-rose-400/50 transition active:scale-90 ${glassCard}`}
+                            >
+                              <X size={24} />
+                            </button>
+
+                            {passedIds.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleUndoPass}
+                                title="Undo Pass"
+                                className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
+                              >
+                                <RotateCcw size={15} />
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => triggerSwipeAction('right', currentSwipeCard.profile)}
+                              title="Connect"
+                              className="w-14 h-14 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white flex items-center justify-center shadow-xl shadow-[#ff4d00]/30 transition active:scale-90"
+                            >
+                              <UserPlus size={22} />
+                            </button>
+                          </div>
                         </div>
-
-                        {/* SWIPE ACTION BUTTONS */}
-                        <div className="flex items-center justify-center gap-4 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => triggerSwipeAction('left', currentSwipeCard.profile)}
-                            title="Pass"
-                            className={`w-14 h-14 rounded-full border flex items-center justify-center text-rose-400 hover:bg-rose-500/15 hover:border-rose-400/50 transition active:scale-90 ${glassCard}`}
-                          >
-                            <X size={24} />
-                          </button>
-
+                      ) : (
+                        <div className={`p-8 rounded-[28px] border text-center space-y-3 ${glassCard}`}>
+                          <div className="w-12 h-12 rounded-2xl bg-[#ff4d00]/15 text-[#ff4d00] flex items-center justify-center mx-auto">
+                            <CheckCircle2 size={24} />
+                          </div>
+                          <p className="text-base font-black">You’ve seen everyone!</p>
+                          <p className={`text-xs ${mutedText}`}>
+                            {passedIds.length > 0
+                              ? `You’ve cycled through all available profiles (${passedIds.length} passed). Want to take another look?`
+                              : 'Check your Connected tab to book episodes or coffee chats, or check back as new DFW creators join.'}
+                          </p>
                           {passedIds.length > 0 && (
                             <button
                               type="button"
-                              onClick={handleUndoPass}
-                              title="Undo Pass"
-                              className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
+                              onClick={handleResetDeck}
+                              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
                             >
-                              <RotateCcw size={15} />
+                              <RotateCcw size={13} /> Review Passed Profiles
                             </button>
                           )}
-
-                          <button
-                            type="button"
-                            onClick={() => triggerSwipeAction('right', currentSwipeCard.profile)}
-                            title="Connect"
-                            className="w-14 h-14 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white flex items-center justify-center shadow-xl shadow-[#ff4d00]/30 transition active:scale-90"
-                          >
-                            <UserPlus size={22} />
-                          </button>
                         </div>
+                      )
+                    ) : /* FOLLOWING / CONNECTED LIST VIEW */ matchedProfiles.length === 0 ? (
+                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-black">
+                          {networkFilter === 'following'
+                            ? 'You are not following anyone yet'
+                            : 'No mutual connections yet'}
+                        </p>
+                        <p className={`text-xs ${mutedText}`}>
+                          Switch back to the Swipe Deck and swipe right on creators you want to connect with.
+                        </p>
                       </div>
                     ) : (
-                      <div className={`p-8 rounded-[28px] border text-center space-y-3 ${glassCard}`}>
-                        <div className="w-12 h-12 rounded-2xl bg-[#ff4d00]/15 text-[#ff4d00] flex items-center justify-center mx-auto">
-                          <CheckCircle2 size={24} />
-                        </div>
-                        <p className="text-base font-black">You’ve seen everyone!</p>
-                        <p className={`text-xs ${mutedText}`}>
-                          {passedIds.length > 0
-                            ? `You’ve cycled through all available profiles (${passedIds.length} passed). Want to take another look?`
-                            : 'Check your Connected tab to book episodes or coffee chats, or check back as new DFW creators join.'}
-                        </p>
-                        {passedIds.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleResetDeck}
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
+                      matchedProfiles.map(({ profile, score }) => {
+                        const following = isFollowing(profile.user_id);
+                        const followsMe = isFollowedBy(profile.user_id);
+                        const mutual = following && followsMe;
+                        const earnedKudos = getProfileKudos(profile.user_id);
+                        const socialPills = getSocialPills(profile.social_links);
+
+                        return (
+                          <div
+                            key={profile.user_id}
+                            className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-3 ${glassCard}`}
                           >
-                            <RotateCcw size={13} /> Review Passed Profiles
-                          </button>
-                        )}
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
+                                {profile.photo_url ? (
+                                  <img
+                                    src={profile.photo_url}
+                                    alt={profile.name}
+                                    className="w-full h-full object-cover object-center"
+                                  />
+                                ) : (
+                                  getInitials(profile.name)
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <h3 className="text-sm font-black truncate">{profile.name}</h3>
+                                  {mutual && (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase shrink-0">
+                                      Connected
+                                    </span>
+                                  )}
+                                </div>
+                                <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
+                                  {profile.headline || profile.role} • {profile.city}
+                                </p>
+                                <p className="text-[10px] font-bold text-[#ff4d00]">{score}% Match</p>
+                              </div>
+                            </div>
+
+                            {socialPills.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {socialPills.map((sp) => (
+                                  <a
+                                    key={sp.key}
+                                    href={sp.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 transition ${glassPill}`}
+                                  >
+                                    {sp.key === 'podcast' ? (
+                                      <Radio size={10} className="text-[#ff4d00]" />
+                                    ) : sp.key === 'website' ? (
+                                      <Globe size={10} className="text-[#ff4d00]" />
+                                    ) : (
+                                      <ExternalLink size={10} className="text-[#ff4d00]" />
+                                    )}
+                                    {sp.label}
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+
+                            {earnedKudos.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {earnedKudos.map(([badge, count]) => (
+                                  <span
+                                    key={badge}
+                                    className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold inline-flex items-center gap-1"
+                                  >
+                                    <Award size={9} /> {badge} {count > 1 ? `×${count}` : ''}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={togglingFollowId === profile.user_id}
+                                onClick={() => handleToggleFollow(profile)}
+                                className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition ${glassSub}`}
+                              >
+                                <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
+                              </button>
+
+                              {mutual ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setBookingTarget(profile)}
+                                  className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
+                                >
+                                  <Calendar size={13} /> Book / Coffee
+                                </button>
+                              ) : (
+                                <div
+                                  title="Booking unlocks once they swipe right back"
+                                  className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 opacity-60 ${glassSub}`}
+                                >
+                                  <Lock size={11} /> Awaiting Mutual
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+
+                {/* ======================== TAB 2: DFW NEEDS ======================== */}
+                {activeTab === 'needs' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-sm font-black">DFW Needs</h2>
+                        <p className={`text-[11px] ${mutedText}`}>
+                          Last-minute guest fills, editors &amp; cross-promo swaps
+                        </p>
                       </div>
-                    )
-                  ) : /* FOLLOWING / CONNECTED LIST VIEW */ matchedProfiles.length === 0 ? (
-                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                      <p className="text-sm font-black">
-                        {networkFilter === 'following'
-                          ? 'You are not following anyone yet'
-                          : 'No mutual connections yet'}
-                      </p>
-                      <p className={`text-xs ${mutedText}`}>
-                        Switch back to the Swipe Deck and swipe right on creators you want to connect with.
+                      <button
+                        type="button"
+                        onClick={() => setShowNeedModal(true)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
+                      >
+                        <Plus size={13} /> Post Need
+                      </button>
+                    </div>
+
+                    {needs.length === 0 ? (
+                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-black">No active DFW needs yet</p>
+                        <p className={`text-xs ${mutedText}`}>
+                          Need a guest this week, looking for a show to be on, or want to swap promos? Tap "Post Need" above.
+                        </p>
+                      </div>
+                    ) : (
+                      needs.map((n) => (
+                        <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black uppercase">
+                              {n.tag}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[10px] font-semibold ${mutedText}`}>
+                                {n.city} • {formatShortDate(n.created_at)}
+                              </span>
+                              {n.user_id === userId && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteNeed(n.id)}
+                                  className="text-white/40 hover:text-red-400"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <h3 className="text-sm font-black leading-snug">{n.title}</h3>
+                          {n.details && <p className={`text-xs leading-relaxed ${mutedText}`}>{n.details}</p>}
+                          <div className="pt-1 flex items-center justify-between">
+                            <span className={`text-[11px] font-bold flex items-center gap-1 ${mutedText}`}>
+                              <Clock size={11} className="text-[#ff4d00]" /> {n.timeframe || 'Flexible'} • {n.author_name}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* ======================== TAB 3: DFW STUDIOS ======================== */}
+                {activeTab === 'studios' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-sm font-black">DFW Studios &amp; Media Rooms</h2>
+                        <p className={`text-[11px] ${mutedText}`}>
+                          Local spaces for in-person audio &amp; video recordings
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowStudioModal(true)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
+                      >
+                        <Plus size={13} /> List Space
+                      </button>
+                    </div>
+
+                    {studios.length === 0 ? (
+                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-black">No DFW studios listed yet</p>
+                        <p className={`text-xs ${mutedText}`}>
+                          Have a podcast studio or church media room in DFW? Tap "List Space" to add it to the directory.
+                        </p>
+                      </div>
+                    ) : (
+                      studios.map((st) => (
+                        <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d00]">
+                                {st.type}
+                              </span>
+                              <h3 className="text-base font-black">{st.name}</h3>
+                              <p className={`text-xs font-semibold flex items-center gap-1 ${mutedText}`}>
+                                <MapPin size={11} /> {st.city} • {st.availability}
+                              </p>
+                            </div>
+                            <span className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${glassSub}`}>
+                              {st.rate_label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] font-bold">
+                            <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
+                              <Mic size={11} className="inline mr-1 text-[#ff4d00]" /> {st.mics} Mics
+                            </span>
+                            <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
+                              <Camera size={11} className="inline mr-1 text-[#ff4d00]" /> {st.video_cameras} Cameras
+                            </span>
+                          </div>
+                          {st.contact_info && (
+                            <p className={`text-xs font-semibold ${mutedText}`}>
+                              Booking contact: <span className="text-[#ff4d00]">{st.contact_info}</span>
+                            </p>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* ======================== TAB 4: EPISODE ROOMS ======================== */}
+                {activeTab === 'bookings' && (
+                  <div className="space-y-3">
+                    <div>
+                      <h2 className="text-sm font-black">Your Episode Rooms</h2>
+                      <p className={`text-[11px] ${mutedText}`}>
+                        Tap any room for Press Kit, Prep Questions, Kudos &amp; Release Form
                       </p>
                     </div>
-                  ) : (
-                    matchedProfiles.map(({ profile, score }) => {
-                      const following = isFollowing(profile.user_id);
-                      const followsMe = isFollowedBy(profile.user_id);
-                      const mutual = following && followsMe;
-                      const earnedKudos = getProfileKudos(profile.user_id);
-                      const socialPills = getSocialPills(profile.social_links);
 
-                      return (
-                        <div
-                          key={profile.user_id}
-                          className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-3 ${glassCard}`}
+                    {bookings.length === 0 ? (
+                      <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
+                        <p className="text-sm font-black">No Episode Rooms yet</p>
+                        <p className={`text-xs ${mutedText}`}>
+                          Once you and a creator mutually connect, tap "Book / Coffee" in your Connected tab to open a room.
+                        </p>
+                      </div>
+                    ) : (
+                      bookings.map((bk) => (
+                        <button
+                          key={bk.id}
+                          type="button"
+                          onClick={() => setActiveBookingId(bk.id)}
+                          className={`w-full text-left p-4 rounded-[24px] border backdrop-blur-2xl flex items-center justify-between gap-3 transition active:scale-[0.98] ${glassCard}`}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
-                              {profile.photo_url ? (
+                              {bk.guest_photo_url ? (
                                 <img
-                                  src={profile.photo_url}
-                                  alt={profile.name}
+                                  src={bk.guest_photo_url}
+                                  alt={bk.guest_name}
                                   className="w-full h-full object-cover object-center"
                                 />
                               ) : (
-                                getInitials(profile.name)
+                                getInitials(bk.guest_name)
                               )}
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <h3 className="text-sm font-black truncate">{profile.name}</h3>
-                                {mutual && (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase shrink-0">
-                                    Connected
-                                  </span>
-                                )}
-                              </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-black truncate">{bk.guest_name}</p>
                               <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
-                                {profile.headline || profile.role} • {profile.city}
+                                {bk.show_title}
                               </p>
-                              <p className="text-[10px] font-bold text-[#ff4d00]">{score}% Match</p>
+                              <p className="text-[10px] font-bold text-[#ff4d00] mt-0.5">
+                                {bk.date_label} • {bk.format}
+                              </p>
                             </div>
                           </div>
-
-                          {socialPills.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {socialPills.map((sp) => (
-                                <a
-                                  key={sp.key}
-                                  href={sp.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 transition ${glassPill}`}
-                                >
-                                  {sp.key === 'podcast' ? (
-                                    <Radio size={10} className="text-[#ff4d00]" />
-                                  ) : sp.key === 'website' ? (
-                                    <Globe size={10} className="text-[#ff4d00]" />
-                                  ) : (
-                                    <ExternalLink size={10} className="text-[#ff4d00]" />
-                                  )}
-                                  {sp.label}
-                                </a>
-                              ))}
-                            </div>
-                          )}
-
-                          {earnedKudos.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {earnedKudos.map(([badge, count]) => (
-                                <span
-                                  key={badge}
-                                  className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold inline-flex items-center gap-1"
-                                >
-                                  <Award size={9} /> {badge} {count > 1 ? `×${count}` : ''}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={togglingFollowId === profile.user_id}
-                              onClick={() => handleToggleFollow(profile)}
-                              className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition ${glassSub}`}
-                            >
-                              <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
-                            </button>
-
-                            {mutual ? (
-                              <button
-                                type="button"
-                                onClick={() => setBookingTarget(profile)}
-                                className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
-                              >
-                                <Calendar size={13} /> Book / Coffee
-                              </button>
-                            ) : (
-                              <div
-                                title="Booking unlocks once they swipe right back"
-                                className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 opacity-60 ${glassSub}`}
-                              >
-                                <Lock size={11} /> Awaiting Mutual
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-
-              {/* ======================== TAB 2: DFW NEEDS ======================== */}
-              {activeTab === 'needs' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-black">DFW Needs</h2>
-                      <p className={`text-[11px] ${mutedText}`}>
-                        Last-minute guest fills, editors &amp; cross-promo swaps
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowNeedModal(true)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
-                    >
-                      <Plus size={13} /> Post Need
-                    </button>
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase shrink-0 ${
+                              bk.release_signed
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : 'bg-[#ff4d00]/20 text-[#ff4d00]'
+                            }`}
+                          >
+                            {bk.release_signed ? 'Release Signed' : 'Sign Release'}
+                          </span>
+                        </button>
+                      ))
+                    )}
                   </div>
-
-                  {needs.length === 0 ? (
-                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                      <p className="text-sm font-black">No active DFW needs yet</p>
-                      <p className={`text-xs ${mutedText}`}>
-                        Need a guest this week, looking for a show to be on, or want to swap promos? Tap "Post Need" above.
-                      </p>
-                    </div>
-                  ) : (
-                    needs.map((n) => (
-                      <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black uppercase">
-                            {n.tag}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[10px] font-semibold ${mutedText}`}>
-                              {n.city} • {formatShortDate(n.created_at)}
-                            </span>
-                            {n.user_id === userId && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteNeed(n.id)}
-                                className="text-white/40 hover:text-red-400"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <h3 className="text-sm font-black leading-snug">{n.title}</h3>
-                        {n.details && <p className={`text-xs leading-relaxed ${mutedText}`}>{n.details}</p>}
-                        <div className="pt-1 flex items-center justify-between">
-                          <span className={`text-[11px] font-bold flex items-center gap-1 ${mutedText}`}>
-                            <Clock size={11} className="text-[#ff4d00]" /> {n.timeframe || 'Flexible'} • {n.author_name}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {/* ======================== TAB 3: DFW STUDIOS ======================== */}
-              {activeTab === 'studios' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-black">DFW Studios &amp; Media Rooms</h2>
-                      <p className={`text-[11px] ${mutedText}`}>
-                        Local spaces for in-person audio &amp; video recordings
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowStudioModal(true)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ff4d00] text-white text-xs font-extrabold shadow"
-                    >
-                      <Plus size={13} /> List Space
-                    </button>
-                  </div>
-
-                  {studios.length === 0 ? (
-                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                      <p className="text-sm font-black">No DFW studios listed yet</p>
-                      <p className={`text-xs ${mutedText}`}>
-                        Have a podcast studio or church media room in DFW? Tap "List Space" to add it to the directory.
-                      </p>
-                    </div>
-                  ) : (
-                    studios.map((st) => (
-                      <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d00]">
-                              {st.type}
-                            </span>
-                            <h3 className="text-base font-black">{st.name}</h3>
-                            <p className={`text-xs font-semibold flex items-center gap-1 ${mutedText}`}>
-                              <MapPin size={11} /> {st.city} • {st.availability}
-                            </p>
-                          </div>
-                          <span className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${glassSub}`}>
-                            {st.rate_label}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] font-bold">
-                          <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                            <Mic size={11} className="inline mr-1 text-[#ff4d00]" /> {st.mics} Mics
-                          </span>
-                          <span className={`px-2.5 py-1 rounded-xl border ${glassSub}`}>
-                            <Camera size={11} className="inline mr-1 text-[#ff4d00]" /> {st.video_cameras} Cameras
-                          </span>
-                        </div>
-                        {st.contact_info && (
-                          <p className={`text-xs font-semibold ${mutedText}`}>
-                            Booking contact: <span className="text-[#ff4d00]">{st.contact_info}</span>
-                          </p>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {/* ======================== TAB 4: EPISODE ROOMS ======================== */}
-              {activeTab === 'bookings' && (
-                <div className="space-y-3">
-                  <div>
-                    <h2 className="text-sm font-black">Your Episode Rooms</h2>
-                    <p className={`text-[11px] ${mutedText}`}>
-                      Tap any room for Press Kit, Prep Questions, Kudos &amp; Release Form
-                    </p>
-                  </div>
-
-                  {bookings.length === 0 ? (
-                    <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                      <p className="text-sm font-black">No Episode Rooms yet</p>
-                      <p className={`text-xs ${mutedText}`}>
-                        Once you and a creator mutually connect, tap "Book / Coffee" in your Connected tab to open a room.
-                      </p>
-                    </div>
-                  ) : (
-                    bookings.map((bk) => (
-                      <button
-                        key={bk.id}
-                        type="button"
-                        onClick={() => setActiveBookingId(bk.id)}
-                        className={`w-full text-left p-4 rounded-[24px] border backdrop-blur-2xl flex items-center justify-between gap-3 transition active:scale-[0.98] ${glassCard}`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 ring-2 ring-[#ff4d00]/50 bg-black/20 flex items-center justify-center font-black">
-                            {bk.guest_photo_url ? (
-                              <img
-                                src={bk.guest_photo_url}
-                                alt={bk.guest_name}
-                                className="w-full h-full object-cover object-center"
-                              />
-                            ) : (
-                              getInitials(bk.guest_name)
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-black truncate">{bk.guest_name}</p>
-                            <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
-                              {bk.show_title}
-                            </p>
-                            <p className="text-[10px] font-bold text-[#ff4d00] mt-0.5">
-                              {bk.date_label} • {bk.format}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase shrink-0 ${
-                            bk.release_signed
-                              ? 'bg-emerald-500/20 text-emerald-400'
-                              : 'bg-[#ff4d00]/20 text-[#ff4d00]'
-                          }`}
-                        >
-                          {bk.release_signed ? 'Release Signed' : 'Sign Release'}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </main>
+                )}
+              </>
+            )}
+          </div>
+        </main>
+      </div>
 
       {/* ======================== MODAL: BOOK EPISODE OR COFFEE ======================== */}
       {bookingTarget && (
@@ -2779,6 +2781,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           </form>
         </div>
       )}
-    </div>
+    </>
   );
 }
