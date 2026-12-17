@@ -39,6 +39,8 @@ import {
   Globe,
   ExternalLink,
   Edit2,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -182,6 +184,8 @@ const KUDOS_BADGES = [
   'Published & Shared Clips',
 ];
 
+const WAVEFORM_BARS = [35, 65, 90, 50, 80, 45, 95, 60, 75, 40, 85, 55, 70, 45];
+
 function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
   if (!me) return 75;
   let score = 60;
@@ -265,6 +269,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [isEditingKit, setIsEditingKit] = useState(false);
 
   // Swipe Deck State
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
   const [passedIds, setPassedIds] = useState<string[]>(() => {
     try {
@@ -431,7 +436,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           setTalkingPointsText((mine.talking_points || []).join('\n'));
           setShowOnboardingWizard(false);
         } else {
-          // Pre-fill from main profiles table & launch quick-start onboarding popup
           const { data: baseProf } = await supabase
             .from('profiles')
             .select('first_name, last_name, display_name, avatar_url, bio, instagram_handle')
@@ -746,6 +750,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     if (exitDirection) return;
     audioPlayerRef.current?.pause();
     setPlayingMicId(null);
+    setExpandedCardId(null);
     setExitDirection(direction);
     setDragX(direction === 'right' ? 420 : -420);
 
@@ -765,11 +770,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const handleUndoPass = () => {
     if (passedIds.length === 0) return;
+    setExpandedCardId(null);
     setPassedIds((prev) => prev.slice(0, -1));
     showToast('Brought back previous profile');
   };
 
   const handleResetDeck = () => {
+    setExpandedCardId(null);
     setPassedIds([]);
     showToast('Deck reset — cycling through all profiles');
   };
@@ -1661,6 +1668,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               const followerCount = getFollowerCount(profile.user_id);
                               const earnedKudos = getProfileKudos(profile.user_id);
                               const socialPills = getSocialPills(profile.social_links);
+                              const isExpanded = expandedCardId === profile.user_id;
+                              const isPlayingThis = playingMicId === profile.user_id;
+                              const talkingPoints = profile.talking_points || [];
+                              const hasMoreDetails =
+                                (profile.bio && profile.bio.length > 110) ||
+                                talkingPoints.length > 2 ||
+                                socialPills.length > 0 ||
+                                earnedKudos.length > 0;
 
                               return (
                                 <div
@@ -1693,6 +1708,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     </div>
                                   )}
 
+                                  {/* HERO PHOTO + HEADER */}
                                   <div className="relative px-4 pt-44 pb-3 flex flex-col justify-end overflow-hidden">
                                     <div
                                       className="pointer-events-none absolute inset-x-0 top-0 h-52 overflow-hidden"
@@ -1733,17 +1749,85 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </span>
                                     </div>
 
-                                    <div className="relative z-10">
+                                    <div className="relative z-10 space-y-1">
                                       <h3 className="text-2xl font-black tracking-tight drop-shadow-sm">
                                         {profile.name}
                                       </h3>
                                       <p className={`text-xs font-semibold ${mutedText}`}>
                                         {profile.headline || profile.role} • {profile.city}
                                       </p>
+
+                                      {/* SHOW / BRAND NAME */}
+                                      {profile.show_name && (
+                                        <p className="text-[11px] font-extrabold text-[#ff4d00] flex items-center gap-1.5 pt-0.5">
+                                          <Radio size={11} /> {profile.show_name}
+                                        </p>
+                                      )}
+
+                                      {/* AT-A-GLANCE LOGISTICS PILLS */}
+                                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                        <span className="px-2 py-0.5 rounded-md bg-[#ff4d00]/20 border border-[#ff4d00]/30 text-[#ff4d00] text-[9px] font-black uppercase tracking-wider">
+                                          {profile.role}
+                                        </span>
+                                        {profile.in_person_dfw && (
+                                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                            <MapPin size={9} /> In-Person DFW
+                                          </span>
+                                        )}
+                                        {profile.ready_this_week && (
+                                          <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[9px] font-extrabold inline-flex items-center gap-1">
+                                            <Clock size={9} /> Ready This Week
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
 
-                                  <div className="px-4 pb-5 space-y-3">
+                                  <div className="px-4 pb-4 space-y-3">
+                                    {/* UPGRADED 30s MIC CHECK MINI-PLAYER WITH WAVEFORM */}
+                                    {profile.mic_check_url && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                                        className={`w-full px-3 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
+                                          isPlayingThis
+                                            ? 'bg-[#ff4d00]/15 border-[#ff4d00]/50'
+                                            : glassSub
+                                        }`}
+                                      >
+                                        <span className="w-8 h-8 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow shrink-0">
+                                          {isPlayingThis ? (
+                                            <Pause size={13} />
+                                          ) : (
+                                            <Play size={13} className="ml-0.5" />
+                                          )}
+                                        </span>
+                                        <div className="flex-1 min-w-0 text-left space-y-1">
+                                          <div className="flex items-center justify-between">
+                                            <span className="text-[11px] font-black">
+                                              {isPlayingThis ? 'Playing 30s Mic Check...' : '30s Mic Check Intro'}
+                                            </span>
+                                            <span className="text-[10px] font-bold text-[#ff4d00]">0:30</span>
+                                          </div>
+                                          <div className="flex items-end gap-1 h-4">
+                                            {WAVEFORM_BARS.map((height, idx) => (
+                                              <span
+                                                key={idx}
+                                                style={{ height: `${height}%` }}
+                                                className={`flex-1 rounded-full transition-all ${
+                                                  isPlayingThis
+                                                    ? 'bg-[#ff4d00] animate-pulse'
+                                                    : isDarkGlass
+                                                    ? 'bg-white/25'
+                                                    : 'bg-slate-400/50'
+                                                }`}
+                                              />
+                                            ))}
+                                          </div>
+                                        </div>
+                                      </button>
+                                    )}
+
                                     {profile.testimony_hook && (
                                       <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
                                         <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
@@ -1752,49 +1836,31 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     )}
 
                                     {profile.bio && (
-                                      <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
+                                      <p className={`text-xs leading-relaxed ${isExpanded ? '' : 'line-clamp-2'} ${mutedText}`}>
                                         {profile.bio}
                                       </p>
                                     )}
 
-                                    {socialPills.length > 0 && (
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {socialPills.map((sp) => (
-                                          <a
-                                            key={sp.key}
-                                            href={sp.url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
-                                          >
-                                            {sp.key === 'podcast' ? (
-                                              <Radio size={10} className="text-[#ff4d00]" />
-                                            ) : sp.key === 'website' ? (
-                                              <Globe size={10} className="text-[#ff4d00]" />
-                                            ) : (
-                                              <ExternalLink size={10} className="text-[#ff4d00]" />
-                                            )}
-                                            {sp.label}
-                                          </a>
-                                        ))}
+                                    {/* TOP TALKING POINTS PREVIEW (2 when collapsed, all when expanded) */}
+                                    {talkingPoints.length > 0 && (
+                                      <div className={`p-2.5 rounded-2xl border space-y-1 ${glassSub}`}>
+                                        <p className={`text-[9px] font-black uppercase tracking-wider ${subtleText}`}>
+                                          Episode Topics
+                                        </p>
+                                        <ul className="space-y-1 text-[11px] font-medium opacity-90">
+                                          {(isExpanded ? talkingPoints : talkingPoints.slice(0, 2)).map((tp, idx) => (
+                                            <li key={idx} className="flex items-start gap-1.5">
+                                              <span className="text-[#ff4d00] font-black">•</span>
+                                              <span>{tp}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
                                       </div>
                                     )}
 
-                                    {earnedKudos.length > 0 && (
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {earnedKudos.map(([badge, count]) => (
-                                          <span
-                                            key={badge}
-                                            className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
-                                          >
-                                            <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-
+                                    {/* LANES & VIBE */}
                                     <div className="flex flex-wrap gap-1.5">
-                                      {(profile.lanes || []).slice(0, 3).map((lane) => (
+                                      {(profile.lanes || []).slice(0, isExpanded ? 8 : 3).map((lane) => (
                                         <span
                                           key={lane}
                                           className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
@@ -1809,24 +1875,69 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       )}
                                     </div>
 
-                                    {profile.mic_check_url && (
+                                    {/* EXPANDED DETAILS: SOCIAL LINKS & REPUTATION BADGES */}
+                                    {isExpanded && (
+                                      <div className="space-y-2.5 pt-1 border-t border-white/10">
+                                        {socialPills.length > 0 && (
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {socialPills.map((sp) => (
+                                              <a
+                                                key={sp.key}
+                                                href={sp.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                                              >
+                                                {sp.key === 'podcast' ? (
+                                                  <Radio size={10} className="text-[#ff4d00]" />
+                                                ) : sp.key === 'website' ? (
+                                                  <Globe size={10} className="text-[#ff4d00]" />
+                                                ) : (
+                                                  <ExternalLink size={10} className="text-[#ff4d00]" />
+                                                )}
+                                                {sp.label}
+                                              </a>
+                                            ))}
+                                          </div>
+                                        )}
+
+                                        {earnedKudos.length > 0 && (
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {earnedKudos.map(([badge, count]) => (
+                                              <span
+                                                key={badge}
+                                                className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
+                                              >
+                                                <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* MORE INFO / LESS INFO TOGGLE */}
+                                    {hasMoreDetails && (
                                       <button
                                         type="button"
-                                        onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                        className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                                        onClick={() =>
+                                          setExpandedCardId(isExpanded ? null : profile.user_id)
+                                        }
+                                        className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1 transition ${
+                                          isDarkGlass
+                                            ? 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80'
+                                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                        }`}
                                       >
-                                        <div className="flex items-center gap-2.5">
-                                          <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                                            {playingMicId === profile.user_id ? (
-                                              <Pause size={12} />
-                                            ) : (
-                                              <Play size={12} className="ml-0.5" />
-                                            )}
-                                          </span>
-                                          <span className="text-xs font-bold">
-                                            {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
-                                          </span>
-                                        </div>
+                                        {isExpanded ? (
+                                          <>
+                                            Less Info <ChevronUp size={13} />
+                                          </>
+                                        ) : (
+                                          <>
+                                            More Info &amp; Links <ChevronDown size={13} />
+                                          </>
+                                        )}
                                       </button>
                                     )}
                                   </div>
