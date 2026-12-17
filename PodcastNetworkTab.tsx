@@ -23,6 +23,7 @@ import {
   PenTool,
   Trash2,
   ArrowLeft,
+  ArrowRight,
   Sun,
   Moon,
   Send,
@@ -37,6 +38,7 @@ import {
   Radio,
   Globe,
   ExternalLink,
+  Edit2,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -257,6 +259,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
   const [togglingKudoBadge, setTogglingKudoBadge] = useState<string | null>(null);
 
+  // First-Time Onboarding Wizard & My Kit View/Edit State
+  const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
+  const [wizardStep, setWizardStep] = useState(0);
+  const [isEditingKit, setIsEditingKit] = useState(false);
+
   // Swipe Deck State
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
   const [passedIds, setPassedIds] = useState<string[]>(() => {
@@ -288,7 +295,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     } catch {}
   }, [passedIds, passedStorageKey]);
 
-  // Draft Profile Form State (for creating/editing My Media Kit)
+  // Draft Profile Form State (for Onboarding Wizard & Editing My Kit)
   const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
     user_id: userId || '',
     name: '',
@@ -422,7 +429,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         if (mine) {
           setDraftProfile({ ...mine, social_links: mine.social_links || {} });
           setTalkingPointsText((mine.talking_points || []).join('\n'));
+          setShowOnboardingWizard(false);
         } else {
+          // Pre-fill from main profiles table & launch quick-start onboarding popup
           const { data: baseProf } = await supabase
             .from('profiles')
             .select('first_name, last_name, display_name, avatar_url, bio, instagram_handle')
@@ -445,6 +454,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               },
             }));
           }
+          setWizardStep(0);
+          setShowOnboardingWizard(true);
         }
       }
     } catch (err) {
@@ -466,6 +477,29 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  // Open My Kit (View Mode if profile exists, Onboarding Wizard if not)
+  const handleOpenMyKit = () => {
+    if (!myProfile) {
+      setWizardStep(0);
+      setShowOnboardingWizard(true);
+    } else {
+      setDraftProfile({ ...myProfile, social_links: myProfile.social_links || {} });
+      setTalkingPointsText((myProfile.talking_points || []).join('\n'));
+      setIsEditingKit(false);
+      setShowProfileModal(true);
+    }
+  };
+
+  // Cancel editing inside My Kit -> revert unsaved changes & return to View Mode
+  const handleCancelKitEdit = () => {
+    if (isRecordingMic) stopMicRecording();
+    if (myProfile) {
+      setDraftProfile({ ...myProfile, social_links: myProfile.social_links || {} });
+      setTalkingPointsText((myProfile.talking_points || []).join('\n'));
+    }
+    setIsEditingKit(false);
+  };
 
   // In-Browser 30-Second Voice Recording
   const stopMicRecording = () => {
@@ -774,9 +808,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
 
-  // Save My Media Kit Profile to Supabase
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Save My Media Kit Profile to Supabase (used by both Onboarding Wizard & Edit Mode)
+  const handleSaveProfile = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!supabase || !userId || !draftProfile.name.trim()) return;
     setIsSavingProfile(true);
     try {
@@ -812,7 +846,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         const exists = prev.some((p) => p.user_id === userId);
         return exists ? prev.map((p) => (p.user_id === userId ? payload : p)) : [payload, ...prev];
       });
-      setShowProfileModal(false);
+      setShowOnboardingWizard(false);
+      setIsEditingKit(false);
       showToast('Media Kit saved live');
     } catch (err: any) {
       alert('Could not save Media Kit: ' + err.message);
@@ -1162,6 +1197,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const connectOpacity = Math.min(1, Math.max(0, (dragX - 25) / 80));
   const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
 
+  const mySocialPills = getSocialPills(myProfile?.social_links);
+
   return (
     <>
       <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
@@ -1230,7 +1267,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             </button>
             <button
               type="button"
-              onClick={() => setShowProfileModal(true)}
+              onClick={handleOpenMyKit}
               className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-extrabold shadow transition"
             >
               <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
@@ -1506,24 +1543,27 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             ) : (
               <>
-                {/* ONBOARDING CARD IF USER HASN'T CREATED THEIR MEDIA KIT YET */}
+                {/* ONBOARDING CARD IF USER SKIPPED THE POPUP */}
                 {!myProfile && (
                   <div className={`p-5 rounded-[28px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
                     <div className="w-11 h-11 rounded-2xl bg-[#ff4d00]/20 text-[#ff4d00] flex items-center justify-center mx-auto">
                       <Mic size={20} />
                     </div>
                     <div>
-                      <h2 className="text-base font-black">Create Your Media Kit</h2>
+                      <h2 className="text-base font-black">Finish Your Quick-Start Kit</h2>
                       <p className={`text-xs mt-1 ${mutedText}`}>
-                        Set up your Host, Guest, or Creative profile so DFW podcasters can swipe right and connect with you.
+                        Answer 4 quick questions so DFW podcasters can swipe right and connect with you.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setShowProfileModal(true)}
+                      onClick={() => {
+                        setWizardStep(0);
+                        setShowOnboardingWizard(true);
+                      }}
                       className="px-5 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black shadow-lg"
                     >
-                      Build My Media Kit
+                      Start Quick Setup
                     </button>
                   </div>
                 )}
@@ -1609,14 +1649,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           </p>
 
                           <div className="relative select-none">
-                            {/* Next Card Preview Underneath */}
                             {nextSwipeCard && (
                               <div
                                 className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-50 scale-[0.96] transition-transform ${glassCard}`}
                               />
                             )}
 
-                            {/* Active Draggable Card */}
                             {(() => {
                               const { profile, score } = currentSwipeCard;
                               const followsMe = isFollowedBy(profile.user_id);
@@ -1638,7 +1676,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   }}
                                   className={`relative z-10 rounded-[28px] border backdrop-blur-3xl overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing ${glassCard}`}
                                 >
-                                  {/* CONNECT / PASS SWIPE STAMPS */}
                                   {connectOpacity > 0 && (
                                     <div
                                       style={{ opacity: connectOpacity }}
@@ -1720,7 +1757,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </p>
                                     )}
 
-                                    {/* Podcast & Social Platform Links */}
                                     {socialPills.length > 0 && (
                                       <div className="flex flex-wrap gap-1.5">
                                         {socialPills.map((sp) => (
@@ -1744,7 +1780,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </div>
                                     )}
 
-                                    {/* Earned Reputation Badges */}
                                     {earnedKudos.length > 0 && (
                                       <div className="flex flex-wrap gap-1.5">
                                         {earnedKudos.map(([badge, count]) => (
@@ -2166,6 +2201,779 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         </main>
       </div>
 
+      {/* ======================== MODAL: FIRST-TIME QUICK-START WIZARD ======================== */}
+      {showOnboardingWizard && (
+        <div className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-md max-h-[86vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
+              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}
+          >
+            {/* Wizard Header & Progress */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#ff4d00]">
+                  Quick Setup • Step {wizardStep + 1} of 4
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isRecordingMic) stopMicRecording();
+                    setShowOnboardingWizard(false);
+                  }}
+                  className={`text-[10px] font-bold ${mutedText} hover:underline`}
+                >
+                  Skip for now
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[0, 1, 2, 3].map((step) => (
+                  <div
+                    key={step}
+                    className={`h-1.5 rounded-full transition-all ${
+                      step <= wizardStep ? 'bg-[#ff4d00]' : 'bg-white/15'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* STEP 1: BASICS */}
+            {wizardStep === 0 && (
+              <div className="space-y-3.5">
+                <div>
+                  <h3 className="text-lg font-black">Welcome to {BRAND_NAME}</h3>
+                  <p className={`text-xs ${mutedText}`}>
+                    Let’s build your Media Kit in 4 quick steps. Who are you &amp; where are you based?
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                    className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
+                    ) : draftProfile.photo_url ? (
+                      <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
+                    ) : (
+                      <Camera size={18} className="text-[#ff4d00]" />
+                    )}
+                  </button>
+                  <div className="flex-1 space-y-1.5">
+                    <input
+                      type="text"
+                      value={draftProfile.name}
+                      onChange={(e) => setDraftProfile((p) => ({ ...p, name: e.target.value }))}
+                      placeholder="Your Full Name *"
+                      className={inputClass}
+                    />
+                    <select
+                      value={draftProfile.city}
+                      onChange={(e) => setDraftProfile((p) => ({ ...p, city: e.target.value }))}
+                      className={inputClass}
+                    >
+                      {DFW_CITIES.map((c) => (
+                        <option key={c} value={c} className="text-slate-900">
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>What’s your main role?</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['Host', 'Guest', 'Creative', 'Studio Host'] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
+                        className={`py-2.5 rounded-xl border text-xs font-extrabold transition ${
+                          draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
+                  className={`w-full py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
+                    draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                  }`}
+                >
+                  {draftProfile.in_person_dfw ? '✓ Open to In-Person DFW Recordings' : 'Remote Recordings Only'}
+                </button>
+              </div>
+            )}
+
+            {/* STEP 2: STORY */}
+            {wizardStep === 1 && (
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-lg font-black">Tell Your Story</h3>
+                  <p className={`text-xs ${mutedText}`}>
+                    Give hosts and guests a quick snapshot of what you do and what’s on your heart.
+                  </p>
+                </div>
+
+                <input
+                  type="text"
+                  value={draftProfile.headline || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, headline: e.target.value }))}
+                  placeholder="One-Line Headline (e.g. Host • Faith & Culture Pod)"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.show_name || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, show_name: e.target.value }))}
+                  placeholder="Podcast or Brand Name (optional)"
+                  className={inputClass}
+                />
+                <textarea
+                  rows={2}
+                  value={draftProfile.bio || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, bio: e.target.value }))}
+                  placeholder="Short bio..."
+                  className={`${inputClass} resize-none`}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.testimony_hook || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, testimony_hook: e.target.value }))}
+                  placeholder="Testimony / Episode Hook (What God's been teaching you)"
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            {/* STEP 3: LANES & VIBE */}
+            {wizardStep === 2 && (
+              <div className="space-y-3.5">
+                <div>
+                  <h3 className="text-lg font-black">Pick Your Lanes &amp; Vibe</h3>
+                  <p className={`text-xs ${mutedText}`}>
+                    This powers your DFW Match % so you see the best fits first.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Content Lanes</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FAITH_LANES.map((lane) => {
+                      const active = draftProfile.lanes.includes(lane);
+                      return (
+                        <button
+                          key={lane}
+                          type="button"
+                          onClick={() => toggleLane(lane)}
+                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-bold transition ${
+                            active ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                          }`}
+                        >
+                          {lane}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHOW_VIBES.map((vibe) => {
+                      const active = draftProfile.vibes.includes(vibe);
+                      return (
+                        <button
+                          key={vibe}
+                          type="button"
+                          onClick={() => toggleVibe(vibe)}
+                          className={`px-2.5 py-1.5 rounded-full border text-[10px] font-bold transition ${
+                            active ? 'bg-white text-slate-900 border-white' : glassSub
+                          }`}
+                        >
+                          {vibe}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: VOICE & LINKS */}
+            {wizardStep === 3 && (
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-lg font-black">Voice &amp; Platforms</h3>
+                  <p className={`text-xs ${mutedText}`}>
+                    Optional — add a 30s voice intro and links so people can check out your work before swiping right.
+                  </p>
+                </div>
+
+                <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-black flex items-center gap-1.5">
+                      <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
+                    </p>
+                    {draftProfile.mic_check_url && !isRecordingMic && (
+                      <button
+                        type="button"
+                        onClick={() => toggleMicCheck('wizard-preview', draftProfile.mic_check_url)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
+                      >
+                        {playingMicId === 'wizard-preview' ? <Pause size={10} /> : <Play size={10} />}
+                        {playingMicId === 'wizard-preview' ? 'Pause' : 'Preview'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {isRecordingMic ? (
+                      <button
+                        type="button"
+                        onClick={stopMicRecording}
+                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
+                      >
+                        <Square size={12} className="fill-white" /> Stop (0:{recordSecondsLeft.toString().padStart(2, '0')})
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={startMicRecording}
+                          disabled={isUploadingAudio}
+                          className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Mic size={13} /> Record 30s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => audioInputRef.current?.click()}
+                          disabled={isUploadingAudio}
+                          className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
+                        >
+                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin text-[#ff4d00]" /> : <Upload size={13} className="text-[#ff4d00]" />}
+                          Upload
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={draftProfile.social_links?.podcast || ''}
+                    onChange={(e) => updateSocialField('podcast', e.target.value)}
+                    placeholder="Podcast Link (Spotify / Apple)"
+                    className={inputClass}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.instagram || ''}
+                      onChange={(e) => updateSocialField('instagram', e.target.value)}
+                      placeholder="Instagram (@handle)"
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.youtube || ''}
+                      onChange={(e) => updateSocialField('youtube', e.target.value)}
+                      placeholder="YouTube URL"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Wizard Navigation */}
+            <div className="flex items-center gap-2 pt-2">
+              {wizardStep > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setWizardStep((s) => s - 1)}
+                  className={`px-4 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center gap-1 ${glassPill}`}
+                >
+                  <ArrowLeft size={13} /> Back
+                </button>
+              )}
+
+              {wizardStep < 3 ? (
+                <button
+                  type="button"
+                  disabled={wizardStep === 0 && !draftProfile.name.trim()}
+                  onClick={() => setWizardStep((s) => s + 1)}
+                  className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-40 shadow-lg"
+                >
+                  Next <ArrowRight size={13} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
+                  onClick={() => handleSaveProfile()}
+                  className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40 shadow-lg"
+                >
+                  {isSavingProfile ? 'Saving...' : 'Finish & Launch Kit'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================== MODAL: MY MEDIA KIT (CLEAN VIEW + EDIT MODE) ======================== */}
+      {showProfileModal && myProfile && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => {
+            if (isRecordingMic) stopMicRecording();
+            setIsEditingKit(false);
+            setShowProfileModal(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
+              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black">{isEditingKit ? 'Edit Media Kit' : 'My Media Kit'}</h3>
+                <p className={`text-[11px] ${mutedText}`}>
+                  {isEditingKit ? 'Changes save once you tap Save Changes' : 'How DFW hosts & guests see you'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {!isEditingKit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftProfile({ ...myProfile, social_links: myProfile.social_links || {} });
+                      setTalkingPointsText((myProfile.talking_points || []).join('\n'));
+                      setIsEditingKit(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 h-7 rounded-full bg-[#ff4d00] hover:bg-orange-600 text-white text-[10px] font-black shadow"
+                  >
+                    <Edit2 size={10} /> Edit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isRecordingMic) stopMicRecording();
+                    setIsEditingKit(false);
+                    setShowProfileModal(false);
+                  }}
+                  className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+
+            {!isEditingKit ? (
+              /* ---------- CLEAN READ-ONLY VIEW MODE ---------- */
+              <div className="space-y-3.5">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0">
+                    {myProfile.photo_url ? (
+                      <img src={myProfile.photo_url} alt={myProfile.name} className="w-full h-full object-cover object-center" />
+                    ) : (
+                      getInitials(myProfile.name)
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-lg font-black truncate">{myProfile.name}</h4>
+                    <p className={`text-xs font-semibold truncate ${mutedText}`}>
+                      {myProfile.headline || myProfile.role}
+                    </p>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[9px] font-black uppercase">
+                        {myProfile.role}
+                      </span>
+                      <span className={`text-[10px] font-semibold ${mutedText}`}>
+                        {myProfile.city}
+                      </span>
+                      {myProfile.in_person_dfw && (
+                        <span className="text-[10px] font-bold text-emerald-400">• In-Person</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {myProfile.show_name && (
+                  <p className="text-xs font-bold text-[#ff4d00] flex items-center gap-1.5">
+                    <Radio size={12} /> {myProfile.show_name}
+                  </p>
+                )}
+
+                {myProfile.testimony_hook && (
+                  <p className={`text-xs leading-relaxed px-3 py-2.5 rounded-2xl border ${glassSub}`}>
+                    <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                    {myProfile.testimony_hook}
+                  </p>
+                )}
+
+                {myProfile.bio && (
+                  <p className={`text-xs leading-relaxed ${mutedText}`}>{myProfile.bio}</p>
+                )}
+
+                {myProfile.mic_check_url && (
+                  <button
+                    type="button"
+                    onClick={() => toggleMicCheck('my-kit-view', myProfile.mic_check_url)}
+                    className={`w-full px-3 py-2.5 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-full bg-[#ff4d00] text-white flex items-center justify-center shadow">
+                        {playingMicId === 'my-kit-view' ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
+                      </span>
+                      <span className="text-xs font-bold">
+                        {playingMicId === 'my-kit-view' ? 'Playing 30s Mic Check...' : 'Play My 30s Mic Check'}
+                      </span>
+                    </div>
+                  </button>
+                )}
+
+                {mySocialPills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {mySocialPills.map((sp) => (
+                      <a
+                        key={sp.key}
+                        href={sp.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 transition ${glassPill}`}
+                      >
+                        {sp.key === 'podcast' ? (
+                          <Radio size={10} className="text-[#ff4d00]" />
+                        ) : sp.key === 'website' ? (
+                          <Globe size={10} className="text-[#ff4d00]" />
+                        ) : (
+                          <ExternalLink size={10} className="text-[#ff4d00]" />
+                        )}
+                        {sp.label}
+                      </a>
+                    ))}
+                  </div>
+                )}
+
+                {((myProfile.lanes || []).length > 0 || (myProfile.vibes || []).length > 0) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {(myProfile.lanes || []).map((lane) => (
+                      <span key={lane} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}>
+                        {lane}
+                      </span>
+                    ))}
+                    {(myProfile.vibes || []).map((vibe) => (
+                      <span key={vibe} className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                        {vibe}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {(myProfile.talking_points || []).length > 0 && (
+                  <div className={`p-3 rounded-2xl border space-y-1.5 ${glassSub}`}>
+                    <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Talking Points</p>
+                    <ul className="list-disc list-inside space-y-1 text-xs opacity-90">
+                      {myProfile.talking_points.map((tp, idx) => (
+                        <li key={idx}>{tp}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* ---------- EDIT MODE (SOLIDIFIES ON SUBMIT) ---------- */
+              <form onSubmit={handleSaveProfile} className="space-y-3.5">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                    className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
+                    ) : draftProfile.photo_url ? (
+                      <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
+                    ) : (
+                      getInitials(draftProfile.name || 'T')
+                    )}
+                  </button>
+                  <div className="flex-1 space-y-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={draftProfile.name}
+                      onChange={(e) => setDraftProfile((p) => ({ ...p, name: e.target.value }))}
+                      placeholder="Your Full Name"
+                      className={inputClass}
+                    />
+                    <select
+                      value={draftProfile.city}
+                      onChange={(e) => setDraftProfile((p) => ({ ...p, city: e.target.value }))}
+                      className={inputClass}
+                    >
+                      {DFW_CITIES.map((c) => (
+                        <option key={c} value={c} className="text-slate-900">
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['Host', 'Guest', 'Creative', 'Studio Host'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
+                      className={`py-1.5 rounded-xl border text-[10px] font-extrabold transition ${
+                        draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={draftProfile.headline || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, headline: e.target.value }))}
+                  placeholder="Headline (e.g. Host • Faith & Culture Pod)"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.show_name || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, show_name: e.target.value }))}
+                  placeholder="Podcast / Brand Name (optional)"
+                  className={inputClass}
+                />
+                <textarea
+                  rows={2}
+                  value={draftProfile.bio || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, bio: e.target.value }))}
+                  placeholder="Short bio..."
+                  className={`${inputClass} resize-none`}
+                />
+                <input
+                  type="text"
+                  value={draftProfile.testimony_hook || ''}
+                  onChange={(e) => setDraftProfile((p) => ({ ...p, testimony_hook: e.target.value }))}
+                  placeholder="Episode / Testimony Hook"
+                  className={inputClass}
+                />
+                <textarea
+                  rows={2}
+                  value={talkingPointsText}
+                  onChange={(e) => setTalkingPointsText(e.target.value)}
+                  placeholder="Talking Points (one per line)"
+                  className={`${inputClass} resize-none`}
+                />
+
+                {/* Podcast & Social Links */}
+                <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                  <p className="text-[11px] font-black flex items-center gap-1.5">
+                    <Link2 size={13} className="text-[#ff4d00]" /> Podcast &amp; Social Links
+                  </p>
+                  <input
+                    type="text"
+                    value={draftProfile.social_links?.podcast || ''}
+                    onChange={(e) => updateSocialField('podcast', e.target.value)}
+                    placeholder="Podcast Link (Spotify, Apple, RSS)"
+                    className={inputClass}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.youtube || ''}
+                      onChange={(e) => updateSocialField('youtube', e.target.value)}
+                      placeholder="YouTube URL"
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.instagram || ''}
+                      onChange={(e) => updateSocialField('instagram', e.target.value)}
+                      placeholder="Instagram (@handle)"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.tiktok || ''}
+                      onChange={(e) => updateSocialField('tiktok', e.target.value)}
+                      placeholder="TikTok (@handle)"
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      value={draftProfile.social_links?.website || ''}
+                      onChange={(e) => updateSocialField('website', e.target.value)}
+                      placeholder="Website / Linktree"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                {/* 30s Mic Check Recorder */}
+                <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-black flex items-center gap-1.5">
+                      <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
+                    </p>
+                    {draftProfile.mic_check_url && !isRecordingMic && (
+                      <button
+                        type="button"
+                        onClick={() => toggleMicCheck('draft-preview', draftProfile.mic_check_url)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
+                      >
+                        {playingMicId === 'draft-preview' ? <Pause size={10} /> : <Play size={10} />}
+                        {playingMicId === 'draft-preview' ? 'Pause' : 'Preview'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {isRecordingMic ? (
+                      <button
+                        type="button"
+                        onClick={stopMicRecording}
+                        className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
+                      >
+                        <Square size={12} className="fill-white" /> Stop Recording (0:{recordSecondsLeft.toString().padStart(2, '0')})
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={startMicRecording}
+                          disabled={isUploadingAudio}
+                          className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Mic size={13} /> Record 30s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => audioInputRef.current?.click()}
+                          disabled={isUploadingAudio}
+                          className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
+                        >
+                          {isUploadingAudio ? <Loader2 size={13} className="animate-spin text-[#ff4d00]" /> : <Upload size={13} className="text-[#ff4d00]" />}
+                          Upload File
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Toggles */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
+                    className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
+                      draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                    }`}
+                  >
+                    {draftProfile.in_person_dfw ? '✓ In-Person DFW' : 'Remote Only'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraftProfile((p) => ({ ...p, ready_this_week: !p.ready_this_week }))}
+                    className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
+                      draftProfile.ready_this_week ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
+                    }`}
+                  >
+                    {draftProfile.ready_this_week ? '✓ Ready This Week' : 'Standard Booking'}
+                  </button>
+                </div>
+
+                {/* Faith Lanes */}
+                <div className="space-y-1.5">
+                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Content Lanes</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FAITH_LANES.map((lane) => {
+                      const active = draftProfile.lanes.includes(lane);
+                      return (
+                        <button
+                          key={lane}
+                          type="button"
+                          onClick={() => toggleLane(lane)}
+                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
+                            active ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
+                          }`}
+                        >
+                          {lane}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Show Vibes */}
+                <div className="space-y-1.5">
+                  <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHOW_VIBES.map((vibe) => {
+                      const active = draftProfile.vibes.includes(vibe);
+                      return (
+                        <button
+                          key={vibe}
+                          type="button"
+                          onClick={() => toggleVibe(vibe)}
+                          className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
+                            active ? 'bg-white text-slate-900 border-white' : glassSub
+                          }`}
+                        >
+                          {vibe}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCancelKitEdit}
+                    className={`px-4 py-2.5 rounded-2xl border text-xs font-extrabold ${glassPill}`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
+                    className="flex-1 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40 shadow-lg"
+                  >
+                    {isSavingProfile ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ======================== MODAL: BOOK EPISODE OR COFFEE ======================== */}
       {bookingTarget && (
         <div
@@ -2470,313 +3278,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
             >
               {isPostingStudio ? 'Saving...' : 'Add to DFW Directory'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* ======================== MODAL: MY MEDIA KIT PROFILE ======================== */}
-      {showProfileModal && (
-        <div
-          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => {
-            if (isRecordingMic) stopMicRecording();
-            setShowProfileModal(false);
-          }}
-        >
-          <form
-            onSubmit={handleSaveProfile}
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-4 shadow-2xl ${
-              isDarkGlass ? 'bg-[#141720]/95 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black">My Media Kit</h3>
-                <p className={`text-[11px] ${mutedText}`}>Drives your DFW match score &amp; auto-fills Episode Rooms</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (isRecordingMic) stopMicRecording();
-                  setShowProfileModal(false);
-                }}
-                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
-              >
-                <X size={13} />
-              </button>
-            </div>
-
-            {/* Avatar Upload */}
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                disabled={isUploadingAvatar}
-                className="relative w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-[#ff4d00] bg-black/30 flex items-center justify-center font-black text-lg shrink-0"
-              >
-                {isUploadingAvatar ? (
-                  <Loader2 size={18} className="animate-spin text-[#ff4d00]" />
-                ) : draftProfile.photo_url ? (
-                  <img src={draftProfile.photo_url} alt="Me" className="w-full h-full object-cover object-center" />
-                ) : (
-                  getInitials(draftProfile.name || 'T')
-                )}
-              </button>
-              <div className="flex-1 space-y-1.5">
-                <input
-                  type="text"
-                  required
-                  value={draftProfile.name}
-                  onChange={(e) => setDraftProfile((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="Your Full Name"
-                  className={inputClass}
-                />
-                <select
-                  value={draftProfile.city}
-                  onChange={(e) => setDraftProfile((p) => ({ ...p, city: e.target.value }))}
-                  className={inputClass}
-                >
-                  {DFW_CITIES.map((c) => (
-                    <option key={c} value={c} className="text-slate-900">
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Primary Role */}
-            <div className="space-y-1.5">
-              <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Primary Role</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(['Host', 'Guest', 'Creative', 'Studio Host'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setDraftProfile((p) => ({ ...p, role: r }))}
-                    className={`py-1.5 rounded-xl border text-[10px] font-extrabold transition ${
-                      draftProfile.role === r ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <input
-              type="text"
-              value={draftProfile.headline || ''}
-              onChange={(e) => setDraftProfile((p) => ({ ...p, headline: e.target.value }))}
-              placeholder="Headline (e.g. Host • Faith & Culture Pod)"
-              className={inputClass}
-            />
-            <input
-              type="text"
-              value={draftProfile.show_name || ''}
-              onChange={(e) => setDraftProfile((p) => ({ ...p, show_name: e.target.value }))}
-              placeholder="Podcast / Brand Name (optional)"
-              className={inputClass}
-            />
-            <textarea
-              rows={2}
-              value={draftProfile.bio || ''}
-              onChange={(e) => setDraftProfile((p) => ({ ...p, bio: e.target.value }))}
-              placeholder="Short bio for hosts & guests..."
-              className={`${inputClass} resize-none`}
-            />
-            <input
-              type="text"
-              value={draftProfile.testimony_hook || ''}
-              onChange={(e) => setDraftProfile((p) => ({ ...p, testimony_hook: e.target.value }))}
-              placeholder="Episode / Testimony Hook (What God's been teaching you)"
-              className={inputClass}
-            />
-            <textarea
-              rows={2}
-              value={talkingPointsText}
-              onChange={(e) => setTalkingPointsText(e.target.value)}
-              placeholder="Talking Points (one per line)"
-              className={`${inputClass} resize-none`}
-            />
-
-            {/* Podcast & Social Platform Links */}
-            <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
-              <p className="text-[11px] font-black flex items-center gap-1.5">
-                <Link2 size={13} className="text-[#ff4d00]" /> Podcast &amp; Social Links
-              </p>
-              <input
-                type="text"
-                value={draftProfile.social_links?.podcast || ''}
-                onChange={(e) => updateSocialField('podcast', e.target.value)}
-                placeholder="Podcast Link (Spotify, Apple Podcasts, or RSS)"
-                className={inputClass}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={draftProfile.social_links?.youtube || ''}
-                  onChange={(e) => updateSocialField('youtube', e.target.value)}
-                  placeholder="YouTube URL"
-                  className={inputClass}
-                />
-                <input
-                  type="text"
-                  value={draftProfile.social_links?.instagram || ''}
-                  onChange={(e) => updateSocialField('instagram', e.target.value)}
-                  placeholder="Instagram (@handle or URL)"
-                  className={inputClass}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={draftProfile.social_links?.tiktok || ''}
-                  onChange={(e) => updateSocialField('tiktok', e.target.value)}
-                  placeholder="TikTok (@handle or URL)"
-                  className={inputClass}
-                />
-                <input
-                  type="text"
-                  value={draftProfile.social_links?.website || ''}
-                  onChange={(e) => updateSocialField('website', e.target.value)}
-                  placeholder="Website / Linktree"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            {/* 30s Mic Check: In-Browser Voice Recorder + Upload + Preview */}
-            <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-black flex items-center gap-1.5">
-                  <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
-                </p>
-                {draftProfile.mic_check_url && !isRecordingMic && (
-                  <button
-                    type="button"
-                    onClick={() => toggleMicCheck('draft-preview', draftProfile.mic_check_url)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
-                  >
-                    {playingMicId === 'draft-preview' ? <Pause size={10} /> : <Play size={10} />}
-                    {playingMicId === 'draft-preview' ? 'Pause' : 'Preview'}
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {isRecordingMic ? (
-                  <button
-                    type="button"
-                    onClick={stopMicRecording}
-                    className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
-                  >
-                    <Square size={12} className="fill-white" /> Stop Recording (0:{recordSecondsLeft.toString().padStart(2, '0')})
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={startMicRecording}
-                      disabled={isUploadingAudio}
-                      className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
-                    >
-                      <Mic size={13} /> Record 30s
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => audioInputRef.current?.click()}
-                      disabled={isUploadingAudio}
-                      className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
-                    >
-                      {isUploadingAudio ? (
-                        <Loader2 size={13} className="animate-spin text-[#ff4d00]" />
-                      ) : (
-                        <Upload size={13} className="text-[#ff4d00]" />
-                      )}
-                      Upload File
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Toggles */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDraftProfile((p) => ({ ...p, in_person_dfw: !p.in_person_dfw }))}
-                className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
-                  draftProfile.in_person_dfw ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
-                }`}
-              >
-                {draftProfile.in_person_dfw ? '✓ In-Person DFW' : 'Remote Only'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDraftProfile((p) => ({ ...p, ready_this_week: !p.ready_this_week }))}
-                className={`py-2 px-3 rounded-xl border text-[10px] font-extrabold transition ${
-                  draftProfile.ready_this_week ? 'bg-[#ff4d00]/20 border-[#ff4d00] text-[#ff4d00]' : glassSub
-                }`}
-              >
-                {draftProfile.ready_this_week ? '✓ Ready This Week' : 'Standard Booking'}
-              </button>
-            </div>
-
-            {/* Faith Lanes */}
-            <div className="space-y-1.5">
-              <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
-                Content Lanes
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {FAITH_LANES.map((lane) => {
-                  const active = draftProfile.lanes.includes(lane);
-                  return (
-                    <button
-                      key={lane}
-                      type="button"
-                      onClick={() => toggleLane(lane)}
-                      className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
-                        active ? 'bg-[#ff4d00] border-[#ff4d00] text-white' : glassSub
-                      }`}
-                    >
-                      {lane}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Show Vibes */}
-            <div className="space-y-1.5">
-              <p className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>Show Vibe</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SHOW_VIBES.map((vibe) => {
-                  const active = draftProfile.vibes.includes(vibe);
-                  return (
-                    <button
-                      key={vibe}
-                      type="button"
-                      onClick={() => toggleVibe(vibe)}
-                      className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${
-                        active ? 'bg-white text-slate-900 border-white' : glassSub
-                      }`}
-                    >
-                      {vibe}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
-              className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40"
-            >
-              {isSavingProfile ? 'Saving...' : 'Save Media Kit'}
             </button>
           </form>
         </div>
