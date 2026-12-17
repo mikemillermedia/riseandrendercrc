@@ -13,7 +13,6 @@ import {
   X,
   Sparkles,
   User,
-  UserPlus,
   UserCheck,
   Users,
   Camera,
@@ -267,10 +266,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [wizardStep, setWizardStep] = useState(0);
   const [isEditingKit, setIsEditingKit] = useState(false);
 
-  // Swipe Deck & 3D Flip State + Motion-Only Grain/Halation Trigger
+  // Swipe Deck, 3D Flip & Apple Halation/CC-Light-Sweep Motion State
   const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
   const [isFlipAnimating, setIsFlipAnimating] = useState(false);
+  const [haloBurst, setHaloBurst] = useState<{ key: number; type: 'connect' | 'pass' } | null>(null);
+  const [sweepKey, setSweepKey] = useState(0);
+  const [isCardEntering, setIsCardEntering] = useState(false);
+
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
   const [passedIds, setPassedIds] = useState<string[]>(() => {
@@ -381,14 +386,28 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  // Motion state: true only during active drag, flip transition, swipe exit, or audio playback
-  const isInMotion = isDragging || Boolean(exitDirection) || isFlipAnimating || Boolean(playingMicId);
+  // Motion-only state: activates film grain & halation strictly during active motion
+  const isInMotion =
+    isDragging ||
+    Boolean(exitDirection) ||
+    isFlipAnimating ||
+    Boolean(haloBurst) ||
+    isCardEntering ||
+    Boolean(playingMicId);
+
+  const triggerSweepAndEnter = () => {
+    setSweepKey((k) => k + 1);
+    setIsCardEntering(true);
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+    enterTimerRef.current = setTimeout(() => setIsCardEntering(false), 950);
+  };
 
   const triggerCardFlip = (nextId: string | null) => {
     setFlippedCardId(nextId);
     setIsFlipAnimating(true);
+    setSweepKey((k) => k + 1);
     if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
-    flipTimerRef.current = setTimeout(() => setIsFlipAnimating(false), 700);
+    flipTimerRef.current = setTimeout(() => setIsFlipAnimating(false), 750);
   };
 
   const showToast = (msg: string) => {
@@ -485,17 +504,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     loadNetworkData();
   }, [supabase, userId]);
 
-  // Cleanup audio & recorder on unmount
+  // Cleanup audio & timers on unmount
   useEffect(() => {
     return () => {
       audioPlayerRef.current?.pause();
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
       if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+      if (haloTimerRef.current) clearTimeout(haloTimerRef.current);
+      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
-  // Open My Kit (View Mode if profile exists, Onboarding Wizard if not)
   const handleOpenMyKit = () => {
     if (!myProfile) {
       setWizardStep(0);
@@ -744,7 +764,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       .sort((a, b) => b.score - a.score);
   }, [profiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, connections]);
 
-  // Swipe Deck: unseen profiles (not yet followed and not yet passed)
+  // Swipe Deck: unseen profiles
   const swipeDeck = useMemo(() => {
     return matchedProfiles.filter(
       ({ profile }) => !isFollowing(profile.user_id) && !passedIds.includes(profile.user_id)
@@ -760,7 +780,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     setPlayingMicId(null);
     setFlippedCardId(null);
     setExitDirection(direction);
-    setDragX(direction === 'right' ? 420 : -420);
+    setDragX(direction === 'right' ? 460 : -460);
+
+    // Trigger Apple Design Awards luminous halation ring burst
+    setHaloBurst({ key: Date.now(), type: direction === 'right' ? 'connect' : 'pass' });
+    if (haloTimerRef.current) clearTimeout(haloTimerRef.current);
+    haloTimerRef.current = setTimeout(() => setHaloBurst(null), 900);
 
     setTimeout(() => {
       if (direction === 'right') {
@@ -773,19 +798,22 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       setDragX(0);
       setDragY(0);
       setIsDragging(false);
-    }, 240);
+      triggerSweepAndEnter();
+    }, 300);
   };
 
   const handleUndoPass = () => {
     if (passedIds.length === 0) return;
     setFlippedCardId(null);
     setPassedIds((prev) => prev.slice(0, -1));
+    triggerSweepAndEnter();
     showToast('Brought back previous profile');
   };
 
   const handleResetDeck = () => {
     setFlippedCardId(null);
     setPassedIds([]);
+    triggerSweepAndEnter();
     showToast('Deck reset — cycling through all profiles');
   };
 
@@ -1215,24 +1243,27 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const connectOpacity = Math.min(1, Math.max(0, (dragX - 25) / 80));
   const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
+  const dragIntensity = Math.min(1, Math.abs(dragX) / 140);
+  // Real-time CC Light Sweep position driven by dragX (-120% to +120%)
+  const liveSweepOffset = Math.max(-135, Math.min(135, (dragX / 150) * 115));
   const mySocialPills = getSocialPills(myProfile?.social_links);
 
   return (
     <>
-      {/* MOTION-ONLY FILM GRAIN & SLOW INFREQUENT HALATION KEYFRAMES */}
+      {/* APPLE HALATION RING, CC LIGHT SWEEP & MOTION-ONLY GRAIN KEYFRAMES */}
       <style>{`
         @keyframes pn-halation-breath {
-          0%, 72%, 100% {
+          0%, 76%, 100% {
             opacity: 0;
             transform: translate3d(0, 0, 0) scale(1);
           }
-          84% {
-            opacity: 0.42;
-            transform: translate3d(-14px, 8px, 0) scale(1.06);
+          86% {
+            opacity: 0.36;
+            transform: translate3d(-12px, 6px, 0) scale(1.05);
           }
-          92% {
-            opacity: 0.28;
-            transform: translate3d(6px, -4px, 0) scale(1.03);
+          93% {
+            opacity: 0.22;
+            transform: translate3d(5px, -3px, 0) scale(1.02);
           }
         }
         @keyframes pn-grain-drift {
@@ -1240,11 +1271,68 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           50% { transform: translate(-1.5%, 1%); }
           100% { transform: translate(0, 0); }
         }
+        @keyframes pn-cc-sweep {
+          0% {
+            transform: translateX(-145%) skewX(-22deg);
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.95;
+          }
+          75% {
+            opacity: 0.75;
+          }
+          100% {
+            transform: translateX(165%) skewX(-22deg);
+            opacity: 0;
+          }
+        }
+        @keyframes pn-apple-halo-burst {
+          0% {
+            transform: scale(0.72);
+            opacity: 0;
+            filter: blur(8px);
+          }
+          28% {
+            opacity: 0.95;
+            filter: blur(2px);
+          }
+          65% {
+            opacity: 0.65;
+            filter: blur(10px);
+          }
+          100% {
+            transform: scale(1.55);
+            opacity: 0;
+            filter: blur(24px);
+          }
+        }
+        @keyframes pn-card-rise {
+          0% {
+            transform: scale(0.95) translateY(14px);
+            opacity: 0.55;
+            filter: blur(2px);
+          }
+          100% {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+            filter: blur(0px);
+          }
+        }
         .pn-ambient-halation {
-          animation: pn-halation-breath 28s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          animation: pn-halation-breath 30s cubic-bezier(0.22, 1, 0.36, 1) infinite;
         }
         .pn-grain-motion {
-          animation: pn-grain-drift 2.4s steps(3) infinite;
+          animation: pn-grain-drift 2.2s steps(3) infinite;
+        }
+        .pn-cc-sweep-run {
+          animation: pn-cc-sweep 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .pn-halo-burst-run {
+          animation: pn-apple-halo-burst 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .pn-card-rise-run {
+          animation: pn-card-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
       `}</style>
 
@@ -1269,36 +1357,36 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           isDarkGlass ? 'bg-[#0b0b0d]' : 'bg-[#f3f2ee]'
         }`}
       >
-        {/* SUBTLE INFREQUENT AMBIENT HALATION (Rests 72% of the time, slow 28s cycle) */}
+        {/* SUBTLE INFREQUENT AMBIENT HALATION (Rests 76% of the time, slow 30s cycle) */}
         <div
           className="pointer-events-none fixed inset-0 z-0 pn-ambient-halation"
           style={{
             background: isDarkGlass
-              ? 'radial-gradient(ellipse at 86% 12%, rgba(232, 108, 48, 0.28) 0%, rgba(217, 130, 80, 0.08) 32%, transparent 60%)'
-              : 'radial-gradient(ellipse at 84% 14%, rgba(232, 128, 72, 0.16) 0%, transparent 55%)',
+              ? 'radial-gradient(ellipse at 86% 12%, rgba(232, 108, 48, 0.24) 0%, rgba(120, 175, 255, 0.08) 34%, transparent 62%)'
+              : 'radial-gradient(ellipse at 84% 14%, rgba(232, 128, 72, 0.14) 0%, transparent 55%)',
           }}
         />
 
-        {/* MOTION-ACTIVATED HALATION BLOOM (Only visible while dragging, flipping, or playing audio) */}
+        {/* MOTION-ACTIVATED CHROMATIC HALATION BLOOM (Only active during swipe, flip, or audio) */}
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out"
           style={{
             opacity: isInMotion ? 1 : 0,
             background: isDarkGlass
-              ? 'radial-gradient(ellipse at 82% 16%, rgba(235, 102, 44, 0.24) 0%, transparent 52%), radial-gradient(ellipse at 18% 82%, rgba(255, 255, 255, 0.06) 0%, transparent 48%)'
-              : 'radial-gradient(ellipse at 82% 16%, rgba(235, 120, 60, 0.14) 0%, transparent 52%)',
+              ? 'radial-gradient(ellipse at 80% 18%, rgba(235, 118, 60, 0.24) 0%, transparent 50%), radial-gradient(ellipse at 22% 76%, rgba(125, 178, 255, 0.18) 0%, transparent 52%)'
+              : 'radial-gradient(ellipse at 80% 18%, rgba(235, 130, 72, 0.16) 0%, transparent 50%), radial-gradient(ellipse at 22% 76%, rgba(110, 165, 255, 0.12) 0%, transparent 52%)',
           }}
         />
 
-        {/* MOTION-ACTIVATED FILM GRAIN OVERLAY (Zero grit at rest; subtle tactile grain only during motion) */}
+        {/* MOTION-ACTIVATED ANALOG FILM GRAIN (Zero grit at rest; subtle grain only during motion) */}
         <div
           className={`pointer-events-none fixed -inset-4 z-[1] transition-opacity duration-500 ease-out ${
             isInMotion ? 'pn-grain-motion' : ''
           }`}
           style={{
-            opacity: isInMotion ? (isDarkGlass ? 0.16 : 0.09) : 0,
+            opacity: isInMotion ? (isDarkGlass ? 0.19 : 0.1) : 0,
             mixBlendMode: isDarkGlass ? 'overlay' : 'multiply',
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
           }}
         />
 
@@ -1723,9 +1811,36 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       currentSwipeCard ? (
                         <div className="space-y-4">
                           <div className="relative select-none" style={{ perspective: '1400px' }}>
+                            {/* APPLE DESIGN AWARDS LUMINOUS HALATION RING BURST ON SWIPE */}
+                            {haloBurst && (
+                              <div
+                                key={haloBurst.key}
+                                className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-visible"
+                              >
+                                <div
+                                  className="w-72 h-72 rounded-full pn-halo-burst-run"
+                                  style={{
+                                    border:
+                                      haloBurst.type === 'connect'
+                                        ? '3px solid rgba(255, 255, 255, 0.92)'
+                                        : '2px solid rgba(220, 226, 238, 0.55)',
+                                    boxShadow:
+                                      haloBurst.type === 'connect'
+                                        ? '0 0 38px 10px rgba(255, 255, 255, 0.55), 0 0 80px 24px rgba(120, 175, 255, 0.45), 0 0 120px 36px rgba(232, 110, 52, 0.38), inset 0 0 34px rgba(255, 255, 255, 0.45)'
+                                        : '0 0 32px 8px rgba(200, 210, 225, 0.25), 0 0 70px 18px rgba(140, 155, 180, 0.2)',
+                                  }}
+                                />
+                              </div>
+                            )}
+
+                            {/* Next Card Preview Underneath */}
                             {nextSwipeCard && (
                               <div
-                                className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border opacity-45 scale-[0.96] transition-transform ${glassCard}`}
+                                className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border transition-all duration-300 ${glassCard}`}
+                                style={{
+                                  opacity: 0.42 + dragIntensity * 0.28,
+                                  transform: `scale(${0.95 + dragIntensity * 0.03}) translateY(${6 - dragIntensity * 6}px)`,
+                                }}
                               />
                             )}
 
@@ -1741,23 +1856,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                               return (
                                 <div
+                                  key={profile.user_id}
                                   onPointerDown={handlePointerDown}
                                   onPointerMove={handlePointerMove}
                                   onPointerUp={handlePointerUp}
                                   onPointerCancel={handlePointerUp}
                                   style={{
-                                    transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.04}deg)`,
+                                    transform: `translate3d(${dragX}px, ${dragY}px, 0) rotate(${dragX * 0.042}deg)`,
                                     transition: isDragging
                                       ? 'none'
-                                      : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                      : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
                                   }}
-                                  className="relative z-10 touch-pan-y cursor-grab active:cursor-grabbing"
+                                  className={`relative z-10 touch-pan-y cursor-grab active:cursor-grabbing ${
+                                    isCardEntering ? 'pn-card-rise-run' : ''
+                                  }`}
                                 >
                                   {/* CONNECT / PASS SWIPE STAMPS */}
                                   {connectOpacity > 0 && (
                                     <div
                                       style={{ opacity: connectOpacity }}
-                                      className="pointer-events-none absolute top-8 left-5 z-40 px-3.5 py-1 rounded-xl border border-emerald-400/70 bg-black/55 backdrop-blur-md text-emerald-300 font-bold text-sm tracking-[0.18em] uppercase -rotate-6"
+                                      className="pointer-events-none absolute top-8 left-5 z-40 px-3.5 py-1 rounded-xl border border-white/60 bg-black/55 backdrop-blur-md text-white font-bold text-sm tracking-[0.18em] uppercase -rotate-6 shadow-[0_0_24px_rgba(120,175,255,0.55)]"
                                     >
                                       CONNECT
                                     </div>
@@ -1765,7 +1883,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                   {passOpacity > 0 && (
                                     <div
                                       style={{ opacity: passOpacity }}
-                                      className="pointer-events-none absolute top-8 right-5 z-40 px-3.5 py-1 rounded-xl border border-white/40 bg-black/55 backdrop-blur-md text-white/85 font-bold text-sm tracking-[0.18em] uppercase rotate-6"
+                                      className="pointer-events-none absolute top-8 right-5 z-40 px-3.5 py-1 rounded-xl border border-white/35 bg-black/55 backdrop-blur-md text-white/80 font-bold text-sm tracking-[0.18em] uppercase rotate-6"
                                     >
                                       PASS
                                     </div>
@@ -1788,11 +1906,48 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       style={{
                                         backfaceVisibility: 'hidden',
                                         WebkitBackfaceVisibility: 'hidden',
+                                        boxShadow:
+                                          dragIntensity > 0.04
+                                            ? dragX > 0
+                                              ? `0 24px 60px rgba(0,0,0,0.55), 0 0 ${26 + dragIntensity * 28}px rgba(120, 175, 255, ${0.22 * dragIntensity}), 0 0 ${38 + dragIntensity * 34}px rgba(235, 118, 60, ${0.24 * dragIntensity})`
+                                              : `0 24px 60px rgba(0,0,0,0.55), 0 0 ${24 + dragIntensity * 20}px rgba(210, 220, 235, ${0.18 * dragIntensity})`
+                                            : undefined,
                                       }}
-                                      className={`rounded-[28px] border backdrop-blur-2xl overflow-hidden ${glassCard} ${
+                                      className={`relative rounded-[28px] border backdrop-blur-2xl overflow-hidden transition-shadow duration-300 ${glassCard} ${
                                         isFlipped ? 'pointer-events-none' : ''
                                       }`}
                                     >
+                                      {/* CC LIGHT SWEEP: LIVE SPECULAR REFLECTION WHILE DRAGGING */}
+                                      <div
+                                        className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px] transition-opacity duration-300"
+                                        style={{ opacity: isDragging ? Math.max(0.28, dragIntensity * 0.95) : 0 }}
+                                      >
+                                        <div
+                                          className="absolute -inset-y-12 left-0 w-[68%] h-[140%]"
+                                          style={{
+                                            transform: `translateX(${liveSweepOffset}%) skewX(-22deg)`,
+                                            background:
+                                              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.06) 24%, rgba(255,255,255,0.44) 48%, rgba(165,205,255,0.22) 58%, rgba(242,150,95,0.16) 68%, transparent 100%)',
+                                            mixBlendMode: 'screen',
+                                          }}
+                                        />
+                                      </div>
+
+                                      {/* CC LIGHT SWEEP: AUTO SWEEP ON CARD ENTRY / FLIP */}
+                                      <div
+                                        key={`front-sweep-${sweepKey}`}
+                                        className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px]"
+                                      >
+                                        <div
+                                          className="absolute -inset-y-12 left-0 w-[58%] h-[140%] pn-cc-sweep-run"
+                                          style={{
+                                            background:
+                                              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 22%, rgba(255,255,255,0.38) 50%, rgba(160,205,255,0.18) 62%, rgba(238,132,76,0.14) 72%, transparent 100%)',
+                                            mixBlendMode: 'screen',
+                                          }}
+                                        />
+                                      </div>
+
                                       {/* HERO PORTRAIT */}
                                       <div className="relative px-4 pt-48 pb-3 flex flex-col justify-end overflow-hidden">
                                         <div
@@ -1946,6 +2101,21 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                           : 'bg-white/96 border-black/[0.08] text-[#111113] shadow-[0_20px_50px_rgba(17,17,19,0.1)]'
                                       } ${!isFlipped ? 'pointer-events-none' : ''}`}
                                     >
+                                      {/* CC LIGHT SWEEP ON BACK FACE WHEN FLIPPED */}
+                                      <div
+                                        key={`back-sweep-${sweepKey}`}
+                                        className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px]"
+                                      >
+                                        <div
+                                          className="absolute -inset-y-12 left-0 w-[55%] h-[140%] pn-cc-sweep-run"
+                                          style={{
+                                            background:
+                                              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 22%, rgba(255,255,255,0.34) 50%, rgba(160,205,255,0.16) 64%, transparent 100%)',
+                                            mixBlendMode: 'screen',
+                                          }}
+                                        />
+                                      </div>
+
                                       <div
                                         className={`shrink-0 px-4 py-3.5 border-b flex items-center justify-between gap-2 ${
                                           isDarkGlass ? 'border-white/[0.08]' : 'border-black/[0.06]'
@@ -2094,7 +2264,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               type="button"
                               onClick={() => triggerSwipeAction('left', currentSwipeCard.profile)}
                               title="Pass"
-                              className={`w-13 h-13 w-[52px] h-[52px] rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
+                              className={`w-[52px] h-[52px] rounded-full border flex items-center justify-center transition active:scale-90 ${glassPill}`}
                             >
                               <X size={20} />
                             </button>
@@ -2839,7 +3009,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
             {!isEditingKit ? (
               <div className="space-y-3">
-                {/* Stacked Clean Editorial Cards */}
                 <div className={`p-4 rounded-2xl border space-y-3 ${glassCard}`}>
                   <div className="flex items-center gap-3.5">
                     <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/[0.06] flex items-center justify-center font-bold text-lg shrink-0">
