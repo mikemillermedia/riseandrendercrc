@@ -102,6 +102,14 @@ export interface PodcastKudo {
   created_at?: string;
 }
 
+export interface PodcastMessage {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  body: string;
+  created_at: string;
+}
+
 export interface DfwNeedPost {
   id: string;
   user_id: string;
@@ -152,10 +160,11 @@ export interface EpisodeBooking {
 
 interface ActivityNotification {
   id: string;
-  type: 'match' | 'follower' | 'room' | 'release';
+  type: 'match' | 'follower' | 'room' | 'release' | 'dm';
   title: string;
   subtitle: string;
   bookingId?: string;
+  dmTarget?: { userId: string; name: string };
 }
 
 const DFW_CITIES = [
@@ -453,6 +462,25 @@ const DEMO_KUDOS: PodcastKudo[] = [
   { id: 'dk-4', booking_id: 'demo-bk-3', from_user_id: 'demo-1', to_user_id: 'demo-4', badge: 'Great On-Mic Energy' },
 ];
 
+function createInitialDemoMessages(meId: string): PodcastMessage[] {
+  return [
+    {
+      id: 'demo-msg-1',
+      sender_id: 'demo-1',
+      receiver_id: meId,
+      body: 'Hey! Loved your kit. Parking is free right behind the Bishop Arts studio—text me when you pull up Thursday.',
+      created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+    },
+    {
+      id: 'demo-msg-2',
+      sender_id: 'demo-4',
+      receiver_id: meId,
+      body: 'Super excited for our coffee vibe check! Ascension Coffee in Irving still good for 10:30?',
+      created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+    },
+  ];
+}
+
 function createInitialDemoBookings(meId: string, myName: string): EpisodeBooking[] {
   return [
     {
@@ -538,6 +566,10 @@ function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function formatMessageTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
 function formatAudioSeconds(secs: number) {
   const safe = Math.max(0, Math.ceil(secs));
   const m = Math.floor(safe / 60);
@@ -586,6 +618,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
   const [profiles, setProfiles] = useState<PodcastProfile[]>([]);
   const [connections, setConnections] = useState<PodcastConnection[]>([]);
   const [kudos, setKudos] = useState<PodcastKudo[]>([]);
+  const [messages, setMessages] = useState<PodcastMessage[]>([]);
   const [needs, setNeeds] = useState<DfwNeedPost[]>([]);
   const [studios, setStudios] = useState<DfwStudio[]>([]);
   const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
@@ -599,6 +632,17 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
   const [demoNeeds, setDemoNeeds] = useState<DfwNeedPost[]>([]);
   const [demoStudios, setDemoStudios] = useState<DfwStudio[]>([]);
   const [demoKudos, setDemoKudos] = useState<PodcastKudo[]>([]);
+  const [demoMessages, setDemoMessages] = useState<PodcastMessage[]>([]);
+
+  // Built-in DM Chat Modal State
+  const [activeDmTarget, setActiveDmTarget] = useState<{
+    userId: string;
+    name: string;
+    photo_url?: string;
+  } | null>(null);
+  const [dmInput, setDmInput] = useState('');
+  const [isSendingDm, setIsSendingDm] = useState(false);
+  const dmBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Notifications & Shared Public Kit Viewer State
   const [showNotifModal, setShowNotifModal] = useState(false);
@@ -783,9 +827,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
         await navigator.share({ title: `${BRAND_NAME} DFW`, url: text });
         return;
       }
-    } catch {
-      // Fall back to clipboard if user cancels native share or unsupported
-    }
+    } catch {}
     try {
       await navigator.clipboard.writeText(text);
       showToast(successMsg);
@@ -806,22 +848,54 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     copyToClipboard(url, 'Invite link copied — send to a DFW host or guest!');
   };
 
-  // Direct Message Handoff (integrates with Hub DMS tab or custom callback)
-  const handleDirectMessage = (targetUserId: string, targetName: string) => {
-    if (targetUserId.startsWith('demo-')) {
-      showToast(`Demo DM thread with ${targetName}`);
-      return;
-    }
-    if (onMessageUser) {
+  // Open Built-in DM Chat Modal
+  const handleDirectMessage = (targetUserId: string, targetName: string, photoUrl?: string) => {
+    const found = effectiveProfiles.find((p) => p.user_id === targetUserId);
+    setActiveDmTarget({
+      userId: targetUserId,
+      name: targetName,
+      photo_url: photoUrl || found?.photo_url,
+    });
+    if (onMessageUser && !targetUserId.startsWith('demo-')) {
       onMessageUser(targetUserId, targetName);
+    }
+  };
+
+  // Send a DM (saves to Supabase `podcast_messages` or local Demo state)
+  const handleSendDm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDmTarget || !dmInput.trim()) return;
+    const text = dmInput.trim();
+
+    if (activeDmTarget.userId.startsWith('demo-') || demoMode) {
+      const newMsg: PodcastMessage = {
+        id: `demo-msg-${Date.now()}`,
+        sender_id: effectiveUserId,
+        receiver_id: activeDmTarget.userId,
+        body: text,
+        created_at: new Date().toISOString(),
+      };
+      setDemoMessages((prev) => [...prev, newMsg]);
+      setDmInput('');
       return;
     }
-    window.dispatchEvent(
-      new CustomEvent('table:open-dm', {
-        detail: { userId: targetUserId, name: targetName },
-      })
-    );
-    showToast(`Opening DM with ${targetName}...`);
+
+    if (!supabase || !userId) return;
+    setIsSendingDm(true);
+    try {
+      const { data, error } = await supabase
+        .from('podcast_messages')
+        .insert([{ sender_id: userId, receiver_id: activeDmTarget.userId, body: text }])
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) setMessages((prev) => [...prev, data]);
+      setDmInput('');
+    } catch (err: any) {
+      alert('Could not send message: ' + err.message);
+    } finally {
+      setIsSendingDm(false);
+    }
   };
 
   // Toggle Full Demo Mode
@@ -837,12 +911,13 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
       setDemoNeeds(DEMO_NEEDS);
       setDemoStudios(DEMO_STUDIOS);
       setDemoKudos(DEMO_KUDOS);
+      setDemoMessages(createInitialDemoMessages(me));
       setDemoBookings(createInitialDemoBookings(me, myProfile?.name || 'Host'));
       setDemoMode(true);
       setActiveTab('matches');
       setNetworkFilter('all');
       triggerSweepAndEnter();
-      showToast('Demo Mode ON — Deck, Needs, Studios & Rooms loaded');
+      showToast('Demo Mode ON — Deck, DMs, Needs, Studios & Rooms loaded');
     } else {
       setDemoMode(false);
       setDemoConnections([]);
@@ -850,8 +925,10 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
       setDemoNeeds([]);
       setDemoStudios([]);
       setDemoKudos([]);
+      setDemoMessages([]);
       setDemoBookings([]);
       if (activeBookingId?.startsWith('demo-booking-')) setActiveBookingId(null);
+      if (activeDmTarget?.userId.startsWith('demo-')) setActiveDmTarget(null);
       showToast('Demo Mode OFF — back to live data');
     }
   };
@@ -876,7 +953,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     }
     setIsLoading(true);
     try {
-      const [profRes, connRes, kudosRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
+      const [profRes, connRes, kudosRes, needsRes, studiosRes, bookingsRes, msgsRes] = await Promise.all([
         supabase.from('podcast_profiles').select('*').order('updated_at', { ascending: false }),
         supabase.from('podcast_connections').select('*'),
         supabase.from('podcast_kudos').select('*'),
@@ -889,6 +966,13 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
               .or(`host_user_id.eq.${userId},guest_user_id.eq.${userId}`)
               .order('created_at', { ascending: false })
           : Promise.resolve({ data: [] }),
+        userId
+          ? supabase
+              .from('podcast_messages')
+              .select('*')
+              .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+              .order('created_at', { ascending: true })
+          : Promise.resolve({ data: [] }),
       ]);
 
       const allProfiles: PodcastProfile[] = profRes.data || [];
@@ -898,8 +982,8 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
       setNeeds(needsRes.data || []);
       setStudios(studiosRes.data || []);
       setBookings(bookingsRes.data || []);
+      setMessages(msgsRes.data || []);
 
-      // Check URL for shared ?kit=<user_id> or ?invite=<user_id>
       const params = new URLSearchParams(window.location.search);
       const kitParam = params.get('kit');
       if (kitParam) {
@@ -1092,10 +1176,32 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     () => (demoMode ? [...demoKudos, ...kudos] : kudos),
     [demoMode, demoKudos, kudos]
   );
+  const effectiveMessages = useMemo(
+    () => (demoMode ? [...demoMessages, ...messages] : messages),
+    [demoMode, demoMessages, messages]
+  );
   const effectivePassedIds = useMemo(
     () => (demoMode ? [...demoPassedIds, ...passedIds] : passedIds),
     [demoMode, demoPassedIds, passedIds]
   );
+
+  // Active DM thread messages
+  const activeDmMessages = useMemo(() => {
+    if (!activeDmTarget) return [];
+    return effectiveMessages
+      .filter(
+        (m) =>
+          (m.sender_id === effectiveUserId && m.receiver_id === activeDmTarget.userId) ||
+          (m.sender_id === activeDmTarget.userId && m.receiver_id === effectiveUserId)
+      )
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }, [effectiveMessages, activeDmTarget, effectiveUserId]);
+
+  useEffect(() => {
+    if (activeDmTarget) {
+      setTimeout(() => dmBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+    }
+  }, [activeDmMessages.length, activeDmTarget]);
 
   // Follow / Unfollow helpers
   const isFollowing = (targetId: string) =>
@@ -1120,9 +1226,25 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   };
 
-  // Activity & Match Notifications derived from live connections & bookings
+  // Activity & Match Notifications (includes incoming DMs!)
   const notifications = useMemo<ActivityNotification[]>(() => {
     const list: ActivityNotification[] = [];
+
+    effectiveMessages
+      .filter((m) => m.receiver_id === effectiveUserId)
+      .slice(-5)
+      .reverse()
+      .forEach((m) => {
+        const sender = effectiveProfiles.find((p) => p.user_id === m.sender_id);
+        if (!sender) return;
+        list.push({
+          id: `notif-dm-${m.id}`,
+          type: 'dm',
+          title: `Message from ${sender.name}`,
+          subtitle: m.body,
+          dmTarget: { userId: sender.user_id, name: sender.name },
+        });
+      });
 
     effectiveConnections
       .filter((c) => c.following_id === effectiveUserId)
@@ -1162,7 +1284,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     });
 
     return list;
-  }, [effectiveConnections, effectiveProfiles, effectiveBookings, effectiveUserId]);
+  }, [effectiveMessages, effectiveConnections, effectiveProfiles, effectiveBookings, effectiveUserId]);
 
   const unreadNotifCount = useMemo(
     () => notifications.filter((n) => !seenNotifIds.includes(n.id)).length,
@@ -2123,7 +2245,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
             <button
               type="button"
               onClick={handleOpenNotifications}
-              title="Activity & Match Alerts"
+              title="Activity, DMs & Match Alerts"
               className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
             >
               <Bell size={13} />
@@ -2156,7 +2278,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
               onClick={handleOpenMyKit}
               className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
             >
-              <User size={12} /> {myProfile ? 'Kit' : 'Kit'}
+              <User size={12} /> Kit
             </button>
             <button
               type="button"
@@ -2263,7 +2385,8 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                             : activeBooking.host_user_id,
                           activeBooking.host_user_id === effectiveUserId
                             ? activeBooking.guest_name
-                            : activeBooking.host_name
+                            : activeBooking.host_name,
+                          activeBooking.guest_photo_url
                         )
                       }
                       className={`px-3 py-2 rounded-full border text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 transition ${glassPill}`}
@@ -2632,7 +2755,6 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                                         isFlipped ? 'pointer-events-none' : ''
                                       }`}
                                     >
-                                      {/* CC LIGHT SWEEP: LIVE SPECULAR REFLECTION WHILE DRAGGING */}
                                       <div
                                         className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px] transition-opacity duration-300"
                                         style={{ opacity: isDragging ? Math.max(0.28, dragIntensity * 0.95) : 0 }}
@@ -2648,7 +2770,6 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                                         />
                                       </div>
 
-                                      {/* CC LIGHT SWEEP: AUTO SWEEP ON CARD ENTRY / FLIP */}
                                       <div
                                         key={`front-sweep-${sweepKey}`}
                                         className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px]"
@@ -3088,7 +3209,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                                 <>
                                   <button
                                     type="button"
-                                    onClick={() => handleDirectMessage(profile.user_id, profile.name)}
+                                    onClick={() => handleDirectMessage(profile.user_id, profile.name, profile.photo_url)}
                                     className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${glassPill}`}
                                   >
                                     <MessageCircle size={13} /> DM
@@ -3307,6 +3428,110 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
         </main>
       </div>
 
+      {/* ======================== MODAL: BUILT-IN DIRECT MESSAGE CHAT ======================== */}
+      {activeDmTarget && (
+        <div
+          className="fixed inset-0 z-[98] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setActiveDmTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full sm:max-w-md h-[82vh] sm:h-[74vh] rounded-t-[28px] sm:rounded-[28px] border backdrop-blur-3xl flex flex-col overflow-hidden shadow-2xl ${
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
+            }`}
+          >
+            {/* Chat Header */}
+            <div
+              className={`shrink-0 px-4 py-3.5 border-b flex items-center justify-between gap-2 ${
+                isDarkGlass ? 'border-white/[0.08]' : 'border-black/[0.06]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-white/[0.06] flex items-center justify-center font-bold text-xs">
+                  {activeDmTarget.photo_url ? (
+                    <img src={activeDmTarget.photo_url} alt={activeDmTarget.name} className="w-full h-full object-cover" />
+                  ) : (
+                    getInitials(activeDmTarget.name)
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold truncate">{activeDmTarget.name}</p>
+                  <p className={`text-[10px] font-medium ${mutedText}`}>Direct Message</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveDmTarget(null)}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            {/* Message Thread */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5">
+              {activeDmMessages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center px-6 space-y-1.5">
+                  <MessageCircle size={22} className={subtleText} />
+                  <p className="text-xs font-bold">Start the conversation</p>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    Coordinate studio details, coffee spots, or episode ideas with {activeDmTarget.name}.
+                  </p>
+                </div>
+              ) : (
+                activeDmMessages.map((msg) => {
+                  const isMine = msg.sender_id === effectiveUserId;
+                  return (
+                    <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
+                          isMine
+                            ? isDarkGlass
+                              ? 'bg-[#f5f5f7] text-[#111113] rounded-br-sm'
+                              : 'bg-[#111113] text-white rounded-br-sm'
+                            : isDarkGlass
+                            ? 'bg-white/[0.08] text-white rounded-bl-sm'
+                            : 'bg-[#f2f1ed] text-[#111113] rounded-bl-sm'
+                        }`}
+                      >
+                        {msg.body}
+                      </div>
+                      <span className={`text-[9px] mt-1 px-1 ${subtleText}`}>
+                        {formatMessageTime(msg.created_at)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={dmBottomRef} />
+            </div>
+
+            {/* Composer */}
+            <form
+              onSubmit={handleSendDm}
+              className={`shrink-0 p-3 border-t flex items-center gap-2 ${
+                isDarkGlass ? 'border-white/[0.08]' : 'border-black/[0.06]'
+              }`}
+            >
+              <input
+                type="text"
+                value={dmInput}
+                onChange={(e) => setDmInput(e.target.value)}
+                placeholder={`Message ${activeDmTarget.name}...`}
+                className={`${inputClass} rounded-full`}
+              />
+              <button
+                type="submit"
+                disabled={isSendingDm || !dmInput.trim()}
+                className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-40 transition ${primaryBtn}`}
+              >
+                {isSendingDm ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ======================== MODAL: ACTIVITY & MATCH NOTIFICATIONS ======================== */}
       {showNotifModal && (
         <div
@@ -3322,7 +3547,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold">Activity</h3>
-                <p className={`text-[11px] ${mutedText}`}>Matches, Episode Rooms &amp; Releases</p>
+                <p className={`text-[11px] ${mutedText}`}>Messages, Matches &amp; Episode Rooms</p>
               </div>
               <button
                 type="button"
@@ -3345,7 +3570,9 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                     type="button"
                     onClick={() => {
                       setShowNotifModal(false);
-                      if (n.bookingId) {
+                      if (n.dmTarget) {
+                        handleDirectMessage(n.dmTarget.userId, n.dmTarget.name);
+                      } else if (n.bookingId) {
                         setActiveTab('bookings');
                         setActiveBookingId(n.bookingId);
                       } else if (n.type === 'match') {
@@ -3359,7 +3586,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                     className={`w-full text-left p-3 rounded-2xl border transition ${glassSub}`}
                   >
                     <p className="text-xs font-bold">{n.title}</p>
-                    <p className={`text-[11px] mt-0.5 ${mutedText}`}>{n.subtitle}</p>
+                    <p className={`text-[11px] mt-0.5 line-clamp-2 ${mutedText}`}>{n.subtitle}</p>
                   </button>
                 ))}
               </div>
@@ -3867,7 +4094,6 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
                   {myProfile.bio && <p className={`text-xs leading-relaxed ${mutedText}`}>{myProfile.bio}</p>}
                 </div>
 
-                {/* Share Public Kit & Invite Creator Growth Actions */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
