@@ -30,12 +30,17 @@ import {
   Upload,
   LogOut,
   RotateCcw,
+  Square,
+  Award,
+  Coffee,
+  Lock,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
 const BRAND_NAME = 'TABLE';
 
 export type MemberRole = 'Host' | 'Guest' | 'Creative' | 'Studio Host';
+export type BookingFormat = 'In-Person (DFW)' | 'Remote' | '15-Min Coffee / Vibe Check';
 
 interface PodcastNetworkTabProps {
   supabase?: any;
@@ -65,6 +70,15 @@ export interface PodcastConnection {
   id: string;
   follower_id: string;
   following_id: string;
+  created_at?: string;
+}
+
+export interface PodcastKudo {
+  id: string;
+  booking_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  badge: string;
   created_at?: string;
 }
 
@@ -107,7 +121,7 @@ export interface EpisodeBooking {
   guest_talking_points: string[];
   show_title: string;
   date_label?: string;
-  format: 'In-Person (DFW)' | 'Remote';
+  format: BookingFormat;
   status: 'Confirmed' | 'Pending';
   prep_questions: string[];
   release_signed: boolean;
@@ -146,6 +160,12 @@ const SHOW_VIBES = [
   'Devotional & Encouraging',
   'Comedy & Culture',
   'Storytelling',
+];
+
+const KUDOS_BADGES = [
+  'Showed Up Prepared',
+  'Great On-Mic Energy',
+  'Published & Shared Clips',
 ];
 
 function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
@@ -193,10 +213,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [myProfile, setMyProfile] = useState<PodcastProfile | null>(null);
   const [profiles, setProfiles] = useState<PodcastProfile[]>([]);
   const [connections, setConnections] = useState<PodcastConnection[]>([]);
+  const [kudos, setKudos] = useState<PodcastKudo[]>([]);
   const [needs, setNeeds] = useState<DfwNeedPost[]>([]);
   const [studios, setStudios] = useState<DfwStudio[]>([]);
   const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
+  const [togglingKudoBadge, setTogglingKudoBadge] = useState<string | null>(null);
 
   // Swipe Deck State
   const passedStorageKey = `pn_passed_ids_${userId || 'guest'}`;
@@ -253,6 +275,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingAudio, setIsUploadingAudio] = useState(false);
 
+  // In-Browser 30s Mic Check Recorder State
+  const [isRecordingMic, setIsRecordingMic] = useState(false);
+  const [recordSecondsLeft, setRecordSecondsLeft] = useState(30);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   // Active Views & Modals
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -265,7 +295,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   // Booking Request Form
   const [bookDate, setBookDate] = useState('');
-  const [bookFormat, setBookFormat] = useState<'In-Person (DFW)' | 'Remote'>('In-Person (DFW)');
+  const [bookFormat, setBookFormat] = useState<BookingFormat>('In-Person (DFW)');
   const [bookQuestion, setBookQuestion] = useState('');
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
 
@@ -325,9 +355,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
     setIsLoading(true);
     try {
-      const [profRes, connRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
+      const [profRes, connRes, kudosRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
         supabase.from('podcast_profiles').select('*').order('updated_at', { ascending: false }),
         supabase.from('podcast_connections').select('*'),
+        supabase.from('podcast_kudos').select('*'),
         supabase.from('podcast_needs').select('*').order('created_at', { ascending: false }),
         supabase.from('podcast_studios').select('*').order('created_at', { ascending: false }),
         userId
@@ -342,6 +373,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       const allProfiles: PodcastProfile[] = profRes.data || [];
       setProfiles(allProfiles);
       setConnections(connRes.data || []);
+      setKudos(kudosRes.data || []);
       setNeeds(needsRes.data || []);
       setStudios(studiosRes.data || []);
       setBookings(bookingsRes.data || []);
@@ -384,6 +416,100 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     loadNetworkData();
   }, [supabase, userId]);
 
+  // Cleanup audio & recorder on unmount
+  useEffect(() => {
+    return () => {
+      audioPlayerRef.current?.pause();
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  // In-Browser 30-Second Voice Recording
+  const stopMicRecording = () => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecordingMic(false);
+  };
+
+  const startMicRecording = async () => {
+    if (!supabase || !userId) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Mic recording not supported here — use Upload instead');
+      return;
+    }
+    try {
+      audioPlayerRef.current?.pause();
+      setPlayingMicId(null);
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+      ];
+      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      recordedChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+
+        const finalType = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(recordedChunksRef.current, { type: finalType });
+        if (blob.size === 0) return;
+
+        setIsUploadingAudio(true);
+        try {
+          const ext = finalType.includes('mp4') ? 'm4a' : 'webm';
+          const path = `podcast-mic-checks/${userId}-${Date.now()}.${ext}`;
+          const { error } = await supabase.storage
+            .from('avatars')
+            .upload(path, blob, { contentType: finalType, upsert: true });
+          if (error) throw error;
+          const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+          if (data?.publicUrl) {
+            setDraftProfile((prev) => ({ ...prev, mic_check_url: data.publicUrl }));
+            showToast('30s Mic Check recorded & ready');
+          }
+        } catch (err: any) {
+          alert('Could not save recording: ' + err.message);
+        } finally {
+          setIsUploadingAudio(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecordingMic(true);
+      setRecordSecondsLeft(30);
+
+      recordTimerRef.current = setInterval(() => {
+        setRecordSecondsLeft((prev) => {
+          if (prev <= 1) {
+            stopMicRecording();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch {
+      showToast('Microphone permission denied');
+    }
+  };
+
   // Follow / Unfollow helpers
   const isFollowing = (targetId: string) =>
     connections.some((c) => c.follower_id === userId && c.following_id === targetId);
@@ -396,6 +522,16 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const getFollowerCount = (targetId: string) =>
     connections.filter((c) => c.following_id === targetId).length;
+
+  const getProfileKudos = (targetId: string) => {
+    const counts: Record<string, number> = {};
+    kudos
+      .filter((k) => k.to_user_id === targetId)
+      .forEach((k) => {
+        counts[k.badge] = (counts[k.badge] || 0) + 1;
+      });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  };
 
   const myFollowingCount = useMemo(
     () => connections.filter((c) => c.follower_id === userId).length,
@@ -441,6 +577,45 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
+  // Toggle One-Click Kudos inside Episode Room
+  const handleToggleKudo = async (booking: EpisodeBooking, badge: string) => {
+    if (!supabase || !userId) return;
+    const toUserId = booking.host_user_id === userId ? booking.guest_user_id : booking.host_user_id;
+    if (!toUserId || toUserId === userId) return;
+
+    setTogglingKudoBadge(badge);
+    try {
+      const existing = kudos.find(
+        (k) => k.booking_id === booking.id && k.from_user_id === userId && k.badge === badge
+      );
+      if (existing) {
+        const { error } = await supabase.from('podcast_kudos').delete().eq('id', existing.id);
+        if (error) throw error;
+        setKudos((prev) => prev.filter((k) => k.id !== existing.id));
+      } else {
+        const { data, error } = await supabase
+          .from('podcast_kudos')
+          .insert([
+            {
+              booking_id: booking.id,
+              from_user_id: userId,
+              to_user_id: toUserId,
+              badge,
+            },
+          ])
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) setKudos((prev) => [...prev, data]);
+        showToast(`Awarded "${badge}"`);
+      }
+    } catch (err: any) {
+      alert('Could not save kudos: ' + err.message);
+    } finally {
+      setTogglingKudoBadge(null);
+    }
+  };
+
   // Real Audio Playback for 30s Mic Check
   const toggleMicCheck = (id: string, url?: string) => {
     if (!url) {
@@ -461,12 +636,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     audio.play().catch(() => showToast('Could not play audio clip'));
     setPlayingMicId(id);
   };
-
-  useEffect(() => {
-    return () => {
-      audioPlayerRef.current?.pause();
-    };
-  }, []);
 
   const matchedProfiles = useMemo(() => {
     return profiles
@@ -664,7 +833,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         guest_photo_url: bookingTarget.photo_url || null,
         guest_bio: bookingTarget.bio || '',
         guest_talking_points: bookingTarget.talking_points || [],
-        show_title: myProfile?.show_name || `${hostName} × ${bookingTarget.name}`,
+        show_title:
+          bookFormat === '15-Min Coffee / Vibe Check'
+            ? `Coffee / Vibe Check — ${hostName} × ${bookingTarget.name}`
+            : myProfile?.show_name || `${hostName} × ${bookingTarget.name}`,
         date_label: bookDate.trim() || 'TBD',
         format: bookFormat,
         status: 'Confirmed',
@@ -1185,6 +1357,43 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   </div>
                 )}
 
+                {/* One-Click Reputation Kudos */}
+                <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
+                  <div className="flex items-center gap-1.5">
+                    <Award size={14} className="text-[#ff4d00]" />
+                    <p className="text-xs font-black">Give Reputation Kudos</p>
+                  </div>
+                  <p className={`text-[10px] ${mutedText}`}>
+                    Tap to endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — displays as verified badges on their profile.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {KUDOS_BADGES.map((badge) => {
+                      const awarded = kudos.some(
+                        (k) =>
+                          k.booking_id === activeBooking.id &&
+                          k.from_user_id === userId &&
+                          k.badge === badge
+                      );
+                      return (
+                        <button
+                          key={badge}
+                          type="button"
+                          disabled={togglingKudoBadge === badge}
+                          onClick={() => handleToggleKudo(activeBooking, badge)}
+                          className={`px-3 py-1.5 rounded-full border text-[10px] font-extrabold transition flex items-center gap-1 ${
+                            awarded
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                              : glassPill
+                          }`}
+                        >
+                          {awarded && <CheckCircle2 size={11} />}
+                          {badge}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Post-Episode Promo / Clip Drop */}
                 <div className={`p-3.5 rounded-2xl border space-y-2.5 ${glassSub}`}>
                   <p className="text-xs font-black flex items-center gap-1.5">
@@ -1350,6 +1559,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             const { profile, score } = currentSwipeCard;
                             const followsMe = isFollowedBy(profile.user_id);
                             const followerCount = getFollowerCount(profile.user_id);
+                            const earnedKudos = getProfileKudos(profile.user_id);
 
                             return (
                               <div
@@ -1447,6 +1657,20 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     </p>
                                   )}
 
+                                  {/* Earned Reputation Badges */}
+                                  {earnedKudos.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {earnedKudos.map(([badge, count]) => (
+                                        <span
+                                          key={badge}
+                                          className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
+                                        >
+                                          <Award size={10} /> {badge} {count > 1 ? `×${count}` : ''}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+
                                   <div className="flex flex-wrap gap-1.5">
                                     {(profile.lanes || []).slice(0, 3).map((lane) => (
                                       <span
@@ -1530,7 +1754,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         <p className={`text-xs ${mutedText}`}>
                           {passedIds.length > 0
                             ? `You’ve cycled through all available profiles (${passedIds.length} passed). Want to take another look?`
-                            : 'Check your Following or Connected tabs to book episodes, or check back as new DFW creators join.'}
+                            : 'Check your Connected tab to book episodes or coffee chats, or check back as new DFW creators join.'}
                         </p>
                         {passedIds.length > 0 && (
                           <button
@@ -1559,6 +1783,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       const following = isFollowing(profile.user_id);
                       const followsMe = isFollowedBy(profile.user_id);
                       const mutual = following && followsMe;
+                      const earnedKudos = getProfileKudos(profile.user_id);
 
                       return (
                         <div
@@ -1593,6 +1818,19 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             </div>
                           </div>
 
+                          {earnedKudos.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {earnedKudos.map(([badge, count]) => (
+                                <span
+                                  key={badge}
+                                  className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold inline-flex items-center gap-1"
+                                >
+                                  <Award size={9} /> {badge} {count > 1 ? `×${count}` : ''}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
@@ -1602,13 +1840,23 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                             >
                               <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setBookingTarget(profile)}
-                              className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
-                            >
-                              <Calendar size={13} /> Book Episode
-                            </button>
+
+                            {mutual ? (
+                              <button
+                                type="button"
+                                onClick={() => setBookingTarget(profile)}
+                                className="flex-1 py-2 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow"
+                              >
+                                <Calendar size={13} /> Book / Coffee
+                              </button>
+                            ) : (
+                              <div
+                                title="Booking unlocks once they swipe right back"
+                                className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 opacity-60 ${glassSub}`}
+                              >
+                                <Lock size={11} /> Awaiting Mutual
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -1746,7 +1994,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <div>
                     <h2 className="text-sm font-black">Your Episode Rooms</h2>
                     <p className={`text-[11px] ${mutedText}`}>
-                      Tap any room for Press Kit, Prep Questions &amp; Digital Release Form
+                      Tap any room for Press Kit, Prep Questions, Kudos &amp; Release Form
                     </p>
                   </div>
 
@@ -1754,7 +2002,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
                       <p className="text-sm font-black">No Episode Rooms yet</p>
                       <p className={`text-xs ${mutedText}`}>
-                        Swipe right to connect with a creator, then open your Following or Connected list to book an Episode Room.
+                        Once you and a creator mutually connect, tap "Book / Coffee" in your Connected tab to open a room.
                       </p>
                     </div>
                   ) : (
@@ -1806,7 +2054,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         </div>
       </main>
 
-      {/* ======================== MODAL: BOOK EPISODE ======================== */}
+      {/* ======================== MODAL: BOOK EPISODE OR COFFEE ======================== */}
       {bookingTarget && (
         <div
           className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
@@ -1848,6 +2096,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => setBookFormat('15-Min Coffee / Vibe Check')}
+                className={`w-full py-2 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
+                  bookFormat === '15-Min Coffee / Vibe Check'
+                    ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
+                    : glassSub
+                }`}
+              >
+                <Coffee size={13} /> 15-Min Coffee / Vibe Check
+              </button>
+
               <input
                 type="text"
                 required
@@ -1860,7 +2120,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 rows={2}
                 value={bookQuestion}
                 onChange={(e) => setBookQuestion(e.target.value)}
-                placeholder="First prep question or episode angle (optional)"
+                placeholder="First prep question, coffee spot, or episode angle (optional)"
                 className={`${inputClass} resize-none`}
               />
             </div>
@@ -2107,7 +2367,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       {showProfileModal && (
         <div
           className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setShowProfileModal(false)}
+          onClick={() => {
+            if (isRecordingMic) stopMicRecording();
+            setShowProfileModal(false);
+          }}
         >
           <form
             onSubmit={handleSaveProfile}
@@ -2123,7 +2386,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
               <button
                 type="button"
-                onClick={() => setShowProfileModal(false)}
+                onClick={() => {
+                  if (isRecordingMic) stopMicRecording();
+                  setShowProfileModal(false);
+                }}
                 className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
               >
                 <X size={13} />
@@ -2224,20 +2490,60 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               className={`${inputClass} resize-none`}
             />
 
-            {/* 30s Mic Check Audio Upload */}
-            <button
-              type="button"
-              onClick={() => audioInputRef.current?.click()}
-              disabled={isUploadingAudio}
-              className={`w-full py-2.5 px-3 rounded-2xl border border-dashed text-xs font-bold flex items-center justify-center gap-2 transition ${glassSub}`}
-            >
-              {isUploadingAudio ? (
-                <Loader2 size={14} className="animate-spin text-[#ff4d00]" />
-              ) : (
-                <Upload size={14} className="text-[#ff4d00]" />
-              )}
-              {draftProfile.mic_check_url ? 'Replace 30s Mic Check Audio' : 'Upload 30s Mic Check Audio (MP3/M4A)'}
-            </button>
+            {/* 30s Mic Check: In-Browser Voice Recorder + Upload + Preview */}
+            <div className={`p-3 rounded-2xl border space-y-2 ${glassSub}`}>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-black flex items-center gap-1.5">
+                  <Mic size={13} className="text-[#ff4d00]" /> 30s Mic Check Intro
+                </p>
+                {draftProfile.mic_check_url && !isRecordingMic && (
+                  <button
+                    type="button"
+                    onClick={() => toggleMicCheck('draft-preview', draftProfile.mic_check_url)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ff4d00]/20 text-[#ff4d00] text-[10px] font-black"
+                  >
+                    {playingMicId === 'draft-preview' ? <Pause size={10} /> : <Play size={10} />}
+                    {playingMicId === 'draft-preview' ? 'Pause' : 'Preview'}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {isRecordingMic ? (
+                  <button
+                    type="button"
+                    onClick={stopMicRecording}
+                    className="col-span-2 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-2 animate-pulse"
+                  >
+                    <Square size={12} className="fill-white" /> Stop Recording (0:{recordSecondsLeft.toString().padStart(2, '0')})
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={startMicRecording}
+                      disabled={isUploadingAudio}
+                      className="py-2 px-3 rounded-xl bg-[#ff4d00] hover:bg-orange-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Mic size={13} /> Record 30s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => audioInputRef.current?.click()}
+                      disabled={isUploadingAudio}
+                      className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${glassPill}`}
+                    >
+                      {isUploadingAudio ? (
+                        <Loader2 size={13} className="animate-spin text-[#ff4d00]" />
+                      ) : (
+                        <Upload size={13} className="text-[#ff4d00]" />
+                      )}
+                      Upload File
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
 
             {/* Toggles */}
             <div className="grid grid-cols-2 gap-2">
@@ -2309,7 +2615,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
             <button
               type="submit"
-              disabled={isSavingProfile || !draftProfile.name.trim()}
+              disabled={isSavingProfile || isRecordingMic || !draftProfile.name.trim()}
               className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-40"
             >
               {isSavingProfile ? 'Saving...' : 'Save Media Kit'}
@@ -2320,4 +2626,3 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     </div>
   );
 }
-
