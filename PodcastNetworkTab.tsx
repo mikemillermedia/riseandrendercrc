@@ -185,7 +185,7 @@ const KUDOS_BADGES = [
 
 const WAVEFORM_BARS = [30, 60, 88, 48, 76, 40, 96, 58, 74, 36, 86, 52, 68, 42, 78, 46];
 
-// Local-only sample creators for Demo Mode (never written to Supabase)
+// ==================== DEMO MODE SAMPLE DATA (LOCAL ONLY) ====================
 const DEMO_PROFILES: PodcastProfile[] = [
   {
     user_id: 'demo-1',
@@ -331,6 +331,169 @@ const DEMO_PROFILES: PodcastProfile[] = [
   },
 ];
 
+const DEMO_NEEDS: DfwNeedPost[] = [
+  {
+    id: 'demo-need-1',
+    user_id: 'demo-1',
+    author_name: 'Jordan Vance',
+    author_role: 'Host',
+    city: 'Dallas, TX',
+    title: 'Need a last-minute guest for Thursday afternoon in Bishop Arts',
+    details: 'Our scheduled guest had a flight delay. Looking for a DFW founder or creative who can talk faith + work for 45 mins. Full 3-cam video setup ready.',
+    timeframe: 'Thu 2:00 PM',
+    tag: 'Last-Minute Guest',
+    created_at: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+  },
+  {
+    id: 'demo-need-2',
+    user_id: 'demo-4',
+    author_name: 'Elena Morales',
+    author_role: 'Host',
+    city: 'Irving, TX',
+    title: 'Looking for 2 DFW shows for a January trailer swap',
+    details: 'We average ~1,800 downloads/ep with young adults in DFW. Would love to cross-promote with other local faith & culture podcasts.',
+    timeframe: 'Next 2 Weeks',
+    tag: 'Cross-Promo Swap',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
+  },
+  {
+    id: 'demo-need-3',
+    user_id: 'demo-2',
+    author_name: 'Maya Brooks',
+    author_role: 'Guest',
+    city: 'Fort Worth, TX',
+    title: 'Available for in-person podcast recordings in Fort Worth / Arlington',
+    details: 'Launching my new devotional book next month and have open mornings Tue–Thu to come on local shows and share clips.',
+    timeframe: 'Tue–Thu Mornings',
+    tag: 'Guest Available',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 22).toISOString(),
+  },
+  {
+    id: 'demo-need-4',
+    user_id: 'demo-5',
+    author_name: 'Caleb Okafor',
+    author_role: 'Studio Host',
+    city: 'Frisco, TX',
+    title: 'Looking for a backup camera op for a live panel taping',
+    details: 'Paid 3-hour gig running B-cam (Sony FX30) for a 4-person Christian leadership roundtable.',
+    timeframe: 'Sat 10:00 AM',
+    tag: 'Need Editor / Crew',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 36).toISOString(),
+  },
+];
+
+const DEMO_STUDIOS: DfwStudio[] = [
+  {
+    id: 'demo-studio-1',
+    user_id: 'demo-5',
+    name: 'Northside Sound Lab',
+    city: 'Frisco, TX',
+    type: 'Creator Studio',
+    mics: 4,
+    video_cameras: 3,
+    rate_label: '$75/hr • Member Discount',
+    availability: 'Mon–Sat Daytime & Evenings',
+    contact_info: 'caleb@northsidesound.example',
+  },
+  {
+    id: 'demo-studio-2',
+    user_id: 'demo-1',
+    name: 'Bishop Arts Table Room',
+    city: 'Dallas, TX',
+    type: 'Partner Space',
+    mics: 3,
+    video_cameras: 2,
+    rate_label: '$60/hr (Audio + Raw 4K)',
+    availability: 'Tue–Fri 9 AM – 6 PM',
+    contact_info: '@jordanvance.dfw',
+  },
+  {
+    id: 'demo-studio-3',
+    user_id: 'demo-4',
+    name: 'Grace Collective Media Suite',
+    city: 'Irving, TX',
+    type: 'Church Media Room',
+    mics: 4,
+    video_cameras: 2,
+    rate_label: 'Free for TABLE Members',
+    availability: 'Tue & Thu Afternoons',
+    contact_info: 'media@gracecollective.example',
+  },
+  {
+    id: 'demo-studio-4',
+    user_id: 'demo-3',
+    name: 'Frame & Frequency Loft',
+    city: 'Arlington, TX',
+    type: 'Creator Studio',
+    mics: 2,
+    video_cameras: 3,
+    rate_label: '$85/hr w/ Engineer',
+    availability: 'By Appointment',
+    contact_info: '@devoncarter.dp',
+  },
+];
+
+const DEMO_KUDOS: PodcastKudo[] = [
+  { id: 'dk-1', booking_id: 'demo-bk-1', from_user_id: 'demo-4', to_user_id: 'demo-1', badge: 'Showed Up Prepared' },
+  { id: 'dk-2', booking_id: 'demo-bk-1', from_user_id: 'demo-4', to_user_id: 'demo-1', badge: 'Great On-Mic Energy' },
+  { id: 'dk-3', booking_id: 'demo-bk-2', from_user_id: 'demo-1', to_user_id: 'demo-3', badge: 'Published & Shared Clips' },
+  { id: 'dk-4', booking_id: 'demo-bk-3', from_user_id: 'demo-1', to_user_id: 'demo-4', badge: 'Great On-Mic Energy' },
+];
+
+function createInitialDemoBookings(meId: string, myName: string): EpisodeBooking[] {
+  return [
+    {
+      id: 'demo-booking-1',
+      host_user_id: meId,
+      guest_user_id: 'demo-1',
+      host_name: myName,
+      guest_name: 'Jordan Vance',
+      guest_headline: 'Founder & Host • Faith + Business',
+      guest_city: 'Dallas, TX',
+      guest_bio: 'Interviewing DFW founders, creatives, and pastors on building sustainable work without losing your soul.',
+      guest_talking_points: [
+        'Pricing creative work with integrity',
+        'Avoiding burnout as a bi-vocational creator',
+      ],
+      show_title: 'Built on the Rock × TABLE Collab',
+      date_label: 'Thu 2:00 PM CST',
+      format: 'In-Person (DFW)',
+      status: 'Confirmed',
+      prep_questions: [
+        'What was the turning point that made you leave agency life for Kingdom-first media?',
+        'How can DFW podcasters collaborate locally instead of competing?',
+      ],
+      release_signed: false,
+      clip_links: [],
+    },
+    {
+      id: 'demo-booking-2',
+      host_user_id: meId,
+      guest_user_id: 'demo-4',
+      host_name: myName,
+      guest_name: 'Elena Morales',
+      guest_headline: 'Young Adults Pastor & Podcaster',
+      guest_city: 'Irving, TX',
+      guest_bio: 'Candid conversations on culture, apologetics, and following Jesus in your 20s and 30s.',
+      guest_talking_points: [
+        'Making faith content that does not feel cringe',
+        'Building real community in a transient city',
+      ],
+      show_title: 'Coffee / Vibe Check — Elena Morales',
+      date_label: 'Mon 10:30 AM CST',
+      format: '15-Min Coffee / Vibe Check',
+      status: 'Confirmed',
+      prep_questions: ['Quick coffee at Ascension in Irving to map out a 2-part episode swap.'],
+      release_signed: true,
+      release_signed_at: 'Dec 15, 2026, 11:15 AM',
+      clip_links: [
+        { label: 'Full Episode (YouTube)', url: 'https://youtube.com' },
+        { label: 'Vertical Reel #1', url: 'https://instagram.com' },
+      ],
+    },
+  ];
+}
+
 function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
   if (!me) return 75;
   let score = 60;
@@ -413,6 +576,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [demoConnections, setDemoConnections] = useState<PodcastConnection[]>([]);
   const [demoPassedIds, setDemoPassedIds] = useState<string[]>([]);
   const [demoBookings, setDemoBookings] = useState<EpisodeBooking[]>([]);
+  const [demoNeeds, setDemoNeeds] = useState<DfwNeedPost[]>([]);
+  const [demoStudios, setDemoStudios] = useState<DfwStudio[]>([]);
+  const [demoKudos, setDemoKudos] = useState<PodcastKudo[]>([]);
 
   // First-Time Onboarding Wizard & My Kit View/Edit State
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
@@ -568,7 +734,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     setTimeout(() => setToast(null), 2400);
   };
 
-  // Toggle Demo Mode (seeds 2 incoming demo follows so you can test mutual Connected + Booking)
+  // Toggle Full Demo Mode (populates Deck, Needs, Studios, Rooms, and Kudos locally)
   const handleToggleDemoMode = () => {
     setFlippedCardId(null);
     if (!demoMode) {
@@ -578,15 +744,22 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         { id: 'demo-conn-in-4', follower_id: 'demo-4', following_id: me },
       ]);
       setDemoPassedIds([]);
+      setDemoNeeds(DEMO_NEEDS);
+      setDemoStudios(DEMO_STUDIOS);
+      setDemoKudos(DEMO_KUDOS);
+      setDemoBookings(createInitialDemoBookings(me, myProfile?.name || 'Host'));
       setDemoMode(true);
       setActiveTab('matches');
       setNetworkFilter('all');
       triggerSweepAndEnter();
-      showToast('Demo Mode ON — 6 sample DFW cards loaded');
+      showToast('Demo Mode ON — Deck, Needs, Studios & Rooms loaded');
     } else {
       setDemoMode(false);
       setDemoConnections([]);
       setDemoPassedIds([]);
+      setDemoNeeds([]);
+      setDemoStudios([]);
+      setDemoKudos([]);
       setDemoBookings([]);
       if (activeBookingId?.startsWith('demo-booking-')) setActiveBookingId(null);
       showToast('Demo Mode OFF — back to live data');
@@ -809,6 +982,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     () => (demoMode ? [...demoBookings, ...bookings] : bookings),
     [demoMode, demoBookings, bookings]
   );
+  const effectiveNeeds = useMemo(
+    () => (demoMode ? [...demoNeeds, ...needs] : needs),
+    [demoMode, demoNeeds, needs]
+  );
+  const effectiveStudios = useMemo(
+    () => (demoMode ? [...demoStudios, ...studios] : studios),
+    [demoMode, demoStudios, studios]
+  );
+  const effectiveKudos = useMemo(
+    () => (demoMode ? [...demoKudos, ...kudos] : kudos),
+    [demoMode, demoKudos, kudos]
+  );
   const effectivePassedIds = useMemo(
     () => (demoMode ? [...demoPassedIds, ...passedIds] : passedIds),
     [demoMode, demoPassedIds, passedIds]
@@ -829,7 +1014,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const getProfileKudos = (targetId: string) => {
     const counts: Record<string, number> = {};
-    kudos
+    effectiveKudos
       .filter((k) => k.to_user_id === targetId)
       .forEach((k) => {
         counts[k.badge] = (counts[k.badge] || 0) + 1;
@@ -848,7 +1033,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   );
 
   const handleToggleFollow = async (target: PodcastProfile) => {
-    // Handle Demo Mode profiles locally without touching Supabase
     if (target.user_id.startsWith('demo-')) {
       const currentlyFollowing = isFollowing(target.user_id);
       if (currentlyFollowing) {
@@ -902,14 +1086,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   // Toggle One-Click Kudos inside Episode Room
   const handleToggleKudo = async (booking: EpisodeBooking, badge: string) => {
+    const toUserId = booking.host_user_id === effectiveUserId ? booking.guest_user_id : booking.host_user_id;
+    if (!toUserId || toUserId === effectiveUserId) return;
+
     if (booking.id.startsWith('demo-booking-')) {
-      showToast(`Demo kudos "${badge}" tapped`);
+      const existing = demoKudos.find(
+        (k) => k.booking_id === booking.id && k.from_user_id === effectiveUserId && k.badge === badge
+      );
+      if (existing) {
+        setDemoKudos((prev) => prev.filter((k) => k.id !== existing.id));
+      } else {
+        setDemoKudos((prev) => [
+          ...prev,
+          { id: `dk-${Date.now()}`, booking_id: booking.id, from_user_id: effectiveUserId, to_user_id: toUserId, badge },
+        ]);
+        showToast(`Awarded "${badge}" (Demo)`);
+      }
       return;
     }
-    if (!supabase || !userId) return;
-    const toUserId = booking.host_user_id === userId ? booking.guest_user_id : booking.host_user_id;
-    if (!toUserId || toUserId === userId) return;
 
+    if (!supabase || !userId) return;
     setTogglingKudoBadge(badge);
     try {
       const existing = kudos.find(
@@ -983,7 +1179,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       .sort((a, b) => b.score - a.score);
   }, [effectiveProfiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, effectiveConnections]);
 
-  // Swipe Deck: unseen profiles
   const swipeDeck = useMemo(() => {
     return matchedProfiles.filter(
       ({ profile }) => !isFollowing(profile.user_id) && !effectivePassedIds.includes(profile.user_id)
@@ -1129,7 +1324,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Upload Avatar to Supabase Storage
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !supabase || !userId) return;
@@ -1152,7 +1346,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Upload 30s Mic Check Audio to Supabase Storage
   const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !supabase || !userId) return;
@@ -1175,7 +1368,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Create Booking -> Opens Episode Room (handles Demo Mode locally)
+  // Create Booking -> Opens Episode Room
   const handleCreateBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookingTarget) return;
@@ -1203,7 +1396,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       clip_links: [],
     };
 
-    if (bookingTarget.user_id.startsWith('demo-')) {
+    if (bookingTarget.user_id.startsWith('demo-') || demoMode) {
       const localBooking: EpisodeBooking = {
         id: `demo-booking-${Date.now()}`,
         ...basePayload,
@@ -1245,22 +1438,38 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Post a DFW Need
+  // Post a DFW Need (local-only in Demo Mode)
   const handlePostNeed = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !userId || !needTitle.trim()) return;
+    if (!needTitle.trim()) return;
+
+    const payload = {
+      user_id: effectiveUserId,
+      author_name: myProfile?.name || 'Member',
+      author_role: (myProfile?.role || 'Host') as MemberRole,
+      city: myProfile?.city || 'Dallas, TX',
+      title: needTitle.trim(),
+      details: needDetails.trim(),
+      timeframe: needTimeframe.trim() || 'Flexible',
+      tag: needTag,
+    };
+
+    if (demoMode) {
+      setDemoNeeds((prev) => [
+        { id: `demo-need-${Date.now()}`, ...payload, created_at: new Date().toISOString() },
+        ...prev,
+      ]);
+      setNeedTitle('');
+      setNeedDetails('');
+      setNeedTimeframe('');
+      setShowNeedModal(false);
+      showToast('Posted to Demo DFW Needs');
+      return;
+    }
+
+    if (!supabase || !userId) return;
     setIsPostingNeed(true);
     try {
-      const payload = {
-        user_id: userId,
-        author_name: myProfile?.name || 'Member',
-        author_role: myProfile?.role || 'Host',
-        city: myProfile?.city || 'Dallas, TX',
-        title: needTitle.trim(),
-        details: needDetails.trim(),
-        timeframe: needTimeframe.trim() || 'Flexible',
-        tag: needTag,
-      };
       const { data, error } = await supabase
         .from('podcast_needs')
         .insert([payload])
@@ -1281,28 +1490,46 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const handleDeleteNeed = async (id: string) => {
+    if (id.startsWith('demo-need-')) {
+      setDemoNeeds((prev) => prev.filter((n) => n.id !== id));
+      return;
+    }
     if (!supabase) return;
     const { error } = await supabase.from('podcast_needs').delete().eq('id', id);
     if (!error) setNeeds((prev) => prev.filter((n) => n.id !== id));
   };
 
-  // List a DFW Studio
+  // List a DFW Studio (local-only in Demo Mode)
   const handlePostStudio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !userId || !studioName.trim()) return;
+    if (!studioName.trim()) return;
+
+    const payload = {
+      user_id: effectiveUserId,
+      name: studioName.trim(),
+      city: studioCity,
+      type: studioType,
+      mics: studioMics,
+      video_cameras: studioCameras,
+      rate_label: studioRate.trim() || 'Contact for rate',
+      availability: studioAvailability.trim() || 'By appointment',
+      contact_info: studioContact.trim(),
+    };
+
+    if (demoMode) {
+      setDemoStudios((prev) => [{ id: `demo-studio-${Date.now()}`, ...payload }, ...prev]);
+      setStudioName('');
+      setStudioRate('');
+      setStudioAvailability('');
+      setStudioContact('');
+      setShowStudioModal(false);
+      showToast('Studio added to Demo Directory');
+      return;
+    }
+
+    if (!supabase || !userId) return;
     setIsPostingStudio(true);
     try {
-      const payload = {
-        user_id: userId,
-        name: studioName.trim(),
-        city: studioCity,
-        type: studioType,
-        mics: studioMics,
-        video_cameras: studioCameras,
-        rate_label: studioRate.trim() || 'Contact for rate',
-        availability: studioAvailability.trim() || 'By appointment',
-        contact_info: studioContact.trim(),
-      };
       const { data, error } = await supabase
         .from('podcast_studios')
         .insert([payload])
@@ -1664,18 +1891,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
         {/* HEADER */}
         <header
-          className={`relative z-10 shrink-0 px-4 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
+          className={`relative z-10 shrink-0 px-3.5 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
             isDarkGlass
               ? 'bg-[#0b0b0d]/80 border-white/[0.07] text-[#f5f5f7]'
               : 'bg-[#f3f2ee]/85 border-black/[0.06] text-[#111113]'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {activeBooking ? (
               <button
                 type="button"
                 onClick={() => setActiveBookingId(null)}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+                className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition ${glassPill}`}
               >
                 <ArrowLeft size={14} />
               </button>
@@ -1692,19 +1919,20 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black tracking-[0.06em] truncate">{BRAND_NAME}</span>
-                <span
-                  className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-                    isDarkGlass
-                      ? 'bg-[#e85d2a]/15 text-[#f08c62] border border-[#e85d2a]/25'
-                      : 'bg-black/[0.06] text-black/65'
-                  }`}
-                >
-                  DFW
-                </span>
-                {demoMode && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-amber-300 text-[8px] font-black uppercase tracking-wider">
+                <span className="text-sm font-black tracking-[0.06em] shrink-0">{BRAND_NAME}</span>
+                {demoMode ? (
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-amber-500 text-[8px] font-black uppercase tracking-wider shrink-0">
                     DEMO
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                      isDarkGlass
+                        ? 'bg-[#e85d2a]/15 text-[#f08c62] border border-[#e85d2a]/25'
+                        : 'bg-black/[0.06] text-black/65'
+                    }`}
+                  >
+                    DFW
                   </span>
                 )}
               </div>
@@ -1716,14 +1944,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={handleToggleDemoMode}
-              title={demoMode ? 'Exit Demo Mode' : 'Load 6 Demo DFW Cards'}
+              title={demoMode ? 'Exit Demo Mode' : 'Load Full Demo Data'}
               className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
                 demoMode
-                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-500'
                   : glassPill
               }`}
             >
@@ -1740,9 +1968,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="button"
               onClick={handleOpenMyKit}
-              className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
+              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
             >
-              <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
+              <User size={12} /> {myProfile ? 'My Kit' : 'Kit'}
             </button>
             <button
               type="button"
@@ -1766,8 +1994,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               {(
                 [
                   { id: 'matches', label: 'Discover' },
-                  { id: 'needs', label: 'Needs' },
-                  { id: 'studios', label: 'Studios' },
+                  { id: 'needs', label: `Needs (${effectiveNeeds.length})` },
+                  { id: 'studios', label: `Studios (${effectiveStudios.length})` },
                   { id: 'bookings', label: `Rooms (${effectiveBookings.length})` },
                 ] as const
               ).map((t) => (
@@ -1775,7 +2003,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`py-1.5 rounded-full text-[11px] font-bold transition truncate px-1 ${
+                  className={`py-1.5 rounded-full text-[10px] font-bold transition truncate px-1 ${
                     activeTab === t.id
                       ? isDarkGlass
                         ? 'bg-white/[0.14] text-white shadow-xs'
@@ -1930,10 +2158,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {KUDOS_BADGES.map((badge) => {
-                        const awarded = kudos.some(
+                        const awarded = effectiveKudos.some(
                           (k) =>
                             k.booking_id === activeBooking.id &&
-                            k.from_user_id === userId &&
+                            k.from_user_id === effectiveUserId &&
                             k.badge === badge
                         );
                         return (
@@ -2100,7 +2328,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       currentSwipeCard ? (
                         <div className="space-y-4">
                           <div className="relative select-none" style={{ perspective: '1400px' }}>
-                            {/* APPLE DESIGN AWARDS LUMINOUS HALATION RING BURST ON SWIPE */}
                             {haloBurst && (
                               <div
                                 key={haloBurst.key}
@@ -2122,7 +2349,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               </div>
                             )}
 
-                            {/* Next Card Preview Underneath */}
                             {nextSwipeCard && (
                               <div
                                 className={`pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-[28px] border transition-all duration-300 ${glassCard}`}
@@ -2160,7 +2386,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     isCardEntering ? 'pn-card-rise-run' : ''
                                   }`}
                                 >
-                                  {/* CONNECT / PASS SWIPE STAMPS */}
                                   {connectOpacity > 0 && (
                                     <div
                                       style={{ opacity: connectOpacity }}
@@ -2178,7 +2403,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                     </div>
                                   )}
 
-                                  {/* 3D APPLE-MOTION FLIPPER STAGE */}
                                   <div
                                     style={{
                                       transformStyle: 'preserve-3d',
@@ -2237,7 +2461,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                         />
                                       </div>
 
-                                      {/* HERO PORTRAIT */}
                                       <div className="relative px-4 pt-48 pb-3 flex flex-col justify-end overflow-hidden">
                                         <div
                                           className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden"
@@ -2738,7 +2961,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       </button>
                     </div>
 
-                    {needs.length === 0 ? (
+                    {effectiveNeeds.length === 0 ? (
                       <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
                         <p className="text-sm font-bold">No active DFW needs yet</p>
                         <p className={`text-xs ${mutedText}`}>
@@ -2746,7 +2969,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         </p>
                       </div>
                     ) : (
-                      needs.map((n) => (
+                      effectiveNeeds.map((n) => (
                         <div key={n.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2 ${glassCard}`}>
                           <div className="flex items-center justify-between gap-2">
                             <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
@@ -2756,7 +2979,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               <span className={`text-[10px] font-medium ${mutedText}`}>
                                 {n.city} • {formatShortDate(n.created_at)}
                               </span>
-                              {n.user_id === userId && (
+                              {(n.user_id === effectiveUserId || n.id.startsWith('demo-need-')) && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteNeed(n.id)}
@@ -2799,7 +3022,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       </button>
                     </div>
 
-                    {studios.length === 0 ? (
+                    {effectiveStudios.length === 0 ? (
                       <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
                         <p className="text-sm font-bold">No DFW studios listed yet</p>
                         <p className={`text-xs ${mutedText}`}>
@@ -2807,7 +3030,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         </p>
                       </div>
                     ) : (
-                      studios.map((st) => (
+                      effectiveStudios.map((st) => (
                         <div key={st.id} className={`p-4 rounded-[24px] border backdrop-blur-2xl space-y-2.5 ${glassCard}`}>
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -2819,7 +3042,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 <MapPin size={11} /> {st.city} • {st.availability}
                               </p>
                             </div>
-                            <span className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold ${glassSub}`}>
+                            <span className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold shrink-0 ${glassSub}`}>
                               {st.rate_label}
                             </span>
                           </div>
