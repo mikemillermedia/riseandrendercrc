@@ -39,6 +39,7 @@ import {
   ExternalLink,
   Edit2,
   RefreshCw,
+  FlaskConical,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -184,6 +185,152 @@ const KUDOS_BADGES = [
 
 const WAVEFORM_BARS = [30, 60, 88, 48, 76, 40, 96, 58, 74, 36, 86, 52, 68, 42, 78, 46];
 
+// Local-only sample creators for Demo Mode (never written to Supabase)
+const DEMO_PROFILES: PodcastProfile[] = [
+  {
+    user_id: 'demo-1',
+    name: 'Jordan Vance',
+    role: 'Host',
+    city: 'Dallas, TX',
+    show_name: 'Built on the Rock Pod',
+    headline: 'Founder & Host • Faith + Business',
+    bio: 'Interviewing DFW founders, creatives, and pastors on building sustainable work without losing your soul.',
+    testimony_hook: 'Walked away from a toxic agency to build a Kingdom-first media studio in Bishop Arts.',
+    lanes: ['Faith & Entrepreneurship', 'Leadership & Ministry', 'Creative Arts & Media'],
+    vibes: ['Deep-Dive Interview', 'Raw & Unfiltered'],
+    talking_points: [
+      'Pricing creative work with integrity',
+      'Avoiding burnout as a bi-vocational creator',
+      'Why local DFW collabs beat chasing algorithms',
+    ],
+    in_person_dfw: true,
+    ready_this_week: true,
+    social_links: {
+      podcast: 'https://open.spotify.com',
+      instagram: '@jordanvance.dfw',
+      youtube: 'https://youtube.com',
+    },
+  },
+  {
+    user_id: 'demo-2',
+    name: 'Maya Brooks',
+    role: 'Guest',
+    city: 'Fort Worth, TX',
+    show_name: 'Grace in the Grind',
+    headline: 'Author, Speaker & Marriage Coach',
+    bio: 'Helping young married couples navigate communication, calling, and real-life ministry in the middle of busy seasons.',
+    testimony_hook: 'How God restored our marriage after year three nearly broke us.',
+    lanes: ['Marriage & Family', 'Testimony & Story', 'Devotional & Encouraging'],
+    vibes: ['Storytelling', 'Devotional & Encouraging'],
+    talking_points: [
+      'Honest conversations Christian couples avoid',
+      'Building rhythms of rest in a hustle culture',
+      'Turning private healing into public ministry',
+    ],
+    in_person_dfw: true,
+    ready_this_week: false,
+    social_links: {
+      instagram: '@mayabrooks.tx',
+      website: 'https://example.com',
+    },
+  },
+  {
+    user_id: 'demo-3',
+    name: 'Devon Carter',
+    role: 'Creative',
+    city: 'Arlington, TX',
+    show_name: 'Frame & Frequency',
+    headline: 'Video Producer & Podcast Editor',
+    bio: 'Multi-cam lighting, crisp audio mixing, and vertical clip systems for DFW podcasts that want a cinema look.',
+    testimony_hook: 'Started editing church sermons on a cracked laptop—now producing 6 weekly video shows.',
+    lanes: ['Creative Arts & Media', 'Faith & Entrepreneurship'],
+    vibes: ['Raw & Unfiltered', 'Storytelling'],
+    talking_points: [
+      '3 lighting tweaks that make any room look 4K',
+      'Turning 1 hour of podcasting into 12 Reels',
+      'Audio mistakes that make listeners click off',
+    ],
+    in_person_dfw: true,
+    ready_this_week: true,
+    social_links: {
+      youtube: 'https://youtube.com',
+      instagram: '@devoncarter.dp',
+      tiktok: '@devoncarter.dp',
+    },
+  },
+  {
+    user_id: 'demo-4',
+    name: 'Elena Morales',
+    role: 'Host',
+    city: 'Irving, TX',
+    show_name: 'Unscripted Faith',
+    headline: 'Young Adults Pastor & Podcaster',
+    bio: 'Candid conversations on culture, apologetics, and following Jesus in your 20s and 30s across the metroplex.',
+    testimony_hook: 'Answering the real questions Gen Z is asking that nobody talks about on Sunday morning.',
+    lanes: ['Culture & Apologetics', 'Youth & Young Adults', 'Testimony & Story'],
+    vibes: ['Comedy & Culture', 'Raw & Unfiltered'],
+    talking_points: [
+      'Deconstruction vs. deeper discipleship',
+      'Making faith content that does not feel cringe',
+      'Building real community in a transient city',
+    ],
+    in_person_dfw: true,
+    ready_this_week: true,
+    social_links: {
+      podcast: 'https://podcasts.apple.com',
+      instagram: '@elenamorales.tx',
+      tiktok: '@unscriptedfaith',
+    },
+  },
+  {
+    user_id: 'demo-5',
+    name: 'Caleb Okafor',
+    role: 'Studio Host',
+    city: 'Frisco, TX',
+    show_name: 'Northside Sound Lab',
+    headline: 'Audio Engineer & Studio Owner',
+    bio: 'Running a 4-mic, 3-camera podcast room in Frisco built for Christian creators, authors, and local leaders.',
+    testimony_hook: 'Built a space where creators can just sit down, pray, and hit record without stressing gear.',
+    lanes: ['Creative Arts & Media', 'Worship & Music', 'Leadership & Ministry'],
+    vibes: ['Deep-Dive Interview', 'Storytelling'],
+    talking_points: [
+      'Choosing the right mic for your voice',
+      'How to prep guests so they relax on camera',
+      'Live-switching video to cut editing time in half',
+    ],
+    in_person_dfw: true,
+    ready_this_week: false,
+    social_links: {
+      instagram: '@northsidesounddfw',
+      website: 'https://example.com',
+    },
+  },
+  {
+    user_id: 'demo-6',
+    name: 'Tessa Holloway',
+    role: 'Guest',
+    city: 'Plano, TX',
+    show_name: 'Songs in the Night',
+    headline: 'Worship Leader & Songwriter',
+    bio: 'Writing scripture-rooted worship songs and sharing stories of creative obedience and overcoming stage anxiety.',
+    testimony_hook: 'Wrote my most-streamed song in a hospital waiting room at 2 AM.',
+    lanes: ['Worship & Music', 'Testimony & Story', 'Creative Arts & Media'],
+    vibes: ['Devotional & Encouraging', 'Storytelling'],
+    talking_points: [
+      'Songwriting from seasons of waiting',
+      'Staying grounded when ministry gets visible',
+      'Collaborating with independent Christian artists',
+    ],
+    in_person_dfw: false,
+    ready_this_week: true,
+    social_links: {
+      podcast: 'https://open.spotify.com',
+      youtube: 'https://youtube.com',
+      instagram: '@tessahollowaymusic',
+    },
+  },
+];
+
 function computeMatchScore(me: PodcastProfile | null, other: PodcastProfile): number {
   if (!me) return 75;
   let score = 60;
@@ -243,6 +390,7 @@ function getSocialPills(links?: SocialLinks) {
 export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTabProps) {
   const navigate = useNavigate();
   const [isDarkGlass, setIsDarkGlass] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState<'matches' | 'needs' | 'studios' | 'bookings'>('matches');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | MemberRole>('All');
@@ -260,6 +408,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
   const [togglingKudoBadge, setTogglingKudoBadge] = useState<string | null>(null);
+
+  // Local-only Demo Mode State (never touches Supabase)
+  const [demoConnections, setDemoConnections] = useState<PodcastConnection[]>([]);
+  const [demoPassedIds, setDemoPassedIds] = useState<string[]>([]);
+  const [demoBookings, setDemoBookings] = useState<EpisodeBooking[]>([]);
 
   // First-Time Onboarding Wizard & My Kit View/Edit State
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
@@ -307,7 +460,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     } catch {}
   }, [passedIds, passedStorageKey]);
 
-  // Draft Profile Form State (for Onboarding Wizard & Editing My Kit)
+  // Draft Profile Form State
   const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
     user_id: userId || '',
     name: '',
@@ -415,6 +568,31 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     setTimeout(() => setToast(null), 2400);
   };
 
+  // Toggle Demo Mode (seeds 2 incoming demo follows so you can test mutual Connected + Booking)
+  const handleToggleDemoMode = () => {
+    setFlippedCardId(null);
+    if (!demoMode) {
+      const me = userId || 'demo-me';
+      setDemoConnections([
+        { id: 'demo-conn-in-1', follower_id: 'demo-1', following_id: me },
+        { id: 'demo-conn-in-4', follower_id: 'demo-4', following_id: me },
+      ]);
+      setDemoPassedIds([]);
+      setDemoMode(true);
+      setActiveTab('matches');
+      setNetworkFilter('all');
+      triggerSweepAndEnter();
+      showToast('Demo Mode ON — 6 sample DFW cards loaded');
+    } else {
+      setDemoMode(false);
+      setDemoConnections([]);
+      setDemoPassedIds([]);
+      setDemoBookings([]);
+      if (activeBookingId?.startsWith('demo-booking-')) setActiveBookingId(null);
+      showToast('Demo Mode OFF — back to live data');
+    }
+  };
+
   // Sign out handler
   const handleLogout = async () => {
     try {
@@ -504,7 +682,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     loadNetworkData();
   }, [supabase, userId]);
 
-  // Cleanup audio & timers on unmount
   useEffect(() => {
     return () => {
       audioPlayerRef.current?.pause();
@@ -618,18 +795,37 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
+  // Effective combined data when Demo Mode is active
+  const effectiveUserId = userId || 'demo-me';
+  const effectiveProfiles = useMemo(
+    () => (demoMode ? [...DEMO_PROFILES, ...profiles] : profiles),
+    [demoMode, profiles]
+  );
+  const effectiveConnections = useMemo(
+    () => (demoMode ? [...demoConnections, ...connections] : connections),
+    [demoMode, demoConnections, connections]
+  );
+  const effectiveBookings = useMemo(
+    () => (demoMode ? [...demoBookings, ...bookings] : bookings),
+    [demoMode, demoBookings, bookings]
+  );
+  const effectivePassedIds = useMemo(
+    () => (demoMode ? [...demoPassedIds, ...passedIds] : passedIds),
+    [demoMode, demoPassedIds, passedIds]
+  );
+
   // Follow / Unfollow helpers
   const isFollowing = (targetId: string) =>
-    connections.some((c) => c.follower_id === userId && c.following_id === targetId);
+    effectiveConnections.some((c) => c.follower_id === effectiveUserId && c.following_id === targetId);
 
   const isFollowedBy = (targetId: string) =>
-    connections.some((c) => c.follower_id === targetId && c.following_id === userId);
+    effectiveConnections.some((c) => c.follower_id === targetId && c.following_id === effectiveUserId);
 
   const isMutualConnection = (targetId: string) =>
     isFollowing(targetId) && isFollowedBy(targetId);
 
   const getFollowerCount = (targetId: string) =>
-    connections.filter((c) => c.following_id === targetId).length;
+    effectiveConnections.filter((c) => c.following_id === targetId).length;
 
   const getProfileKudos = (targetId: string) => {
     const counts: Record<string, number> = {};
@@ -642,16 +838,35 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const myFollowingCount = useMemo(
-    () => connections.filter((c) => c.follower_id === userId).length,
-    [connections, userId]
+    () => effectiveConnections.filter((c) => c.follower_id === effectiveUserId).length,
+    [effectiveConnections, effectiveUserId]
   );
 
   const myFollowerCount = useMemo(
-    () => connections.filter((c) => c.following_id === userId).length,
-    [connections, userId]
+    () => effectiveConnections.filter((c) => c.following_id === effectiveUserId).length,
+    [effectiveConnections, effectiveUserId]
   );
 
   const handleToggleFollow = async (target: PodcastProfile) => {
+    // Handle Demo Mode profiles locally without touching Supabase
+    if (target.user_id.startsWith('demo-')) {
+      const currentlyFollowing = isFollowing(target.user_id);
+      if (currentlyFollowing) {
+        setDemoConnections((prev) =>
+          prev.filter((c) => !(c.follower_id === effectiveUserId && c.following_id === target.user_id))
+        );
+        showToast(`Unfollowed ${target.name} (Demo)`);
+      } else {
+        setDemoConnections((prev) => [
+          ...prev,
+          { id: `demo-conn-${Date.now()}`, follower_id: effectiveUserId, following_id: target.user_id },
+        ]);
+        const mutual = isFollowedBy(target.user_id);
+        showToast(mutual ? `You & ${target.name} are Connected! (Demo)` : `Connected with ${target.name} (Demo)`);
+      }
+      return;
+    }
+
     if (!supabase || !userId) return;
     setTogglingFollowId(target.user_id);
     try {
@@ -687,6 +902,10 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   // Toggle One-Click Kudos inside Episode Room
   const handleToggleKudo = async (booking: EpisodeBooking, badge: string) => {
+    if (booking.id.startsWith('demo-booking-')) {
+      showToast(`Demo kudos "${badge}" tapped`);
+      return;
+    }
     if (!supabase || !userId) return;
     const toUserId = booking.host_user_id === userId ? booking.guest_user_id : booking.host_user_id;
     if (!toUserId || toUserId === userId) return;
@@ -746,7 +965,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const matchedProfiles = useMemo(() => {
-    return profiles
+    return effectiveProfiles
       .filter((p) => p.user_id !== userId)
       .map((p) => ({ profile: p, score: computeMatchScore(myProfile, p) }))
       .filter(({ profile }) => {
@@ -762,14 +981,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         return true;
       })
       .sort((a, b) => b.score - a.score);
-  }, [profiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, connections]);
+  }, [effectiveProfiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, effectiveConnections]);
 
   // Swipe Deck: unseen profiles
   const swipeDeck = useMemo(() => {
     return matchedProfiles.filter(
-      ({ profile }) => !isFollowing(profile.user_id) && !passedIds.includes(profile.user_id)
+      ({ profile }) => !isFollowing(profile.user_id) && !effectivePassedIds.includes(profile.user_id)
     );
-  }, [matchedProfiles, passedIds, connections]);
+  }, [matchedProfiles, effectivePassedIds, effectiveConnections]);
 
   const currentSwipeCard = swipeDeck[0] || null;
   const nextSwipeCard = swipeDeck[1] || null;
@@ -782,7 +1001,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     setExitDirection(direction);
     setDragX(direction === 'right' ? 460 : -460);
 
-    // Trigger Apple Design Awards luminous halation ring burst
     setHaloBurst({ key: Date.now(), type: direction === 'right' ? 'connect' : 'pass' });
     if (haloTimerRef.current) clearTimeout(haloTimerRef.current);
     haloTimerRef.current = setTimeout(() => setHaloBurst(null), 900);
@@ -791,7 +1009,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       if (direction === 'right') {
         handleToggleFollow(target);
       } else {
-        setPassedIds((prev) => (prev.includes(target.user_id) ? prev : [...prev, target.user_id]));
+        if (target.user_id.startsWith('demo-')) {
+          setDemoPassedIds((prev) => (prev.includes(target.user_id) ? prev : [...prev, target.user_id]));
+        } else {
+          setPassedIds((prev) => (prev.includes(target.user_id) ? prev : [...prev, target.user_id]));
+        }
         showToast(`Passed on ${target.name}`);
       }
       setExitDirection(null);
@@ -803,6 +1025,13 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const handleUndoPass = () => {
+    if (demoMode && demoPassedIds.length > 0) {
+      setFlippedCardId(null);
+      setDemoPassedIds((prev) => prev.slice(0, -1));
+      triggerSweepAndEnter();
+      showToast('Brought back previous profile');
+      return;
+    }
     if (passedIds.length === 0) return;
     setFlippedCardId(null);
     setPassedIds((prev) => prev.slice(0, -1));
@@ -812,6 +1041,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const handleResetDeck = () => {
     setFlippedCardId(null);
+    setDemoPassedIds([]);
     setPassedIds([]);
     triggerSweepAndEnter();
     showToast('Deck reset — cycling through all profiles');
@@ -849,7 +1079,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
+  const activeBooking = effectiveBookings.find((b) => b.id === activeBookingId) || null;
 
   // Save My Media Kit Profile to Supabase
   const handleSaveProfile = async (e?: React.FormEvent) => {
@@ -945,38 +1175,55 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Create Booking -> Opens Episode Room
+  // Create Booking -> Opens Episode Room (handles Demo Mode locally)
   const handleCreateBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !userId || !bookingTarget) return;
+    if (!bookingTarget) return;
+
+    const hostName = myProfile?.name || 'Host';
+    const basePayload = {
+      host_user_id: effectiveUserId,
+      guest_user_id: bookingTarget.user_id,
+      host_name: hostName,
+      guest_name: bookingTarget.name,
+      guest_headline: bookingTarget.headline || bookingTarget.role,
+      guest_city: bookingTarget.city,
+      guest_photo_url: bookingTarget.photo_url || undefined,
+      guest_bio: bookingTarget.bio || '',
+      guest_talking_points: bookingTarget.talking_points || [],
+      show_title:
+        bookFormat === '15-Min Coffee / Vibe Check'
+          ? `Coffee / Vibe Check — ${hostName} × ${bookingTarget.name}`
+          : myProfile?.show_name || `${hostName} × ${bookingTarget.name}`,
+      date_label: bookDate.trim() || 'TBD',
+      format: bookFormat,
+      status: 'Confirmed' as const,
+      prep_questions: bookQuestion.trim() ? [bookQuestion.trim()] : [],
+      release_signed: false,
+      clip_links: [],
+    };
+
+    if (bookingTarget.user_id.startsWith('demo-')) {
+      const localBooking: EpisodeBooking = {
+        id: `demo-booking-${Date.now()}`,
+        ...basePayload,
+      };
+      setDemoBookings((prev) => [localBooking, ...prev]);
+      setBookingTarget(null);
+      setBookDate('');
+      setBookQuestion('');
+      setActiveTab('bookings');
+      setActiveBookingId(localBooking.id);
+      showToast(`Demo Episode Room opened with ${bookingTarget.name}`);
+      return;
+    }
+
+    if (!supabase || !userId) return;
     setIsCreatingBooking(true);
     try {
-      const hostName = myProfile?.name || 'Host';
-      const payload = {
-        host_user_id: userId,
-        guest_user_id: bookingTarget.user_id,
-        host_name: hostName,
-        guest_name: bookingTarget.name,
-        guest_headline: bookingTarget.headline || bookingTarget.role,
-        guest_city: bookingTarget.city,
-        guest_photo_url: bookingTarget.photo_url || null,
-        guest_bio: bookingTarget.bio || '',
-        guest_talking_points: bookingTarget.talking_points || [],
-        show_title:
-          bookFormat === '15-Min Coffee / Vibe Check'
-            ? `Coffee / Vibe Check — ${hostName} × ${bookingTarget.name}`
-            : myProfile?.show_name || `${hostName} × ${bookingTarget.name}`,
-        date_label: bookDate.trim() || 'TBD',
-        format: bookFormat,
-        status: 'Confirmed',
-        prep_questions: bookQuestion.trim() ? [bookQuestion.trim()] : [],
-        release_signed: false,
-        clip_links: [],
-      };
-
       const { data, error } = await supabase
         .from('podcast_bookings')
-        .insert([payload])
+        .insert([{ ...basePayload, guest_photo_url: bookingTarget.photo_url || null }])
         .select()
         .single();
 
@@ -1124,7 +1371,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   };
 
   const saveReleaseSignature = async () => {
-    if (!supabase || !activeBooking || !sigCanvasRef.current || !hasDrawnSigRef.current) return;
+    if (!activeBooking || !sigCanvasRef.current || !hasDrawnSigRef.current) return;
     const dataUrl = sigCanvasRef.current.toDataURL('image/png');
     const stamp = new Date().toLocaleString('en-US', {
       month: 'short',
@@ -1134,6 +1381,20 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       minute: '2-digit',
     });
 
+    if (activeBooking.id.startsWith('demo-booking-')) {
+      setDemoBookings((prev) =>
+        prev.map((b) =>
+          b.id === activeBooking.id
+            ? { ...b, release_signed: true, release_signed_at: stamp, release_signature_data_url: dataUrl }
+            : b
+        )
+      );
+      setShowSignatureModal(false);
+      showToast('Demo Media Release signed');
+      return;
+    }
+
+    if (!supabase) return;
     const { error } = await supabase
       .from('podcast_bookings')
       .update({
@@ -1166,11 +1427,23 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
   const handleAddClipLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !activeBooking || !clipUrl.trim()) return;
+    if (!activeBooking || !clipUrl.trim()) return;
     const updatedLinks = [
       ...(activeBooking.clip_links || []),
       { label: clipLabel.trim() || 'Episode Link / Clip', url: clipUrl.trim() },
     ];
+
+    if (activeBooking.id.startsWith('demo-booking-')) {
+      setDemoBookings((prev) =>
+        prev.map((b) => (b.id === activeBooking.id ? { ...b, clip_links: updatedLinks } : b))
+      );
+      setClipLabel('');
+      setClipUrl('');
+      showToast('Dropped link into Demo Room');
+      return;
+    }
+
+    if (!supabase) return;
     const { error } = await supabase
       .from('podcast_bookings')
       .update({ clip_links: updatedLinks })
@@ -1244,7 +1517,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const connectOpacity = Math.min(1, Math.max(0, (dragX - 25) / 80));
   const passOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 80));
   const dragIntensity = Math.min(1, Math.abs(dragX) / 140);
-  // Real-time CC Light Sweep position driven by dragX (-120% to +120%)
   const liveSweepOffset = Math.max(-135, Math.min(135, (dragX / 150) * 115));
   const mySocialPills = getSocialPills(myProfile?.social_links);
 
@@ -1357,7 +1629,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           isDarkGlass ? 'bg-[#0b0b0d]' : 'bg-[#f3f2ee]'
         }`}
       >
-        {/* SUBTLE INFREQUENT AMBIENT HALATION (Rests 76% of the time, slow 30s cycle) */}
+        {/* SUBTLE INFREQUENT AMBIENT HALATION */}
         <div
           className="pointer-events-none fixed inset-0 z-0 pn-ambient-halation"
           style={{
@@ -1367,7 +1639,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           }}
         />
 
-        {/* MOTION-ACTIVATED CHROMATIC HALATION BLOOM (Only active during swipe, flip, or audio) */}
+        {/* MOTION-ACTIVATED CHROMATIC HALATION BLOOM */}
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out"
           style={{
@@ -1378,7 +1650,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           }}
         />
 
-        {/* MOTION-ACTIVATED ANALOG FILM GRAIN (Zero grit at rest; subtle grain only during motion) */}
+        {/* MOTION-ACTIVATED ANALOG FILM GRAIN */}
         <div
           className={`pointer-events-none fixed -inset-4 z-[1] transition-opacity duration-500 ease-out ${
             isInMotion ? 'pn-grain-motion' : ''
@@ -1430,6 +1702,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 >
                   DFW
                 </span>
+                {demoMode && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-amber-300 text-[8px] font-black uppercase tracking-wider">
+                    DEMO
+                  </span>
+                )}
               </div>
               <p className={`text-[10px] font-medium truncate ${mutedText}`}>
                 {activeBooking
@@ -1442,6 +1719,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={handleToggleDemoMode}
+              title={demoMode ? 'Exit Demo Mode' : 'Load 6 Demo DFW Cards'}
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
+                demoMode
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                  : glassPill
+              }`}
+            >
+              <FlaskConical size={13} />
+            </button>
+            <button
+              type="button"
               onClick={() => setIsDarkGlass((d) => !d)}
               className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
               title="Toggle Light / Dark"
@@ -1451,7 +1740,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
             <button
               type="button"
               onClick={handleOpenMyKit}
-              className={`inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
+              className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
             >
               <User size={12} /> {myProfile ? 'My Kit' : 'Create Kit'}
             </button>
@@ -1479,7 +1768,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   { id: 'matches', label: 'Discover' },
                   { id: 'needs', label: 'Needs' },
                   { id: 'studios', label: 'Studios' },
-                  { id: 'bookings', label: `Rooms (${bookings.length})` },
+                  { id: 'bookings', label: `Rooms (${effectiveBookings.length})` },
                 ] as const
               ).map((t) => (
                 <button
@@ -1637,7 +1926,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <p className="text-xs font-bold">Give Reputation Kudos</p>
                     </div>
                     <p className={`text-[10px] ${mutedText}`}>
-                      Endorse {activeBooking.host_user_id === userId ? activeBooking.guest_name : activeBooking.host_name} — appears as verified badges on their profile.
+                      Endorse {activeBooking.host_user_id === effectiveUserId ? activeBooking.guest_name : activeBooking.host_name} — appears as verified badges on their profile.
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {KUDOS_BADGES.map((badge) => {
@@ -1716,7 +2005,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </div>
             ) : (
               <>
-                {!myProfile && (
+                {!myProfile && !demoMode && (
                   <div className={`p-5 rounded-[24px] border backdrop-blur-2xl text-center space-y-3 ${glassCard}`}>
                     <div className={`w-10 h-10 rounded-xl border flex items-center justify-center mx-auto ${glassSub}`}>
                       <Mic size={18} />
@@ -2003,7 +2292,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                             </p>
                                           )}
 
-                                          {/* NEUTRAL LOGISTICS PILLS */}
                                           <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
                                             <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold ${glassPill}`}>
                                               {profile.role}
@@ -2023,7 +2311,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </div>
 
                                       <div className="px-4 pb-4 space-y-3">
-                                        {/* SLEEK 30s MIC CHECK MINI-PLAYER */}
                                         {profile.mic_check_url && (
                                           <button
                                             type="button"
@@ -2077,7 +2364,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                           </p>
                                         )}
 
-                                        {/* ALWAYS-VISIBLE FLIP BUTTON */}
                                         <button
                                           type="button"
                                           onClick={() => triggerCardFlip(profile.user_id)}
@@ -2101,7 +2387,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                           : 'bg-white/96 border-black/[0.08] text-[#111113] shadow-[0_20px_50px_rgba(17,17,19,0.1)]'
                                       } ${!isFlipped ? 'pointer-events-none' : ''}`}
                                     >
-                                      {/* CC LIGHT SWEEP ON BACK FACE WHEN FLIPPED */}
                                       <div
                                         key={`back-sweep-${sweepKey}`}
                                         className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px]"
@@ -2269,7 +2554,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               <X size={20} />
                             </button>
 
-                            {passedIds.length > 0 && (
+                            {effectivePassedIds.length > 0 && (
                               <button
                                 type="button"
                                 onClick={handleUndoPass}
@@ -2297,11 +2582,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           </div>
                           <p className="text-base font-bold">You’ve seen everyone</p>
                           <p className={`text-xs ${mutedText}`}>
-                            {passedIds.length > 0
-                              ? `You’ve cycled through all available profiles (${passedIds.length} passed).`
+                            {effectivePassedIds.length > 0
+                              ? `You’ve cycled through all available profiles (${effectivePassedIds.length} passed).`
                               : 'Check your Connected tab to book episodes or coffee chats.'}
                           </p>
-                          {passedIds.length > 0 && (
+                          {effectivePassedIds.length > 0 && (
                             <button
                               type="button"
                               onClick={handleResetDeck}
@@ -2567,7 +2852,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       </p>
                     </div>
 
-                    {bookings.length === 0 ? (
+                    {effectiveBookings.length === 0 ? (
                       <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
                         <p className="text-sm font-bold">No Episode Rooms yet</p>
                         <p className={`text-xs ${mutedText}`}>
@@ -2575,7 +2860,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         </p>
                       </div>
                     ) : (
-                      bookings.map((bk) => (
+                      effectiveBookings.map((bk) => (
                         <button
                           key={bk.id}
                           type="button"
