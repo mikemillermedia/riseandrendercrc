@@ -40,6 +40,10 @@ import {
   Edit2,
   RefreshCw,
   FlaskConical,
+  Bell,
+  MessageCircle,
+  Share2,
+  UserPlus,
 } from 'lucide-react';
 
 // Swap this anytime once you lock in the official brand name
@@ -51,6 +55,7 @@ export type BookingFormat = 'In-Person (DFW)' | 'Remote' | '15-Min Coffee / Vibe
 interface PodcastNetworkTabProps {
   supabase?: any;
   userId?: string | null;
+  onMessageUser?: (targetUserId: string, targetName: string) => void;
 }
 
 export interface SocialLinks {
@@ -143,6 +148,14 @@ export interface EpisodeBooking {
   release_signed_at?: string;
   release_signature_data_url?: string;
   clip_links: { label: string; url: string }[];
+}
+
+interface ActivityNotification {
+  id: string;
+  type: 'match' | 'follower' | 'room' | 'release';
+  title: string;
+  subtitle: string;
+  bookingId?: string;
 }
 
 const DFW_CITIES = [
@@ -525,6 +538,13 @@ function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function formatAudioSeconds(secs: number) {
+  const safe = Math.max(0, Math.ceil(secs));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 function normalizeUrl(raw?: string, platform?: keyof SocialLinks): string {
   if (!raw) return '';
   const trimmed = raw.trim();
@@ -550,7 +570,7 @@ function getSocialPills(links?: SocialLinks) {
   return items;
 }
 
-export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTabProps) {
+export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: PodcastNetworkTabProps) {
   const navigate = useNavigate();
   const [isDarkGlass, setIsDarkGlass] = useState(true);
   const [demoMode, setDemoMode] = useState(false);
@@ -572,13 +592,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
   const [togglingKudoBadge, setTogglingKudoBadge] = useState<string | null>(null);
 
-  // Local-only Demo Mode State (never touches Supabase)
+  // Local-only Demo Mode State
   const [demoConnections, setDemoConnections] = useState<PodcastConnection[]>([]);
   const [demoPassedIds, setDemoPassedIds] = useState<string[]>([]);
   const [demoBookings, setDemoBookings] = useState<EpisodeBooking[]>([]);
   const [demoNeeds, setDemoNeeds] = useState<DfwNeedPost[]>([]);
   const [demoStudios, setDemoStudios] = useState<DfwStudio[]>([]);
   const [demoKudos, setDemoKudos] = useState<PodcastKudo[]>([]);
+
+  // Notifications & Shared Public Kit Viewer State
+  const [showNotifModal, setShowNotifModal] = useState(false);
+  const [sharedKitProfile, setSharedKitProfile] = useState<PodcastProfile | null>(null);
+  const seenNotifKey = `pn_seen_notifs_${userId || 'guest'}`;
+  const [seenNotifIds, setSeenNotifIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`pn_seen_notifs_${userId || 'guest'}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // First-Time Onboarding Wizard & My Kit View/Edit State
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
@@ -591,6 +624,11 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [haloBurst, setHaloBurst] = useState<{ key: number; type: 'connect' | 'pass' } | null>(null);
   const [sweepKey, setSweepKey] = useState(0);
   const [isCardEntering, setIsCardEntering] = useState(false);
+
+  // Live Audio Progress State for 30s Mic Check
+  const [playingMicId, setPlayingMicId] = useState<string | null>(null);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioRemainingSec, setAudioRemainingSec] = useState(30);
 
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -625,6 +663,12 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       localStorage.setItem(passedStorageKey, JSON.stringify(passedIds));
     } catch {}
   }, [passedIds, passedStorageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(seenNotifKey, JSON.stringify(seenNotifIds));
+    } catch {}
+  }, [seenNotifIds, seenNotifKey]);
 
   // Draft Profile Form State
   const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
@@ -666,7 +710,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [showStudioModal, setShowStudioModal] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [bookingTarget, setBookingTarget] = useState<PodcastProfile | null>(null);
-  const [playingMicId, setPlayingMicId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Booking Request Form
@@ -705,7 +748,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  // Motion-only state: activates film grain & halation strictly during active motion
   const isInMotion =
     isDragging ||
     Boolean(exitDirection) ||
@@ -734,7 +776,55 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     setTimeout(() => setToast(null), 2400);
   };
 
-  // Toggle Full Demo Mode (populates Deck, Needs, Studios, Rooms, and Kudos locally)
+  // Shareable Public Media Kit & Invite Link Helpers
+  const copyToClipboard = async (text: string, successMsg: string) => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${BRAND_NAME} DFW`, url: text });
+        return;
+      }
+    } catch {
+      // Fall back to clipboard if user cancels native share or unsupported
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg);
+    } catch {
+      showToast(text);
+    }
+  };
+
+  const handleShareMyKit = () => {
+    if (!myProfile) return;
+    const url = `${window.location.origin}${window.location.pathname}?kit=${myProfile.user_id}`;
+    copyToClipboard(url, 'Public Media Kit link copied!');
+  };
+
+  const handleInviteCreator = () => {
+    const inviter = myProfile?.user_id || effectiveUserId;
+    const url = `${window.location.origin}${window.location.pathname}?invite=${inviter}`;
+    copyToClipboard(url, 'Invite link copied — send to a DFW host or guest!');
+  };
+
+  // Direct Message Handoff (integrates with Hub DMS tab or custom callback)
+  const handleDirectMessage = (targetUserId: string, targetName: string) => {
+    if (targetUserId.startsWith('demo-')) {
+      showToast(`Demo DM thread with ${targetName}`);
+      return;
+    }
+    if (onMessageUser) {
+      onMessageUser(targetUserId, targetName);
+      return;
+    }
+    window.dispatchEvent(
+      new CustomEvent('table:open-dm', {
+        detail: { userId: targetUserId, name: targetName },
+      })
+    );
+    showToast(`Opening DM with ${targetName}...`);
+  };
+
+  // Toggle Full Demo Mode
   const handleToggleDemoMode = () => {
     setFlippedCardId(null);
     if (!demoMode) {
@@ -766,7 +856,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Sign out handler
   const handleLogout = async () => {
     try {
       localStorage.removeItem('millerites_temp_session');
@@ -809,6 +898,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       setNeeds(needsRes.data || []);
       setStudios(studiosRes.data || []);
       setBookings(bookingsRes.data || []);
+
+      // Check URL for shared ?kit=<user_id> or ?invite=<user_id>
+      const params = new URLSearchParams(window.location.search);
+      const kitParam = params.get('kit');
+      if (kitParam) {
+        const found = allProfiles.find((p) => p.user_id === kitParam);
+        if (found) setSharedKitProfile(found);
+      }
 
       if (userId) {
         const mine = allProfiles.find((p) => p.user_id === userId) || null;
@@ -908,6 +1005,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     try {
       audioPlayerRef.current?.pause();
       setPlayingMicId(null);
+      setAudioProgress(0);
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
@@ -1020,6 +1118,63 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         counts[k.badge] = (counts[k.badge] || 0) + 1;
       });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  };
+
+  // Activity & Match Notifications derived from live connections & bookings
+  const notifications = useMemo<ActivityNotification[]>(() => {
+    const list: ActivityNotification[] = [];
+
+    effectiveConnections
+      .filter((c) => c.following_id === effectiveUserId)
+      .forEach((c) => {
+        const sender = effectiveProfiles.find((p) => p.user_id === c.follower_id);
+        if (!sender) return;
+        const mutual = effectiveConnections.some(
+          (o) => o.follower_id === effectiveUserId && o.following_id === c.follower_id
+        );
+        list.push({
+          id: `notif-conn-${c.follower_id}-${mutual ? 'm' : 'f'}`,
+          type: mutual ? 'match' : 'follower',
+          title: mutual ? `Mutual Match with ${sender.name}` : `${sender.name} wants to connect`,
+          subtitle: mutual
+            ? 'Booking & Direct Messaging are now unlocked.'
+            : `${sender.role} • ${sender.city} — swipe right to connect.`,
+        });
+      });
+
+    effectiveBookings.forEach((bk) => {
+      list.push({
+        id: `notif-room-${bk.id}`,
+        type: 'room',
+        title: `Episode Room: ${bk.show_title}`,
+        subtitle: `${bk.date_label || 'TBD'} • ${bk.format}`,
+        bookingId: bk.id,
+      });
+      if (bk.release_signed) {
+        list.push({
+          id: `notif-rel-${bk.id}`,
+          type: 'release',
+          title: `Media Release Signed`,
+          subtitle: `${bk.guest_name} • ${bk.show_title}`,
+          bookingId: bk.id,
+        });
+      }
+    });
+
+    return list;
+  }, [effectiveConnections, effectiveProfiles, effectiveBookings, effectiveUserId]);
+
+  const unreadNotifCount = useMemo(
+    () => notifications.filter((n) => !seenNotifIds.includes(n.id)).length,
+    [notifications, seenNotifIds]
+  );
+
+  const handleOpenNotifications = () => {
+    setShowNotifModal(true);
+    const allIds = notifications.map((n) => n.id);
+    if (allIds.length > 0) {
+      setSeenNotifIds((prev) => Array.from(new Set([...prev, ...allIds])));
+    }
   };
 
   const myFollowingCount = useMemo(
@@ -1139,7 +1294,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Real Audio Playback for 30s Mic Check
+  // Real Audio Playback with Live Progress Bar & Countdown
   const toggleMicCheck = (id: string, url?: string) => {
     if (!url) {
       showToast('No voice intro uploaded yet');
@@ -1148,6 +1303,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     if (playingMicId === id) {
       audioPlayerRef.current?.pause();
       setPlayingMicId(null);
+      setAudioProgress(0);
+      setAudioRemainingSec(30);
       return;
     }
     if (audioPlayerRef.current) {
@@ -1155,8 +1312,24 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
     const audio = new Audio(url);
     audioPlayerRef.current = audio;
-    audio.onended = () => setPlayingMicId(null);
-    audio.play().catch(() => showToast('Could not play audio clip'));
+    setAudioProgress(0);
+    setAudioRemainingSec(30);
+
+    audio.ontimeupdate = () => {
+      const dur = audio.duration && isFinite(audio.duration) ? audio.duration : 30;
+      const pct = Math.min(1, audio.currentTime / dur);
+      setAudioProgress(pct);
+      setAudioRemainingSec(Math.max(0, dur - audio.currentTime));
+    };
+    audio.onended = () => {
+      setPlayingMicId(null);
+      setAudioProgress(0);
+      setAudioRemainingSec(30);
+    };
+    audio.play().catch(() => {
+      setPlayingMicId(null);
+      showToast('Could not play audio clip');
+    });
     setPlayingMicId(id);
   };
 
@@ -1192,6 +1365,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     if (exitDirection) return;
     audioPlayerRef.current?.pause();
     setPlayingMicId(null);
+    setAudioProgress(0);
     setFlippedCardId(null);
     setExitDirection(direction);
     setDragX(direction === 'right' ? 460 : -460);
@@ -1438,7 +1612,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
   };
 
-  // Post a DFW Need (local-only in Demo Mode)
+  // Post a DFW Need
   const handlePostNeed = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!needTitle.trim()) return;
@@ -1499,7 +1673,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     if (!error) setNeeds((prev) => prev.filter((n) => n.id !== id));
   };
 
-  // List a DFW Studio (local-only in Demo Mode)
+  // List a DFW Studio
   const handlePostStudio = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studioName.trim()) return;
@@ -1747,23 +1921,66 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const liveSweepOffset = Math.max(-135, Math.min(135, (dragX / 150) * 115));
   const mySocialPills = getSocialPills(myProfile?.social_links);
 
+  // Reusable Live-Progress Waveform Renderer
+  const renderWaveformPlayer = (playerId: string, url?: string, label = '30s Mic Check') => {
+    if (!url) return null;
+    const isPlaying = playingMicId === playerId;
+    const filledCount = isPlaying ? Math.round(audioProgress * WAVEFORM_BARS.length) : 0;
+
+    return (
+      <button
+        type="button"
+        onClick={() => toggleMicCheck(playerId, url)}
+        className={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
+          isPlaying
+            ? isDarkGlass
+              ? 'bg-white/[0.09] border-white/25'
+              : 'bg-black/[0.06] border-black/20'
+            : glassSub
+        }`}
+      >
+        <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${primaryBtn}`}>
+          {isPlaying ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
+        </span>
+        <div className="flex-1 min-w-0 text-left space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold">
+              {isPlaying ? 'Playing Mic Check...' : label}
+            </span>
+            <span className={`text-[10px] font-medium tabular-nums ${isPlaying ? 'text-[#e85d2a]' : mutedText}`}>
+              {isPlaying ? formatAudioSeconds(audioRemainingSec) : '0:30'}
+            </span>
+          </div>
+          <div className="flex items-end gap-[3px] h-3.5">
+            {WAVEFORM_BARS.map((height, idx) => {
+              const isFilled = isPlaying && idx <= filledCount;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${height}%` }}
+                  className={`flex-1 rounded-full transition-colors duration-150 ${
+                    isFilled
+                      ? 'bg-[#e85d2a]'
+                      : isDarkGlass
+                      ? 'bg-white/25'
+                      : 'bg-black/20'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </button>
+    );
+  };
+
   return (
     <>
-      {/* APPLE HALATION RING, CC LIGHT SWEEP & MOTION-ONLY GRAIN KEYFRAMES */}
       <style>{`
         @keyframes pn-halation-breath {
-          0%, 76%, 100% {
-            opacity: 0;
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          86% {
-            opacity: 0.36;
-            transform: translate3d(-12px, 6px, 0) scale(1.05);
-          }
-          93% {
-            opacity: 0.22;
-            transform: translate3d(5px, -3px, 0) scale(1.02);
-          }
+          0%, 76%, 100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1); }
+          86% { opacity: 0.36; transform: translate3d(-12px, 6px, 0) scale(1.05); }
+          93% { opacity: 0.22; transform: translate3d(5px, -3px, 0) scale(1.02); }
         }
         @keyframes pn-grain-drift {
           0% { transform: translate(0, 0); }
@@ -1771,68 +1988,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           100% { transform: translate(0, 0); }
         }
         @keyframes pn-cc-sweep {
-          0% {
-            transform: translateX(-145%) skewX(-22deg);
-            opacity: 0;
-          }
-          18% {
-            opacity: 0.95;
-          }
-          75% {
-            opacity: 0.75;
-          }
-          100% {
-            transform: translateX(165%) skewX(-22deg);
-            opacity: 0;
-          }
+          0% { transform: translateX(-145%) skewX(-22deg); opacity: 0; }
+          18% { opacity: 0.95; }
+          75% { opacity: 0.75; }
+          100% { transform: translateX(165%) skewX(-22deg); opacity: 0; }
         }
         @keyframes pn-apple-halo-burst {
-          0% {
-            transform: scale(0.72);
-            opacity: 0;
-            filter: blur(8px);
-          }
-          28% {
-            opacity: 0.95;
-            filter: blur(2px);
-          }
-          65% {
-            opacity: 0.65;
-            filter: blur(10px);
-          }
-          100% {
-            transform: scale(1.55);
-            opacity: 0;
-            filter: blur(24px);
-          }
+          0% { transform: scale(0.72); opacity: 0; filter: blur(8px); }
+          28% { opacity: 0.95; filter: blur(2px); }
+          65% { opacity: 0.65; filter: blur(10px); }
+          100% { transform: scale(1.55); opacity: 0; filter: blur(24px); }
         }
         @keyframes pn-card-rise {
-          0% {
-            transform: scale(0.95) translateY(14px);
-            opacity: 0.55;
-            filter: blur(2px);
-          }
-          100% {
-            transform: scale(1) translateY(0);
-            opacity: 1;
-            filter: blur(0px);
-          }
+          0% { transform: scale(0.95) translateY(14px); opacity: 0.55; filter: blur(2px); }
+          100% { transform: scale(1) translateY(0); opacity: 1; filter: blur(0px); }
         }
-        .pn-ambient-halation {
-          animation: pn-halation-breath 30s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-        }
-        .pn-grain-motion {
-          animation: pn-grain-drift 2.2s steps(3) infinite;
-        }
-        .pn-cc-sweep-run {
-          animation: pn-cc-sweep 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .pn-halo-burst-run {
-          animation: pn-apple-halo-burst 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .pn-card-rise-run {
-          animation: pn-card-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
+        .pn-ambient-halation { animation: pn-halation-breath 30s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+        .pn-grain-motion { animation: pn-grain-drift 2.2s steps(3) infinite; }
+        .pn-cc-sweep-run { animation: pn-cc-sweep 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .pn-halo-burst-run { animation: pn-apple-halo-burst 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .pn-card-rise-run { animation: pn-card-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
       `}</style>
 
       <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
@@ -1891,7 +2066,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
         {/* HEADER */}
         <header
-          className={`relative z-10 shrink-0 px-3.5 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-2 ${
+          className={`relative z-10 shrink-0 px-3 py-3 border-b backdrop-blur-2xl flex items-center justify-between gap-1.5 ${
             isDarkGlass
               ? 'bg-[#0b0b0d]/80 border-white/[0.07] text-[#f5f5f7]'
               : 'bg-[#f3f2ee]/85 border-black/[0.06] text-[#111113]'
@@ -1947,6 +2122,17 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
+              onClick={handleOpenNotifications}
+              title="Activity & Match Alerts"
+              className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
+            >
+              <Bell size={13} />
+              {unreadNotifCount > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#e85d2a]" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={handleToggleDemoMode}
               title={demoMode ? 'Exit Demo Mode' : 'Load Full Demo Data'}
               className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
@@ -1963,14 +2149,14 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${glassPill}`}
               title="Toggle Light / Dark"
             >
-              {isDarkGlass ? <Sun size={14} /> : <Moon size={14} />}
+              {isDarkGlass ? <Sun size={13} /> : <Moon size={13} />}
             </button>
             <button
               type="button"
               onClick={handleOpenMyKit}
               className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold transition ${primaryBtn}`}
             >
-              <User size={12} /> {myProfile ? 'My Kit' : 'Kit'}
+              <User size={12} /> {myProfile ? 'Kit' : 'Kit'}
             </button>
             <button
               type="button"
@@ -2058,14 +2244,32 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     {activeBooking.status} • {activeBooking.date_label}
                   </div>
 
-                  <div className="relative z-10">
-                    <h2 className="text-2xl font-bold tracking-tight">{activeBooking.guest_name}</h2>
-                    <p className={`text-xs font-medium ${mutedText}`}>
-                      {activeBooking.guest_headline} • {activeBooking.guest_city}
-                    </p>
-                    <p className="text-[11px] font-semibold text-[#e85d2a] mt-1">
-                      {activeBooking.show_title} ({activeBooking.format})
-                    </p>
+                  <div className="relative z-10 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-2xl font-bold tracking-tight truncate">{activeBooking.guest_name}</h2>
+                      <p className={`text-xs font-medium truncate ${mutedText}`}>
+                        {activeBooking.guest_headline} • {activeBooking.guest_city}
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#e85d2a] mt-1 truncate">
+                        {activeBooking.show_title} ({activeBooking.format})
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDirectMessage(
+                          activeBooking.host_user_id === effectiveUserId
+                            ? activeBooking.guest_user_id
+                            : activeBooking.host_user_id,
+                          activeBooking.host_user_id === effectiveUserId
+                            ? activeBooking.guest_name
+                            : activeBooking.host_name
+                        )
+                      }
+                      className={`px-3 py-2 rounded-full border text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 transition ${glassPill}`}
+                    >
+                      <MessageCircle size={13} /> Message
+                    </button>
                   </div>
                 </div>
 
@@ -2276,7 +2480,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         />
                       </div>
 
-                      {/* Network + Role Filter Pills */}
                       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                         {(
                           [
@@ -2366,7 +2569,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                               const earnedKudos = getProfileKudos(profile.user_id);
                               const socialPills = getSocialPills(profile.social_links);
                               const isFlipped = flippedCardId === profile.user_id;
-                              const isPlayingThis = playingMicId === profile.user_id;
                               const talkingPoints = profile.talking_points || [];
 
                               return (
@@ -2534,52 +2736,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                       </div>
 
                                       <div className="px-4 pb-4 space-y-3">
-                                        {profile.mic_check_url && (
-                                          <button
-                                            type="button"
-                                            onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                                            className={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center gap-3 transition ${
-                                              isPlayingThis
-                                                ? isDarkGlass
-                                                  ? 'bg-white/[0.09] border-white/25'
-                                                  : 'bg-black/[0.06] border-black/20'
-                                                : glassSub
-                                            }`}
-                                          >
-                                            <span
-                                              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${primaryBtn}`}
-                                            >
-                                              {isPlayingThis ? (
-                                                <Pause size={12} />
-                                              ) : (
-                                                <Play size={12} className="ml-0.5" />
-                                              )}
-                                            </span>
-                                            <div className="flex-1 min-w-0 text-left space-y-1.5">
-                                              <div className="flex items-center justify-between">
-                                                <span className="text-[11px] font-semibold">
-                                                  {isPlayingThis ? 'Playing Mic Check...' : '30s Mic Check'}
-                                                </span>
-                                                <span className={`text-[10px] font-medium tabular-nums ${mutedText}`}>0:30</span>
-                                              </div>
-                                              <div className="flex items-end gap-[3px] h-3.5">
-                                                {WAVEFORM_BARS.map((height, idx) => (
-                                                  <span
-                                                    key={idx}
-                                                    style={{ height: `${height}%` }}
-                                                    className={`flex-1 rounded-full transition-colors ${
-                                                      isPlayingThis
-                                                        ? 'bg-[#e85d2a] animate-pulse'
-                                                        : isDarkGlass
-                                                        ? 'bg-white/25'
-                                                        : 'bg-black/20'
-                                                    }`}
-                                                  />
-                                                ))}
-                                              </div>
-                                            </div>
-                                          </button>
-                                        )}
+                                        {renderWaveformPlayer(profile.user_id, profile.mic_check_url)}
 
                                         {profile.bio && (
                                           <p className={`text-xs leading-relaxed line-clamp-2 ${mutedText}`}>
@@ -2807,17 +2964,26 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                           <p className={`text-xs ${mutedText}`}>
                             {effectivePassedIds.length > 0
                               ? `You’ve cycled through all available profiles (${effectivePassedIds.length} passed).`
-                              : 'Check your Connected tab to book episodes or coffee chats.'}
+                              : 'Invite a DFW host or guest to grow the network, or check your Connected tab.'}
                           </p>
-                          {effectivePassedIds.length > 0 && (
+                          <div className="flex items-center justify-center gap-2 pt-1">
+                            {effectivePassedIds.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleResetDeck}
+                                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition ${primaryBtn}`}
+                              >
+                                <RotateCcw size={13} /> Review Passed
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={handleResetDeck}
-                              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
+                              onClick={handleInviteCreator}
+                              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs font-semibold transition ${glassPill}`}
                             >
-                              <RotateCcw size={13} /> Review Passed Profiles
+                              <UserPlus size={13} /> Invite Creator
                             </button>
-                          )}
+                          </div>
                         </div>
                       )
                     ) : /* FOLLOWING / CONNECTED LIST VIEW */ matchedProfiles.length === 0 ? (
@@ -2913,22 +3079,31 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                                 type="button"
                                 disabled={togglingFollowId === profile.user_id}
                                 onClick={() => handleToggleFollow(profile)}
-                                className={`flex-1 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition ${glassPill}`}
+                                className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition ${glassPill}`}
                               >
                                 <UserCheck size={13} /> {mutual ? 'Connected' : 'Following'}
                               </button>
 
                               {mutual ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setBookingTarget(profile)}
-                                  className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${primaryBtn}`}
-                                >
-                                  <Calendar size={13} /> Book / Coffee
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDirectMessage(profile.user_id, profile.name)}
+                                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${glassPill}`}
+                                  >
+                                    <MessageCircle size={13} /> DM
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBookingTarget(profile)}
+                                    className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${primaryBtn}`}
+                                  >
+                                    <Calendar size={13} /> Book
+                                  </button>
+                                </>
                               ) : (
                                 <div
-                                  title="Booking unlocks once they swipe right back"
+                                  title="Booking & DMs unlock once they swipe right back"
                                   className={`flex-1 py-2 px-2 rounded-xl border text-[10px] font-medium flex items-center justify-center gap-1 opacity-55 ${glassSub}`}
                                 >
                                   <Lock size={11} /> Awaiting Mutual
@@ -3079,7 +3254,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       <div className={`p-8 rounded-[24px] border text-center space-y-2 ${glassCard}`}>
                         <p className="text-sm font-bold">No Episode Rooms yet</p>
                         <p className={`text-xs ${mutedText}`}>
-                          Once you and a creator mutually connect, tap "Book / Coffee" in your Connected tab to open a room.
+                          Once you and a creator mutually connect, tap "Book" in your Connected tab to open a room.
                         </p>
                       </div>
                     ) : (
@@ -3131,6 +3306,144 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           </div>
         </main>
       </div>
+
+      {/* ======================== MODAL: ACTIVITY & MATCH NOTIFICATIONS ======================== */}
+      {showNotifModal && (
+        <div
+          className="fixed inset-0 z-[95] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setShowNotifModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm max-h-[80vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-3.5 shadow-2xl ${
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-white border-black/10 text-[#111113]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold">Activity</h3>
+                <p className={`text-[11px] ${mutedText}`}>Matches, Episode Rooms &amp; Releases</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotifModal(false)}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            {notifications.length === 0 ? (
+              <p className={`text-xs text-center py-8 ${mutedText}`}>
+                No recent activity yet. Swipe right on creators in the Deck to start matching!
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      setShowNotifModal(false);
+                      if (n.bookingId) {
+                        setActiveTab('bookings');
+                        setActiveBookingId(n.bookingId);
+                      } else if (n.type === 'match') {
+                        setActiveTab('matches');
+                        setNetworkFilter('connected');
+                      } else {
+                        setActiveTab('matches');
+                        setNetworkFilter('all');
+                      }
+                    }}
+                    className={`w-full text-left p-3 rounded-2xl border transition ${glassSub}`}
+                  >
+                    <p className="text-xs font-bold">{n.title}</p>
+                    <p className={`text-[11px] mt-0.5 ${mutedText}`}>{n.subtitle}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ======================== MODAL: SHARED PUBLIC MEDIA KIT VIEWER (?kit=<id>) ======================== */}
+      {sharedKitProfile && (
+        <div
+          className="fixed inset-0 z-[96] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setSharedKitProfile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[28px] border backdrop-blur-3xl p-5 space-y-3.5 shadow-2xl ${
+              isDarkGlass ? 'bg-[#141417]/98 border-white/15 text-[#f5f5f7]' : 'bg-[#f6f5f2] border-black/10 text-[#111113]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>
+                {BRAND_NAME} • Shared Media Kit
+              </span>
+              <button
+                type="button"
+                onClick={() => setSharedKitProfile(null)}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center ${glassPill}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            <div className={`p-4 rounded-2xl border space-y-3 ${glassCard}`}>
+              <div className="flex items-center gap-3.5">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/[0.06] flex items-center justify-center font-bold text-lg shrink-0">
+                  {sharedKitProfile.photo_url ? (
+                    <img src={sharedKitProfile.photo_url} alt={sharedKitProfile.name} className="w-full h-full object-cover" />
+                  ) : (
+                    getInitials(sharedKitProfile.name)
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-lg font-bold tracking-tight truncate">{sharedKitProfile.name}</h4>
+                  <p className={`text-xs font-medium truncate ${mutedText}`}>
+                    {sharedKitProfile.headline || sharedKitProfile.role}
+                  </p>
+                  <p className={`text-[11px] font-medium ${subtleText}`}>{sharedKitProfile.city}</p>
+                </div>
+              </div>
+              {sharedKitProfile.bio && <p className={`text-xs leading-relaxed ${mutedText}`}>{sharedKitProfile.bio}</p>}
+            </div>
+
+            {renderWaveformPlayer(`shared-${sharedKitProfile.user_id}`, sharedKitProfile.mic_check_url)}
+
+            {(sharedKitProfile.talking_points || []).length > 0 && (
+              <div className={`p-4 rounded-2xl border space-y-2 ${glassCard}`}>
+                <p className={`text-[10px] font-bold uppercase tracking-widest ${subtleText}`}>Episode Topics</p>
+                <ul className="space-y-1 text-xs opacity-85">
+                  {sharedKitProfile.talking_points.map((tp, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-[#e85d2a]">•</span>
+                      <span>{tp}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {sharedKitProfile.user_id !== userId && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleFollow(sharedKitProfile);
+                  setSharedKitProfile(null);
+                }}
+                className={`w-full py-2.5 rounded-full text-xs font-bold transition ${primaryBtn}`}
+              >
+                {isFollowing(sharedKitProfile.user_id) ? 'Connected / Following' : `Connect with ${sharedKitProfile.name}`}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ======================== MODAL: FIRST-TIME QUICK-START WIZARD ======================== */}
       {showOnboardingWizard && (
@@ -3464,7 +3777,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         </div>
       )}
 
-      {/* ======================== MODAL: MY MEDIA KIT (CLEAN VIEW + EDIT MODE) ======================== */}
+      {/* ======================== MODAL: MY MEDIA KIT (CLEAN VIEW + SHARE + EDIT MODE) ======================== */}
       {showProfileModal && myProfile && (
         <div
           className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
@@ -3554,38 +3867,25 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   {myProfile.bio && <p className={`text-xs leading-relaxed ${mutedText}`}>{myProfile.bio}</p>}
                 </div>
 
-                {myProfile.mic_check_url && (
+                {/* Share Public Kit & Invite Creator Growth Actions */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => toggleMicCheck('my-kit-view', myProfile.mic_check_url)}
-                    className={`w-full p-3.5 rounded-2xl border flex items-center gap-3 transition ${glassCard}`}
+                    onClick={handleShareMyKit}
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${primaryBtn}`}
                   >
-                    <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${primaryBtn}`}>
-                      {playingMicId === 'my-kit-view' ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
-                    </span>
-                    <div className="flex-1 text-left space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold">30s Mic Check</span>
-                        <span className={`text-[10px] ${mutedText}`}>0:30</span>
-                      </div>
-                      <div className="flex items-end gap-[3px] h-3">
-                        {WAVEFORM_BARS.map((h, i) => (
-                          <span
-                            key={i}
-                            style={{ height: `${h}%` }}
-                            className={`flex-1 rounded-full ${
-                              playingMicId === 'my-kit-view'
-                                ? 'bg-[#e85d2a] animate-pulse'
-                                : isDarkGlass
-                                ? 'bg-white/25'
-                                : 'bg-black/20'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    <Share2 size={13} /> Share Kit Link
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={handleInviteCreator}
+                    className={`py-2.5 px-3 rounded-2xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${glassPill}`}
+                  >
+                    <UserPlus size={13} /> Invite Creator
+                  </button>
+                </div>
+
+                {renderWaveformPlayer('my-kit-view', myProfile.mic_check_url, 'My 30s Mic Check')}
 
                 {(myProfile.talking_points || []).length > 0 && (
                   <div className={`p-4 rounded-2xl border space-y-2 ${glassCard}`}>
