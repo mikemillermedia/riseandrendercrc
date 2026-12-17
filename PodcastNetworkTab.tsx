@@ -13,6 +13,9 @@ import {
   X,
   Sparkles,
   User,
+  UserPlus,
+  UserCheck,
+  Users,
   Camera,
   Link2,
   Clock,
@@ -55,6 +58,13 @@ export interface PodcastProfile {
   ready_this_week: boolean;
   photo_url?: string;
   mic_check_url?: string;
+}
+
+export interface PodcastConnection {
+  id: string;
+  follower_id: string;
+  following_id: string;
+  created_at?: string;
 }
 
 export interface DfwNeedPost {
@@ -174,15 +184,18 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   const [activeTab, setActiveTab] = useState<'matches' | 'needs' | 'studios' | 'bookings'>('matches');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | MemberRole>('All');
+  const [networkFilter, setNetworkFilter] = useState<'all' | 'following' | 'connected'>('all');
   const [dfwOnly, setDfwOnly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   // Live Supabase Data
   const [myProfile, setMyProfile] = useState<PodcastProfile | null>(null);
   const [profiles, setProfiles] = useState<PodcastProfile[]>([]);
+  const [connections, setConnections] = useState<PodcastConnection[]>([]);
   const [needs, setNeeds] = useState<DfwNeedPost[]>([]);
   const [studios, setStudios] = useState<DfwStudio[]>([]);
   const [bookings, setBookings] = useState<EpisodeBooking[]>([]);
+  const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
 
   // Draft Profile Form State (for creating/editing My Media Kit)
   const [draftProfile, setDraftProfile] = useState<PodcastProfile>({
@@ -280,8 +293,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
     }
     setIsLoading(true);
     try {
-      const [profRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
+      const [profRes, connRes, needsRes, studiosRes, bookingsRes] = await Promise.all([
         supabase.from('podcast_profiles').select('*').order('updated_at', { ascending: false }),
+        supabase.from('podcast_connections').select('*'),
         supabase.from('podcast_needs').select('*').order('created_at', { ascending: false }),
         supabase.from('podcast_studios').select('*').order('created_at', { ascending: false }),
         userId
@@ -295,6 +309,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
       const allProfiles: PodcastProfile[] = profRes.data || [];
       setProfiles(allProfiles);
+      setConnections(connRes.data || []);
       setNeeds(needsRes.data || []);
       setStudios(studiosRes.data || []);
       setBookings(bookingsRes.data || []);
@@ -306,7 +321,6 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           setDraftProfile(mine);
           setTalkingPointsText((mine.talking_points || []).join('\n'));
         } else {
-          // Pre-fill name/avatar from main profiles table if available
           const { data: baseProf } = await supabase
             .from('profiles')
             .select('first_name, last_name, display_name, avatar_url, bio')
@@ -337,6 +351,63 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
   useEffect(() => {
     loadNetworkData();
   }, [supabase, userId]);
+
+  // Follow / Unfollow helpers
+  const isFollowing = (targetId: string) =>
+    connections.some((c) => c.follower_id === userId && c.following_id === targetId);
+
+  const isFollowedBy = (targetId: string) =>
+    connections.some((c) => c.follower_id === targetId && c.following_id === userId);
+
+  const isMutualConnection = (targetId: string) =>
+    isFollowing(targetId) && isFollowedBy(targetId);
+
+  const getFollowerCount = (targetId: string) =>
+    connections.filter((c) => c.following_id === targetId).length;
+
+  const myFollowingCount = useMemo(
+    () => connections.filter((c) => c.follower_id === userId).length,
+    [connections, userId]
+  );
+
+  const myFollowerCount = useMemo(
+    () => connections.filter((c) => c.following_id === userId).length,
+    [connections, userId]
+  );
+
+  const handleToggleFollow = async (target: PodcastProfile) => {
+    if (!supabase || !userId) return;
+    setTogglingFollowId(target.user_id);
+    try {
+      const currentlyFollowing = isFollowing(target.user_id);
+      if (currentlyFollowing) {
+        const { error } = await supabase
+          .from('podcast_connections')
+          .delete()
+          .eq('follower_id', userId)
+          .eq('following_id', target.user_id);
+        if (error) throw error;
+        setConnections((prev) =>
+          prev.filter((c) => !(c.follower_id === userId && c.following_id === target.user_id))
+        );
+        showToast(`Unfollowed ${target.name}`);
+      } else {
+        const { data, error } = await supabase
+          .from('podcast_connections')
+          .insert([{ follower_id: userId, following_id: target.user_id }])
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) setConnections((prev) => [...prev, data]);
+        const mutual = isFollowedBy(target.user_id);
+        showToast(mutual ? `You & ${target.name} are now Connected!` : `Following ${target.name}`);
+      }
+    } catch (err: any) {
+      alert('Could not update connection: ' + err.message);
+    } finally {
+      setTogglingFollowId(null);
+    }
+  };
 
   // Real Audio Playback for 30s Mic Check
   const toggleMicCheck = (id: string, url?: string) => {
@@ -372,6 +443,8 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
       .filter(({ profile }) => {
         if (roleFilter !== 'All' && profile.role !== roleFilter) return false;
         if (dfwOnly && !profile.in_person_dfw) return false;
+        if (networkFilter === 'following' && !isFollowing(profile.user_id)) return false;
+        if (networkFilter === 'connected' && !isMutualConnection(profile.user_id)) return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const blob = `${profile.name} ${profile.headline || ''} ${profile.city} ${(profile.lanes || []).join(' ')}`.toLowerCase();
@@ -380,7 +453,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         return true;
       })
       .sort((a, b) => b.score - a.score);
-  }, [profiles, myProfile, userId, roleFilter, dfwOnly, searchQuery]);
+  }, [profiles, myProfile, userId, roleFilter, networkFilter, dfwOnly, searchQuery, connections]);
 
   const activeBooking = bookings.find((b) => b.id === activeBookingId) || null;
 
@@ -796,7 +869,9 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
               </span>
             </div>
             <p className={`text-[10px] font-semibold truncate ${mutedText}`}>
-              {activeBooking ? 'Episode Room' : 'Christian Podcast & Creative Network'}
+              {activeBooking
+                ? 'Episode Room'
+                : `${myFollowerCount} Followers • ${myFollowingCount} Following`}
             </p>
           </div>
         </div>
@@ -842,7 +917,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
           >
             {(
               [
-                { id: 'matches', label: 'Matches' },
+                { id: 'matches', label: 'Discover' },
                 { id: 'needs', label: 'DFW Needs' },
                 { id: 'studios', label: 'Studios' },
                 { id: 'bookings', label: `Rooms (${bookings.length})` },
@@ -1060,7 +1135,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                   <div>
                     <h2 className="text-base font-black">Create Your Media Kit</h2>
                     <p className={`text-xs mt-1 ${mutedText}`}>
-                      Set up your Host, Guest, or Creative profile so DFW podcasters can discover and match with you.
+                      Set up your Host, Guest, or Creative profile so DFW podcasters can follow and connect with you.
                     </p>
                   </div>
                   <button
@@ -1073,7 +1148,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                 </div>
               )}
 
-              {/* ======================== TAB 1: SMART MATCHES ======================== */}
+              {/* ======================== TAB 1: DISCOVER & FOLLOW ======================== */}
               {activeTab === 'matches' && (
                 <div className="space-y-3.5">
                   <div className="space-y-2">
@@ -1092,7 +1167,29 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                       />
                     </div>
 
+                    {/* Network + Role Filter Pills */}
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {(
+                        [
+                          { id: 'all', label: 'Everyone' },
+                          { id: 'following', label: 'Following' },
+                          { id: 'connected', label: 'Connected' },
+                        ] as const
+                      ).map((nf) => (
+                        <button
+                          key={nf.id}
+                          type="button"
+                          onClick={() => setNetworkFilter(nf.id)}
+                          className={`px-3 py-1 rounded-full border text-[10px] font-extrabold whitespace-nowrap transition ${
+                            networkFilter === nf.id
+                              ? 'bg-[#ff4d00] border-[#ff4d00] text-white'
+                              : glassPill
+                          }`}
+                        >
+                          {nf.label}
+                        </button>
+                      ))}
+
                       <button
                         type="button"
                         onClick={() => setDfwOnly((v) => !v)}
@@ -1105,6 +1202,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                         <MapPin size={10} className="inline mr-1" />
                         In-Person DFW
                       </button>
+
                       {(['All', 'Host', 'Guest', 'Creative'] as const).map((r) => (
                         <button
                           key={r}
@@ -1124,116 +1222,168 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
 
                   {matchedProfiles.length === 0 ? (
                     <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
-                      <p className="text-sm font-black">No matches found yet</p>
+                      <p className="text-sm font-black">
+                        {networkFilter === 'following'
+                          ? 'You are not following anyone yet'
+                          : networkFilter === 'connected'
+                          ? 'No mutual connections yet'
+                          : 'No creators found yet'}
+                      </p>
                       <p className={`text-xs ${mutedText}`}>
-                        As Christian podcasters, guests, and creatives create their Media Kits, they’ll appear here ranked by match score.
+                        {networkFilter === 'all'
+                          ? 'As Christian podcasters, guests, and creatives create their Media Kits, they’ll appear here.'
+                          : 'Switch to Everyone to discover and follow DFW hosts, guests, and creatives.'}
                       </p>
                     </div>
                   ) : (
-                    matchedProfiles.map(({ profile, score }) => (
-                      <div
-                        key={profile.user_id}
-                        className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden transition ${glassCard}`}
-                      >
-                        <div className="relative px-4 pt-36 pb-3 flex flex-col justify-end overflow-hidden">
-                          <div
-                            className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden"
-                            style={{
-                              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
-                            }}
-                          >
-                            {profile.photo_url ? (
-                              <img
-                                src={profile.photo_url}
-                                alt={profile.name}
-                                className="w-full h-full object-cover object-center"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-4xl font-black text-[#ff4d00]">
-                                {getInitials(profile.name)}
-                              </div>
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
-                          </div>
+                    matchedProfiles.map(({ profile, score }) => {
+                      const following = isFollowing(profile.user_id);
+                      const followsMe = isFollowedBy(profile.user_id);
+                      const mutual = following && followsMe;
+                      const followerCount = getFollowerCount(profile.user_id);
 
-                          <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
-                            <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
-                              {score}% Match {profile.in_person_dfw ? '• In-Person DFW' : ''}
-                            </span>
-                            {profile.ready_this_week && (
-                              <span className="px-2 py-1 rounded-full bg-[#ff4d00] text-white text-[9px] font-black uppercase">
-                                Ready This Week
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="relative z-10">
-                            <h3 className="text-xl font-black tracking-tight drop-shadow-sm">
-                              {profile.name}
-                            </h3>
-                            <p className={`text-xs font-semibold ${mutedText}`}>
-                              {profile.headline || profile.role} • {profile.city}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="px-4 pb-4 space-y-3">
-                          {profile.testimony_hook && (
-                            <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
-                              <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
-                              {profile.testimony_hook}
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap gap-1.5">
-                            {(profile.lanes || []).slice(0, 3).map((lane) => (
-                              <span
-                                key={lane}
-                                className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
-                              >
-                                {lane}
-                              </span>
-                            ))}
-                            {profile.vibes?.[0] && (
-                              <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
-                                {profile.vibes[0]}
-                              </span>
-                            )}
-                          </div>
-
-                          {profile.mic_check_url && (
-                            <button
-                              type="button"
-                              onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
-                              className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                      return (
+                        <div
+                          key={profile.user_id}
+                          className={`rounded-[28px] border backdrop-blur-3xl overflow-hidden transition ${glassCard}`}
+                        >
+                          <div className="relative px-4 pt-36 pb-3 flex flex-col justify-end overflow-hidden">
+                            <div
+                              className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden"
+                              style={{
+                                maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
+                                WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
+                              }}
                             >
-                              <div className="flex items-center gap-2.5">
-                                <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
-                                  {playingMicId === profile.user_id ? (
-                                    <Pause size={12} />
-                                  ) : (
-                                    <Play size={12} className="ml-0.5" />
-                                  )}
-                                </span>
-                                <span className="text-xs font-bold">
-                                  {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
-                                </span>
-                              </div>
-                            </button>
-                          )}
+                              {profile.photo_url ? (
+                                <img
+                                  src={profile.photo_url}
+                                  alt={profile.name}
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#ff4d00]/25 to-transparent text-4xl font-black text-[#ff4d00]">
+                                  {getInitials(profile.name)}
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/25" />
+                            </div>
 
-                          <button
-                            type="button"
-                            onClick={() => setBookingTarget(profile)}
-                            className="w-full py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition active:scale-[0.98]"
-                          >
-                            <Calendar size={14} /> Connect &amp; Book Episode
-                          </button>
+                            <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/20 backdrop-blur-xl text-[10px] font-black text-white flex items-center gap-1.5">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00]" />
+                                  {score}% Match
+                                </span>
+                                {mutual ? (
+                                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/90 text-white text-[9px] font-black uppercase">
+                                    Connected
+                                  </span>
+                                ) : followsMe ? (
+                                  <span className="px-2.5 py-1 rounded-full bg-black/60 border border-white/25 text-white/90 text-[9px] font-bold">
+                                    Follows You
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xl text-[10px] font-bold text-white/85 flex items-center gap-1 shrink-0">
+                                <Users size={10} /> {followerCount}
+                              </span>
+                            </div>
+
+                            <div className="relative z-10">
+                              <h3 className="text-xl font-black tracking-tight drop-shadow-sm">
+                                {profile.name}
+                              </h3>
+                              <p className={`text-xs font-semibold ${mutedText}`}>
+                                {profile.headline || profile.role} • {profile.city}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="px-4 pb-4 space-y-3">
+                            {profile.testimony_hook && (
+                              <p className={`text-xs leading-relaxed px-3 py-2 rounded-2xl border ${glassSub}`}>
+                                <Sparkles size={11} className="inline text-[#ff4d00] mr-1.5" />
+                                {profile.testimony_hook}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap gap-1.5">
+                              {(profile.lanes || []).slice(0, 3).map((lane) => (
+                                <span
+                                  key={lane}
+                                  className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${glassSub}`}
+                                >
+                                  {lane}
+                                </span>
+                              ))}
+                              {profile.vibes?.[0] && (
+                                <span className="px-2.5 py-1 rounded-full bg-[#ff4d00]/15 text-[#ff4d00] text-[10px] font-extrabold">
+                                  {profile.vibes[0]}
+                                </span>
+                              )}
+                            </div>
+
+                            {profile.mic_check_url && (
+                              <button
+                                type="button"
+                                onClick={() => toggleMicCheck(profile.user_id, profile.mic_check_url)}
+                                className={`w-full px-3 py-2 rounded-2xl border flex items-center justify-between transition ${glassSub}`}
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <span className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                                    {playingMicId === profile.user_id ? (
+                                      <Pause size={12} />
+                                    ) : (
+                                      <Play size={12} className="ml-0.5" />
+                                    )}
+                                  </span>
+                                  <span className="text-xs font-bold">
+                                    {playingMicId === profile.user_id ? 'Playing Mic Check...' : 'Listen to 30s Mic Check'}
+                                  </span>
+                                </div>
+                              </button>
+                            )}
+
+                            {/* SOCIAL-FIRST ACTIONS: FOLLOW / CONNECT -> THEN BOOK */}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={togglingFollowId === profile.user_id}
+                                onClick={() => handleToggleFollow(profile)}
+                                className={`flex-1 py-2.5 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${
+                                  following
+                                    ? isDarkGlass
+                                      ? 'bg-white/10 hover:bg-white/15 border border-white/20 text-white'
+                                      : 'bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900'
+                                    : 'bg-[#ff4d00] hover:bg-orange-600 text-white shadow-lg'
+                                }`}
+                              >
+                                {following ? (
+                                  <>
+                                    <UserCheck size={14} /> {mutual ? 'Connected' : 'Following'}
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserPlus size={14} /> {followsMe ? 'Follow Back' : 'Follow'}
+                                  </>
+                                )}
+                              </button>
+
+                              {following && (
+                                <button
+                                  type="button"
+                                  onClick={() => setBookingTarget(profile)}
+                                  className="px-4 py-2.5 rounded-2xl bg-[#ff4d00] hover:bg-orange-600 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition active:scale-[0.98] shrink-0"
+                                >
+                                  <Calendar size={14} /> Book
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}
@@ -1375,7 +1525,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
                     <div className={`p-8 rounded-[28px] border text-center space-y-2 ${glassCard}`}>
                       <p className="text-sm font-black">No Episode Rooms yet</p>
                       <p className={`text-xs ${mutedText}`}>
-                        Tap "Connect &amp; Book Episode" on any match to open a shared Episode Room with a digital release form.
+                        Follow a creator first, then tap "Book" to open a shared Episode Room with a digital release form.
                       </p>
                     </div>
                   ) : (
@@ -1427,7 +1577,7 @@ export default function PodcastNetworkTab({ supabase, userId }: PodcastNetworkTa
         </div>
       </main>
 
-      {/* ======================== MODAL: CONNECT & BOOK ======================== */}
+      {/* ======================== MODAL: BOOK EPISODE ======================== */}
       {bookingTarget && (
         <div
           className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
