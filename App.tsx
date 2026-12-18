@@ -5,7 +5,7 @@ import Login from './Login';
 import FamilyAuth from './FamilyAuth';
 import Hub from './Hub';
 import AdminDashboard from './AdminDashboard';
-import TablePage from './TablePage';
+import TableApp from './TableApp';
 
 export default function App() {
   return (
@@ -20,8 +20,8 @@ export default function App() {
         <Route path="/admin" element={<AdminDashboard />} />
 
         {/* Isolated TABLE Podcast Network */}
-        <Route path="/table" element={<TablePage />} />
-        <Route path="/table-beta" element={<TablePage />} />
+        <Route path="/table" element={<TableApp />} />
+        <Route path="/table-beta" element={<TableApp />} />
       </Routes>
     </BrowserRouter>
   );
