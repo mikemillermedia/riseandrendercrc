@@ -5,7 +5,7 @@ import Login from './Login';
 import FamilyAuth from './FamilyAuth';
 import Hub from './Hub';
 import AdminDashboard from './AdminDashboard';
-import PodcastNetworkTab from './PodcastNetworkTab';
+import TablePage from './TablePage';
 
 export default function App() {
   return (
@@ -19,8 +19,9 @@ export default function App() {
         {/* Hidden Admin Route */}
         <Route path="/admin" element={<AdminDashboard />} />
 
-        {/* Hidden Stealth Podcast Network Build */}
-        <Route path="/table-beta" element={<PodcastNetworkTab />} />
+        {/* Isolated TABLE Podcast Network */}
+        <Route path="/table" element={<TablePage />} />
+        <Route path="/table-beta" element={<TablePage />} />
       </Routes>
     </BrowserRouter>
   );
