@@ -56,6 +56,7 @@ interface PodcastNetworkTabProps {
   supabase?: any;
   userId?: string | null;
   onMessageUser?: (targetUserId: string, targetName: string) => void;
+  standalone?: boolean;
 }
 
 export interface SocialLinks {
@@ -602,7 +603,12 @@ function getSocialPills(links?: SocialLinks) {
   return items;
 }
 
-export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: PodcastNetworkTabProps) {
+export default function PodcastNetworkTab({
+  supabase,
+  userId,
+  onMessageUser,
+  standalone = false,
+}: PodcastNetworkTabProps) {
   const navigate = useNavigate();
   const [isDarkGlass, setIsDarkGlass] = useState(true);
   const [demoMode, setDemoMode] = useState(false);
@@ -941,7 +947,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
-      navigate('/', { replace: true });
+      if (!standalone) navigate('/', { replace: true });
     }
   };
 
@@ -1226,7 +1232,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   };
 
-  // Activity & Match Notifications (includes incoming DMs!)
+  // Activity & Match Notifications (includes incoming DMs)
   const notifications = useMemo<ActivityNotification[]>(() => {
     const list: ActivityNotification[] = [];
 
@@ -2149,7 +2155,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
       )}
 
       <div
-        className={`fixed inset-0 md:left-64 z-[15] flex flex-col overflow-hidden transition-colors duration-500 ${
+        className={`fixed inset-0 ${standalone ? '' : 'md:left-64'} z-[15] flex flex-col overflow-hidden transition-colors duration-500 ${
           isDarkGlass ? 'bg-[#0b0b0d]' : 'bg-[#f3f2ee]'
         }`}
       >
@@ -2329,7 +2335,7 @@ export default function PodcastNetworkTab({ supabase, userId, onMessageUser }: P
         )}
 
         {/* MAIN CONTENT */}
-        <main className="relative z-10 flex-1 overflow-y-auto px-4 pt-2 pb-32 md:pb-10">
+        <main className={`relative z-10 flex-1 overflow-y-auto px-4 pt-2 ${standalone ? 'pb-10' : 'pb-32 md:pb-10'}`}>
           <div className="max-w-lg mx-auto space-y-4">
             {isLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-2">
