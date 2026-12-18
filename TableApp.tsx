@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Mic, Mail, Lock, ArrowRight, Loader2, Sun, Moon, Sparkles } from 'lucide-react';
-import { supabase } from '../supabaseClient'; // <-- Adjust path to your Supabase client
-import PodcastNetworkTab from './PodcastNetworkTab'; // <-- Adjust path if needed
+import { supabase } from './supabaseClient';
+import PodcastNetworkTab from './PodcastNetworkTab';
 
 const BRAND_NAME = 'TABLE';
 
-export default function TablePage() {
+export default function TableApp() {
   const [session, setSession] = useState<any>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isDark, setIsDark] = useState(true);
