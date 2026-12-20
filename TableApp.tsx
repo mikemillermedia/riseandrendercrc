@@ -18,21 +18,12 @@ import { supabase } from './supabaseClient';
 import PodcastNetworkTab from './PodcastNetworkTab';
 
 const BRAND_NAME = 'TABLE 24';
+const LOGO_MARK = '/table-24-mark.svg';
+const LOGO_WATERMARK_DARK = '/table-24-mark-white.svg';
+const LOGO_WATERMARK_LIGHT = '/table-24-mark-black.svg';
 
 // Optional: Paste a real .mp4 URL to use a video file instead of the built-in walkthrough
 const DEMO_VIDEO_URL = '';
-
-// Custom TABLE 24 Geometric Mark with Terracotta Orange Speech Bubble
-function Table24Mark({ className = 'w-6 h-6' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" fill="none" className={className} aria-label="TABLE 24">
-      <rect x="6" y="6" width="88" height="88" rx="6" stroke="currentColor" strokeWidth="7" />
-      <rect x="6" y="24" width="38" height="10" fill="currentColor" />
-      <rect x="62" y="6" width="10" height="28" fill="currentColor" />
-      <path d="M22 46H78V76H65L78 92L54 76H22V46Z" fill="#e85d2a" />
-    </svg>
-  );
-}
 
 function IconScripture({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
@@ -119,7 +110,7 @@ function DemoWalkthroughModal({
       >
         <div className="px-6 pt-5 pb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Table24Mark className="w-5 h-5" />
+            <img src={LOGO_MARK} alt={BRAND_NAME} className="w-5 h-5 object-contain" />
             <span className={`text-[10px] font-bold uppercase tracking-[0.18em] ${mutedText}`}>
               How {BRAND_NAME} Works
             </span>
@@ -493,7 +484,7 @@ export default function TableApp() {
           isDark ? 'bg-[#09090b] text-white/60' : 'bg-[#f5f4f0] text-black/55'
         }`}
       >
-        <Table24Mark className="w-8 h-8 animate-pulse" />
+        <img src={LOGO_MARK} alt={BRAND_NAME} className="w-8 h-8 object-contain animate-pulse" />
         <p className="text-[11px] font-bold tracking-[0.2em] uppercase">Loading {BRAND_NAME}</p>
       </div>
     );
@@ -577,14 +568,14 @@ export default function TableApp() {
           isDark ? 'bg-[#09090b] text-[#f5f5f7]' : 'bg-[#f5f4f0] text-[#111113]'
         }`}
       >
-        {/* Faint Architectural Dot-Grid Pattern */}
+        {/* Subtle Architectural Line-Grid Pattern */}
         <div
           className="pointer-events-none fixed inset-0 z-0"
           style={{
             backgroundImage: isDark
-              ? 'radial-gradient(rgba(255,255,255,0.065) 1px, transparent 1px)'
-              : 'radial-gradient(rgba(17,17,19,0.075) 1px, transparent 1px)',
-            backgroundSize: '26px 26px',
+              ? 'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)'
+              : 'linear-gradient(to right, rgba(17,17,19,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,17,19,0.045) 1px, transparent 1px)',
+            backgroundSize: '32px 32px',
           }}
         />
 
@@ -650,9 +641,12 @@ export default function TableApp() {
             <span className={`pointer-events-none absolute bottom-4 right-4 w-2.5 h-2.5 border-b border-r ${tickColor}`} />
 
             {/* Oversized Faint Brand Watermark */}
-            <div className="pointer-events-none absolute -right-10 -bottom-10 opacity-[0.045] rotate-[-8deg]">
-              <Table24Mark className="w-44 h-44" />
-            </div>
+            <img
+              src={isDark ? LOGO_WATERMARK_DARK : LOGO_WATERMARK_LIGHT}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -bottom-10 w-44 h-44 object-contain opacity-[0.045] rotate-[-8deg]"
+            />
 
             <div ref={sheenRef} className="pointer-events-none absolute inset-0 z-0 opacity-0" />
 
@@ -677,7 +671,7 @@ export default function TableApp() {
                   isDark ? 'bg-white/[0.04] border-white/[0.1]' : 'bg-[#f6f5f2] border-black/[0.08]'
                 }`}
               >
-                <Table24Mark className="w-8 h-8" />
+                <img src={LOGO_MARK} alt={BRAND_NAME} className="w-8 h-8 object-contain" />
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-center gap-2">
