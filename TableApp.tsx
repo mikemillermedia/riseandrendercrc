@@ -13,17 +13,36 @@ import {
   Check,
   MapPin,
   Radio,
-  BookOpen,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import PodcastNetworkTab from './PodcastNetworkTab';
 
 const BRAND_NAME = 'TABLE 24';
-const LOGO_MARK_DARK = '/table-24-mark-white.svg';
-const LOGO_MARK_LIGHT = '/table-24-mark-black.svg';
 
 // Optional: Paste a real .mp4 URL to use a video file instead of the built-in walkthrough
 const DEMO_VIDEO_URL = '';
+
+// Custom TABLE 24 Geometric Mark with Terracotta Orange Speech Bubble
+function Table24Mark({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" className={className} aria-label="TABLE 24">
+      <rect x="6" y="6" width="88" height="88" rx="6" stroke="currentColor" strokeWidth="7" />
+      <rect x="6" y="24" width="38" height="10" fill="currentColor" />
+      <rect x="62" y="6" width="10" height="28" fill="currentColor" />
+      <path d="M22 46H78V76H65L78 92L54 76H22V46Z" fill="#e85d2a" />
+    </svg>
+  );
+}
+
+function IconScripture({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className}>
+      <path d="M4 5.5C4 4.67 4.67 4 5.5 4H11V19.5H5.5C4.67 19.5 4 18.83 4 18V5.5Z" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M20 5.5C20 4.67 19.33 4 18.5 4H13V19.5H18.5C19.33 19.5 20 18.83 20 18V5.5Z" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M15 4V10.5L16.75 9.2L18.5 10.5V4" fill="#e85d2a" />
+    </svg>
+  );
+}
 
 const DEMO_SLIDES = [
   {
@@ -90,22 +109,18 @@ function DemoWalkthroughModal({
   const mutedText = isDark ? 'text-white/55' : 'text-black/55';
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-[t24ModalFade_360ms_cubic-bezier(0.22,1,0.36,1)_forwards]">
+    <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-[t24ModalFade_320ms_cubic-bezier(0.22,1,0.36,1)_forwards]">
       <div
-        className={`relative w-full max-w-md rounded-[30px] border overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] animate-[t24PopIn_460ms_cubic-bezier(0.22,1,0.36,1)_forwards] ${
+        className={`relative w-full max-w-md rounded-[30px] border overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] animate-[t24PopIn_420ms_cubic-bezier(0.22,1,0.36,1)_forwards] ${
           isDark
             ? 'bg-[#0f0f12] border-white/[0.1] text-[#f5f5f7]'
             : 'bg-[#f8f7f4] border-black/[0.08] text-[#111113]'
         }`}
       >
-        <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <img
-              src={isDark ? LOGO_MARK_DARK : LOGO_MARK_LIGHT}
-              alt={BRAND_NAME}
-              className="w-4 h-4 object-contain"
-            />
-            <span className={`text-[10px] font-bold uppercase tracking-[0.16em] ${mutedText}`}>
+        <div className="px-6 pt-5 pb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Table24Mark className="w-5 h-5" />
+            <span className={`text-[10px] font-bold uppercase tracking-[0.18em] ${mutedText}`}>
               How {BRAND_NAME} Works
             </span>
           </div>
@@ -123,7 +138,7 @@ function DemoWalkthroughModal({
           </button>
         </div>
 
-        <div className="px-5 pb-5 space-y-4">
+        <div className="px-6 pb-6 space-y-5">
           {DEMO_VIDEO_URL ? (
             <div className="space-y-3">
               <div className="rounded-[22px] overflow-hidden border border-white/10 bg-black aspect-video">
@@ -140,8 +155,8 @@ function DemoWalkthroughModal({
               </p>
             </div>
           ) : (
-            <div className="space-y-3.5">
-              <div className="space-y-1 min-h-[76px]">
+            <div className="space-y-4">
+              <div className="space-y-1.5 min-h-[76px]">
                 <h2 className="text-2xl font-bold tracking-tight leading-tight">
                   {slide.headline}
                 </h2>
@@ -152,11 +167,11 @@ function DemoWalkthroughModal({
                 className="relative rounded-[22px] p-4 overflow-hidden shadow-inner"
                 style={{
                   background:
-                    'linear-gradient(135deg, #e85d2a 0%, #f09b6e 48%, #c9b9f0 100%)',
+                    'linear-gradient(135deg, #e85d2a 0%, #241915 55%, #111114 100%)',
                 }}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="px-2 py-0.5 rounded-md bg-black/20 backdrop-blur-md text-[9px] font-bold uppercase tracking-widest text-white">
+                  <span className="px-2 py-0.5 rounded-md bg-black/35 backdrop-blur-md text-[9px] font-bold uppercase tracking-widest text-white">
                     {slide.tag}
                   </span>
                   <div className="flex items-center gap-1">
@@ -167,7 +182,7 @@ function DemoWalkthroughModal({
                         onClick={() => setSlideIdx(idx)}
                         aria-label={`Go to step ${idx + 1}`}
                         className={`h-1.5 rounded-full transition-all duration-300 ${
-                          idx === slideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/45'
+                          idx === slideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/40'
                         }`}
                       />
                     ))}
@@ -176,9 +191,9 @@ function DemoWalkthroughModal({
 
                 <div
                   key={slide.step}
-                  className="rounded-2xl bg-[#141417]/95 border border-white/10 p-3.5 text-white shadow-xl space-y-2.5 animate-[t24PopIn_380ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
+                  className="rounded-2xl bg-[#111114]/95 border border-white/10 p-4 text-white shadow-xl space-y-2.5 animate-[t24PopIn_360ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
                 >
-                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-white/40 pb-1 border-b border-white/[0.07]">
+                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-white/40 pb-1.5 border-b border-white/[0.07]">
                     <span>Feature</span>
                     <span>Status</span>
                   </div>
@@ -188,9 +203,9 @@ function DemoWalkthroughModal({
                       className="flex items-center justify-between gap-2 text-xs py-0.5"
                     >
                       <span className="font-medium text-white/85 flex items-center gap-1.5">
-                        {slideIdx === 0 && <Radio size={11} className="text-[#f08c62]" />}
-                        {slideIdx === 1 && <Sparkles size={11} className="text-[#f08c62]" />}
-                        {slideIdx === 2 && <MapPin size={11} className="text-[#f08c62]" />}
+                        {slideIdx === 0 && <Radio size={11} className="text-[#e85d2a]" />}
+                        {slideIdx === 1 && <Sparkles size={11} className="text-[#e85d2a]" />}
+                        {slideIdx === 2 && <MapPin size={11} className="text-[#e85d2a]" />}
                         {row.label}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
@@ -218,7 +233,7 @@ function DemoWalkthroughModal({
                   }`}
                 >
                   {isPaused ? <Play size={10} /> : <Pause size={10} />}
-                  {isPaused ? 'Play animation' : 'Pause animation'}
+                  {isPaused ? 'Play' : 'Pause'}
                 </button>
               </div>
             </div>
@@ -228,7 +243,7 @@ function DemoWalkthroughModal({
             <button
               type="button"
               onClick={onCloseOnce}
-              className={`w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+              className={`w-full py-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
                 isDark
                   ? 'bg-[#f5f5f7] hover:bg-white text-[#111113]'
                   : 'bg-[#111113] hover:bg-black text-white'
@@ -474,12 +489,12 @@ export default function TableApp() {
   if (checkingAuth) {
     return (
       <div
-        className={`min-h-screen flex flex-col items-center justify-center gap-2 ${
-          isDark ? 'bg-[#0b0b0d] text-white/60' : 'bg-[#f3f2ee] text-black/55'
+        className={`min-h-screen flex flex-col items-center justify-center gap-3 ${
+          isDark ? 'bg-[#09090b] text-white/60' : 'bg-[#f5f4f0] text-black/55'
         }`}
       >
-        <Loader2 size={20} className="animate-spin" />
-        <p className="text-xs font-medium tracking-[0.14em] uppercase">Loading {BRAND_NAME}...</p>
+        <Table24Mark className="w-8 h-8 animate-pulse" />
+        <p className="text-[11px] font-bold tracking-[0.2em] uppercase">Loading {BRAND_NAME}</p>
       </div>
     );
   }
@@ -514,18 +529,19 @@ export default function TableApp() {
   }
 
   const cardClass = isDark
-    ? 'bg-[#141417]/92 border-white/[0.09] text-[#f5f5f7] shadow-[0_28px_70px_rgba(0,0,0,0.6)]'
-    : 'bg-white/95 border-black/[0.07] text-[#111113] shadow-[0_20px_50px_rgba(17,17,19,0.08)]';
+    ? 'bg-[#121215]/94 border-white/[0.09] text-[#f5f5f7] shadow-[0_32px_80px_rgba(0,0,0,0.65)]'
+    : 'bg-white/96 border-black/[0.08] text-[#111113] shadow-[0_24px_60px_rgba(17,17,19,0.08)]';
 
   const inputClass = isDark
-    ? 'w-full rounded-xl pl-10 pr-3.5 py-2.5 text-xs border bg-white/[0.04] border-white/[0.1] text-white placeholder:text-white/35 focus:outline-none focus:border-white/35 transition'
-    : 'w-full rounded-xl pl-10 pr-3.5 py-2.5 text-xs border bg-[#f7f6f3] border-black/[0.08] text-[#111113] placeholder:text-black/35 focus:outline-none focus:border-black/30 transition';
+    ? 'w-full rounded-xl pl-10 pr-3.5 py-3 text-xs border bg-white/[0.03] border-white/[0.1] text-white placeholder:text-white/35 focus:outline-none focus:border-white/35 transition'
+    : 'w-full rounded-xl pl-10 pr-3.5 py-3 text-xs border bg-[#f7f6f3] border-black/[0.08] text-[#111113] placeholder:text-black/35 focus:outline-none focus:border-black/30 transition';
 
   const primaryBtn = isDark
     ? 'bg-[#f5f5f7] hover:bg-white text-[#111113]'
     : 'bg-[#111113] hover:bg-black text-white';
 
-  const mutedText = isDark ? 'text-white/55' : 'text-black/50';
+  const mutedText = isDark ? 'text-white/55' : 'text-black/55';
+  const tickColor = isDark ? 'border-white/20' : 'border-black/20';
 
   return (
     <>
@@ -557,28 +573,42 @@ export default function TableApp() {
       `}</style>
 
       <div
-        className={`relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden transition-colors duration-500 ${
-          isDark ? 'bg-[#0b0b0d] text-[#f5f5f7]' : 'bg-[#f3f2ee] text-[#111113]'
+        className={`relative min-h-screen flex flex-col items-center justify-center p-5 overflow-hidden transition-colors duration-500 ${
+          isDark ? 'bg-[#09090b] text-[#f5f5f7]' : 'bg-[#f5f4f0] text-[#111113]'
         }`}
       >
+        {/* Faint Architectural Dot-Grid Pattern */}
+        <div
+          className="pointer-events-none fixed inset-0 z-0"
+          style={{
+            backgroundImage: isDark
+              ? 'radial-gradient(rgba(255,255,255,0.065) 1px, transparent 1px)'
+              : 'radial-gradient(rgba(17,17,19,0.075) 1px, transparent 1px)',
+            backgroundSize: '26px 26px',
+          }}
+        />
+
+        {/* Subtle warm halation corner glow */}
         <div
           className="pointer-events-none fixed inset-0 z-0"
           style={{
             background: isDark
-              ? 'radial-gradient(ellipse at 84% 14%, rgba(232, 108, 48, 0.18) 0%, rgba(120, 175, 255, 0.06) 36%, transparent 62%)'
-              : 'radial-gradient(ellipse at 84% 14%, rgba(232, 128, 72, 0.12) 0%, transparent 55%)',
+              ? 'radial-gradient(ellipse at 85% 12%, rgba(232, 93, 42, 0.14) 0%, transparent 55%)'
+              : 'radial-gradient(ellipse at 85% 12%, rgba(232, 93, 42, 0.09) 0%, transparent 50%)',
           }}
         />
 
+        {/* Motion-activated analog film grain */}
         <div
           className="pointer-events-none fixed -inset-4 z-[1] transition-opacity duration-700"
           style={{
-            opacity: isCardMoving ? (isDark ? 0.14 : 0.07) : 0,
+            opacity: isCardMoving ? (isDark ? 0.13 : 0.06) : 0,
             mixBlendMode: isDark ? 'overlay' : 'multiply',
             backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
           }}
         />
 
+        {/* Light / Dark Toggle */}
         <button
           type="button"
           onClick={() => setIsDark((d) => !d)}
@@ -592,14 +622,14 @@ export default function TableApp() {
           {isDark ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
+        {/* 3D Spring-Physics Auth Card */}
         <div className="relative z-10 w-full max-w-sm t24-card-enter">
           {submitHaloKey && (
             <div
               key={submitHaloKey}
               className="pointer-events-none absolute -inset-4 rounded-[38px] border border-[#e85d2a]/40 t24-submit-halo"
               style={{
-                boxShadow:
-                  '0 0 42px rgba(232, 93, 42, 0.25), 0 0 70px rgba(120, 175, 255, 0.18)',
+                boxShadow: '0 0 42px rgba(232, 93, 42, 0.25)',
               }}
             />
           )}
@@ -611,8 +641,19 @@ export default function TableApp() {
             onPointerUp={handleCardPointerUpOrLeave}
             onPointerLeave={handleCardPointerUpOrLeave}
             style={{ willChange: 'transform', transformStyle: 'preserve-3d' }}
-            className={`relative rounded-[28px] border backdrop-blur-2xl p-6 space-y-5 overflow-hidden ${cardClass}`}
+            className={`relative rounded-[28px] border backdrop-blur-2xl p-7 space-y-6 overflow-hidden ${cardClass}`}
           >
+            {/* Subtle Hairline Corner Ticks */}
+            <span className={`pointer-events-none absolute top-4 left-4 w-2.5 h-2.5 border-t border-l ${tickColor}`} />
+            <span className={`pointer-events-none absolute top-4 right-4 w-2.5 h-2.5 border-t border-r ${tickColor}`} />
+            <span className={`pointer-events-none absolute bottom-4 left-4 w-2.5 h-2.5 border-b border-l ${tickColor}`} />
+            <span className={`pointer-events-none absolute bottom-4 right-4 w-2.5 h-2.5 border-b border-r ${tickColor}`} />
+
+            {/* Oversized Faint Brand Watermark */}
+            <div className="pointer-events-none absolute -right-10 -bottom-10 opacity-[0.045] rotate-[-8deg]">
+              <Table24Mark className="w-44 h-44" />
+            </div>
+
             <div ref={sheenRef} className="pointer-events-none absolute inset-0 z-0 opacity-0" />
 
             <div
@@ -629,35 +670,31 @@ export default function TableApp() {
               />
             </div>
 
-            {/* Brand Header with TABLE 24 Mark */}
-            <div className="relative z-10 space-y-3 text-center">
+            {/* Brand Header */}
+            <div className="relative z-10 space-y-3.5 text-center pt-1">
               <div
-                className={`w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto overflow-hidden p-2.5 ${
-                  isDark ? 'bg-white/[0.06] border-white/[0.12]' : 'bg-[#f6f5f2] border-black/[0.08]'
+                className={`w-13 h-13 rounded-2xl border flex items-center justify-center mx-auto p-2.5 ${
+                  isDark ? 'bg-white/[0.04] border-white/[0.1]' : 'bg-[#f6f5f2] border-black/[0.08]'
                 }`}
               >
-                <img
-                  src={isDark ? LOGO_MARK_DARK : LOGO_MARK_LIGHT}
-                  alt={BRAND_NAME}
-                  className="w-full h-full object-contain"
-                />
+                <Table24Mark className="w-8 h-8" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-center gap-2">
-                  <h1 className="text-lg font-extrabold uppercase tracking-[0.18em] leading-none">
+                  <h1 className="text-xl font-extrabold uppercase tracking-[0.22em] leading-none">
                     {BRAND_NAME}
                   </h1>
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest ${
                       isDark
                         ? 'bg-[#e85d2a]/15 text-[#f08c62] border border-[#e85d2a]/25'
-                        : 'bg-black/[0.06] text-black/65'
+                        : 'bg-[#e85d2a]/10 text-[#c94e22] border border-[#e85d2a]/20'
                     }`}
                   >
                     DFW
                   </span>
                 </div>
-                <p className={`text-xs ${mutedText}`}>
+                <p className={`text-xs leading-relaxed ${mutedText}`}>
                   Have a seat at the table. Connect with Christian podcasters, guests &amp; studios.
                 </p>
               </div>
@@ -665,7 +702,7 @@ export default function TableApp() {
 
             <div
               className={`relative z-10 grid grid-cols-2 p-1 rounded-full border ${
-                isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-black/[0.05] border-black/[0.04]'
+                isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-black/[0.04] border-black/[0.05]'
               }`}
             >
               {(['signin', 'signup'] as const).map((m) => (
@@ -677,7 +714,7 @@ export default function TableApp() {
                     setErrorMsg(null);
                     setInfoMsg(null);
                   }}
-                  className={`py-1.5 rounded-full text-[11px] font-bold transition ${
+                  className={`py-2 rounded-full text-[11px] font-bold transition ${
                     mode === m
                       ? isDark
                         ? 'bg-white/[0.14] text-white'
@@ -739,7 +776,7 @@ export default function TableApp() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-45 ${primaryBtn}`}
+                className={`w-full py-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-45 ${primaryBtn}`}
               >
                 {isSubmitting ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -752,15 +789,15 @@ export default function TableApp() {
             </form>
 
             <div
-              className={`relative z-10 pt-3 border-t text-center space-y-1 ${
+              className={`relative z-10 pt-4 border-t text-center space-y-1.5 ${
                 isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'
               }`}
             >
-              <p className={`text-[10.5px] italic leading-relaxed ${mutedText}`}>
+              <p className={`text-[11px] italic leading-relaxed ${mutedText}`}>
                 “What is this conversation that you are holding with each other as you walk?”
               </p>
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#e85d2a] flex items-center justify-center gap-1">
-                <BookOpen size={10} /> Luke 24:17
+              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#e85d2a] flex items-center justify-center gap-1.5">
+                <IconScripture className="w-3.5 h-3.5" /> Luke 24:17
               </p>
             </div>
           </div>
