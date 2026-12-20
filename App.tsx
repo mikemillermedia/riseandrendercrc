@@ -19,7 +19,8 @@ export default function App() {
         {/* Hidden Admin Route */}
         <Route path="/admin" element={<AdminDashboard />} />
 
-        {/* Isolated TABLE Podcast Network */}
+        {/* Isolated TABLE 24 Podcast Network */}
+        <Route path="/table24" element={<TableApp />} />
         <Route path="/table" element={<TableApp />} />
         <Route path="/table-beta" element={<TableApp />} />
       </Routes>
