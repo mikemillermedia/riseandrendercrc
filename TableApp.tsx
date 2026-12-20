@@ -1,14 +1,283 @@
 import React, { useState, useEffect } from 'react';
-import { Mic, Mail, Lock, ArrowRight, Loader2, Sun, Moon, Sparkles } from 'lucide-react';
+import {
+  Mic,
+  Mail,
+  Lock,
+  ArrowRight,
+  Loader2,
+  Sun,
+  Moon,
+  Sparkles,
+  Play,
+  Pause,
+  X,
+  Check,
+  MapPin,
+  ShieldCheck,
+  Radio,
+} from 'lucide-react';
 import { supabase } from './supabaseClient';
 import PodcastNetworkTab from './PodcastNetworkTab';
 
-const BRAND_NAME = 'TABLE';
+const BRAND_NAME = 'TABLE 24';
+const LOGO_URL = ''; // Paste your logo image URL here later (e.g. '/table24-logo.png')
+
+// Optional: Paste a real .mp4 URL (e.g. from Supabase Storage or '/demo.mp4') to use a video file
+// Leave empty ('') to run the built-in animated app walkthrough
+const DEMO_VIDEO_URL = '';
+
+const DEMO_SLIDES = [
+  {
+    step: '01',
+    tag: 'MEDIA KIT',
+    headline: 'Your kit in 60 seconds.',
+    sub: 'Add your show, lanes, social links, and record a 30s Mic Check right in the browser.',
+    caption: 'Step 1 of 4 • Media Kit & Voice Intro',
+    rows: [
+      { label: '30s Mic Check', value: '0:30', status: 'RECORDED' },
+      { label: 'DFW Match Lanes', value: '3 TAGS', status: 'ACTIVE' },
+      { label: 'Public Kit Link', value: 'LIVE', status: 'SHAREABLE' },
+    ],
+  },
+  {
+    step: '02',
+    tag: 'DISCOVER DECK',
+    headline: 'Less cold-pitching. More chemistry.',
+    sub: 'Swipe through DFW hosts, guests, and creatives. Flip any card to read their full Media Kit.',
+    caption: 'Step 2 of 4 • Local DFW Swipe Deck',
+    rows: [
+      { label: 'Match Score', value: '94%', status: 'DFW LOCAL' },
+      { label: 'Swipe Right', value: 'CONNECT', status: 'MUTUAL ONLY' },
+      { label: 'Card Flip', value: '3D KIT', status: 'TOPICS + LINKS' },
+    ],
+  },
+  {
+    step: '03',
+    tag: 'EPISODE ROOMS',
+    headline: 'Mutual matches unlock booking.',
+    sub: 'Open a shared Episode Room with prep questions, direct messaging, and a digital media release.',
+    caption: 'Step 3 of 4 • Booking, DMs & Release',
+    rows: [
+      { label: 'Coffee / Vibe Check', value: '15 MIN', status: 'UNLOCKED' },
+      { label: 'Media Release', value: 'SIGNED', status: 'DIGITAL PAD' },
+      { label: 'Reputation Kudos', value: '+3', status: 'VERIFIED' },
+    ],
+  },
+  {
+    step: '04',
+    tag: 'DFW DIRECTORY',
+    headline: 'Local rooms & real-time needs.',
+    sub: 'Fill last-minute guest spots, swap trailers, or book church media rooms & creator studios nearby.',
+    caption: 'Step 4 of 4 • Studios & DFW Needs',
+    rows: [
+      { label: 'DFW Studios', value: '4 MICS', status: 'AUDIO + 4K' },
+      { label: 'Last-Minute Guest', value: 'OPEN', status: 'THIS WEEK' },
+      { label: 'Direct Messages', value: 'LIVE', status: 'IN-APP' },
+    ],
+  },
+];
+
+interface DemoWalkthroughModalProps {
+  isDark: boolean;
+  onCloseOnce: () => void;
+  onDismissForever: () => void;
+}
+
+function DemoWalkthroughModal({
+  isDark,
+  onCloseOnce,
+  onDismissForever,
+}: DemoWalkthroughModalProps) {
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (DEMO_VIDEO_URL || isPaused) return;
+    const timer = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % DEMO_SLIDES.length);
+    }, 4200);
+    return () => clearInterval(timer);
+  }, [isPaused]);
+
+  const slide = DEMO_SLIDES[slideIdx];
+  const mutedText = isDark ? 'text-white/55' : 'text-black/55';
+
+  return (
+    <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4">
+      <div
+        className={`relative w-full max-w-md rounded-[30px] border overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] ${
+          isDark
+            ? 'bg-[#0f0f12] border-white/[0.1] text-[#f5f5f7]'
+            : 'bg-[#f8f7f4] border-black/[0.08] text-[#111113]'
+        }`}
+      >
+        {/* Top Bar */}
+        <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#e85d2a]" />
+            <span className={`text-[10px] font-bold uppercase tracking-[0.16em] ${mutedText}`}>
+              How {BRAND_NAME} Works
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onCloseOnce}
+            title="Close for now"
+            className={`w-7 h-7 rounded-full border flex items-center justify-center transition ${
+              isDark
+                ? 'bg-white/[0.06] hover:bg-white/[0.12] border-white/[0.1] text-white/75'
+                : 'bg-white hover:bg-black/[0.04] border-black/[0.08] text-black/70'
+            }`}
+          >
+            <X size={13} />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="px-5 pb-5 space-y-4">
+          {DEMO_VIDEO_URL ? (
+            <div className="space-y-3">
+              <div className="rounded-[22px] overflow-hidden border border-white/10 bg-black aspect-video">
+                <video
+                  src={DEMO_VIDEO_URL}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <p className={`text-xs leading-relaxed ${mutedText}`}>
+                Quick 30-second tour of how DFW hosts, guests, and studios connect on {BRAND_NAME}.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {/* Editorial Headline */}
+              <div className="space-y-1 min-h-[76px]">
+                <h2 className="text-2xl font-bold tracking-tight leading-tight">
+                  {slide.headline}
+                </h2>
+                <p className={`text-xs leading-relaxed ${mutedText}`}>{slide.sub}</p>
+              </div>
+
+              {/* Animated Gradient Stage */}
+              <div
+                className="relative rounded-[22px] p-4 overflow-hidden shadow-inner"
+                style={{
+                  background:
+                    'linear-gradient(135deg, #f07d44 0%, #f5b384 48%, #d7c7f7 100%)',
+                }}
+              >
+                {/* Step Badge & Progress Dots */}
+                <div className="flex items-center justify-between mb-3">
+                  <span className="px-2 py-0.5 rounded-md bg-black/20 backdrop-blur-md text-[9px] font-bold uppercase tracking-widest text-white">
+                    {slide.tag}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {DEMO_SLIDES.map((s, idx) => (
+                      <button
+                        key={s.step}
+                        type="button"
+                        onClick={() => setSlideIdx(idx)}
+                        aria-label={`Go to step ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          idx === slideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/45'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Dark Floating Interactive Card */}
+                <div
+                  key={slide.step}
+                  className="rounded-2xl bg-[#141417]/95 border border-white/10 p-3.5 text-white shadow-xl space-y-2.5 animate-[fadeIn_350ms_ease-out]"
+                >
+                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-white/40 pb-1 border-b border-white/[0.07]">
+                    <span>Feature</span>
+                    <span>Status</span>
+                  </div>
+                  {slide.rows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-center justify-between gap-2 text-xs py-0.5"
+                    >
+                      <span className="font-medium text-white/85 flex items-center gap-1.5">
+                        {slideIdx === 0 && <Radio size={11} className="text-[#f08c62]" />}
+                        {slideIdx === 1 && <Sparkles size={11} className="text-[#f08c62]" />}
+                        {slideIdx === 2 && <ShieldCheck size={11} className="text-[#f08c62]" />}
+                        {slideIdx === 3 && <MapPin size={11} className="text-[#f08c62]" />}
+                        {row.label}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.08] font-mono text-[10px] font-bold text-white">
+                          {row.value}
+                        </span>
+                        <span className="text-[9px] font-bold tracking-wider text-emerald-400">
+                          {row.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Caption + Pause Animation Control */}
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-medium ${mutedText}`}>{slide.caption}</span>
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-semibold transition ${
+                    isDark
+                      ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.1] text-white/80'
+                      : 'bg-white hover:bg-black/[0.03] border-black/[0.08] text-black/75'
+                  }`}
+                >
+                  {isPaused ? <Play size={10} /> : <Pause size={10} />}
+                  {isPaused ? 'Play animation' : 'Pause animation'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Action Buttons: Close for now vs Dismiss permanently */}
+          <div className="pt-1 space-y-2">
+            <button
+              type="button"
+              onClick={onCloseOnce}
+              className={`w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                isDark
+                  ? 'bg-[#f5f5f7] hover:bg-white text-[#111113]'
+                  : 'bg-[#111113] hover:bg-black text-white'
+              }`}
+            >
+              Enter {BRAND_NAME} <ArrowRight size={13} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onDismissForever}
+              className={`w-full py-2 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 transition ${
+                isDark
+                  ? 'text-white/50 hover:text-white/85 hover:bg-white/[0.04]'
+                  : 'text-black/50 hover:text-black/85 hover:bg-black/[0.04]'
+              }`}
+            >
+              <Check size={12} /> Don’t show this again
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function TableApp() {
   const [session, setSession] = useState<any>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isDark, setIsDark] = useState(true);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   // Auth form state
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -18,18 +287,34 @@ export default function TableApp() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  const checkShouldShowDemo = (userId: string | undefined) => {
+    if (!userId) {
+      setShowDemoModal(false);
+      return;
+    }
+    try {
+      const dismissed = localStorage.getItem(`table_demo_dismissed_${userId}`) === 'true';
+      setShowDemoModal(!dismissed);
+    } catch {
+      setShowDemoModal(true);
+    }
+  };
+
   useEffect(() => {
     let mounted = true;
 
     supabase.auth.getSession().then(({ data }: any) => {
       if (!mounted) return;
-      setSession(data?.session || null);
+      const nextSession = data?.session || null;
+      setSession(nextSession);
+      checkShouldShowDemo(nextSession?.user?.id);
       setCheckingAuth(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event: any, nextSession: any) => {
       if (!mounted) return;
       setSession(nextSession || null);
+      checkShouldShowDemo(nextSession?.user?.id);
       setCheckingAuth(false);
     });
 
@@ -38,6 +323,16 @@ export default function TableApp() {
       listener?.subscription?.unsubscribe();
     };
   }, []);
+
+  const handleDismissDemoForever = () => {
+    const uid = session?.user?.id;
+    if (uid) {
+      try {
+        localStorage.setItem(`table_demo_dismissed_${uid}`, 'true');
+      } catch {}
+    }
+    setShowDemoModal(false);
+  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,19 +375,28 @@ export default function TableApp() {
         }`}
       >
         <Loader2 size={20} className="animate-spin" />
-        <p className="text-xs font-medium tracking-wide">Loading {BRAND_NAME}...</p>
+        <p className="text-xs font-medium tracking-[0.14em] uppercase">Loading {BRAND_NAME}...</p>
       </div>
     );
   }
 
-  // Authenticated -> Render TABLE standalone (isolated from Hub.tsx)
+  // Authenticated -> Render TABLE 24 standalone + Post-Login Demo Walkthrough
   if (session?.user) {
     return (
-      <PodcastNetworkTab
-        supabase={supabase}
-        userId={session.user.id}
-        standalone
-      />
+      <>
+        <PodcastNetworkTab
+          supabase={supabase}
+          userId={session.user.id}
+          standalone
+        />
+        {showDemoModal && (
+          <DemoWalkthroughModal
+            isDark={isDark}
+            onCloseOnce={() => setShowDemoModal(false)}
+            onDismissForever={handleDismissDemoForever}
+          />
+        )}
+      </>
     );
   }
 
@@ -146,15 +450,21 @@ export default function TableApp() {
         {/* Brand Header */}
         <div className="space-y-3 text-center">
           <div
-            className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto ${
+            className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto overflow-hidden ${
               isDark ? 'bg-white/[0.06] border-white/[0.12]' : 'bg-[#f6f5f2] border-black/[0.08]'
             }`}
           >
-            <Mic size={19} />
+            {LOGO_URL ? (
+              <img src={LOGO_URL} alt={BRAND_NAME} className="w-full h-full object-contain p-1.5" />
+            ) : (
+              <Mic size={19} />
+            )}
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-center gap-1.5">
-              <h1 className="text-lg font-black tracking-[0.08em]">{BRAND_NAME}</h1>
+            <div className="flex items-center justify-center gap-2">
+              <h1 className="text-lg font-extrabold uppercase tracking-[0.18em] leading-none">
+                {BRAND_NAME}
+              </h1>
               <span
                 className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
                   isDark
@@ -251,7 +561,7 @@ export default function TableApp() {
               <Loader2 size={14} className="animate-spin" />
             ) : (
               <>
-                {mode === 'signin' ? 'Enter TABLE' : 'Join TABLE DFW'} <ArrowRight size={13} />
+                {mode === 'signin' ? `Enter ${BRAND_NAME}` : `Join ${BRAND_NAME} DFW`} <ArrowRight size={13} />
               </>
             )}
           </button>
