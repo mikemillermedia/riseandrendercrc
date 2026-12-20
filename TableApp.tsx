@@ -13,7 +13,6 @@ import {
   X,
   Check,
   MapPin,
-  ShieldCheck,
   Radio,
   BookOpen,
 } from 'lucide-react';
@@ -23,8 +22,7 @@ import PodcastNetworkTab from './PodcastNetworkTab';
 const BRAND_NAME = 'TABLE 24';
 const LOGO_URL = ''; // Paste your logo image URL here later (e.g. '/table24-logo.png')
 
-// Optional: Paste a real .mp4 URL (e.g. from Supabase Storage or '/demo.mp4') to use a video file
-// Leave empty ('') to run the built-in animated app walkthrough
+// Optional: Paste a real .mp4 URL to use a video file instead of the built-in walkthrough
 const DEMO_VIDEO_URL = '';
 
 const DEMO_SLIDES = [
@@ -33,7 +31,7 @@ const DEMO_SLIDES = [
     tag: 'MEDIA KIT',
     headline: 'Your kit in 60 seconds.',
     sub: 'Add your show, lanes, social links, and record a 30s Mic Check right in the browser.',
-    caption: 'Step 1 of 4 • Media Kit & Voice Intro',
+    caption: 'Step 1 of 3 • Media Kit & Voice Intro',
     rows: [
       { label: '30s Mic Check', value: '0:30', status: 'RECORDED' },
       { label: 'DFW Match Lanes', value: '3 TAGS', status: 'ACTIVE' },
@@ -44,32 +42,20 @@ const DEMO_SLIDES = [
     step: '02',
     tag: 'DISCOVER DECK',
     headline: 'Less cold-pitching. More chemistry.',
-    sub: 'Swipe through DFW hosts, guests, and creatives. Flip any card to read their full Media Kit.',
-    caption: 'Step 2 of 4 • Local DFW Swipe Deck',
+    sub: 'Swipe through DFW hosts, guests, and creatives. Mutual matches unlock direct messaging.',
+    caption: 'Step 2 of 3 • Local DFW Swipe Deck',
     rows: [
       { label: 'Match Score', value: '94%', status: 'DFW LOCAL' },
-      { label: 'Swipe Right', value: 'CONNECT', status: 'MUTUAL ONLY' },
+      { label: 'Swipe Right', value: 'CONNECT', status: 'MUTUAL DMs' },
       { label: 'Card Flip', value: '3D KIT', status: 'TOPICS + LINKS' },
     ],
   },
   {
     step: '03',
-    tag: 'EPISODE ROOMS',
-    headline: 'Mutual matches unlock booking.',
-    sub: 'Open a shared Episode Room with prep questions, direct messaging, and a digital media release.',
-    caption: 'Step 3 of 4 • Booking, DMs & Release',
-    rows: [
-      { label: 'Coffee / Vibe Check', value: '15 MIN', status: 'UNLOCKED' },
-      { label: 'Media Release', value: 'SIGNED', status: 'DIGITAL PAD' },
-      { label: 'Reputation Kudos', value: '+3', status: 'VERIFIED' },
-    ],
-  },
-  {
-    step: '04',
     tag: 'DFW DIRECTORY',
     headline: 'Local rooms & real-time needs.',
-    sub: 'Fill last-minute guest spots, swap trailers, or book church media rooms & creator studios nearby.',
-    caption: 'Step 4 of 4 • Studios & DFW Needs',
+    sub: 'Fill last-minute guest spots, swap trailers, or find church media rooms & creator studios nearby.',
+    caption: 'Step 3 of 3 • Studios & DFW Needs',
     rows: [
       { label: 'DFW Studios', value: '4 MICS', status: 'AUDIO + 4K' },
       { label: 'Last-Minute Guest', value: 'OPEN', status: 'THIS WEEK' },
@@ -112,7 +98,6 @@ function DemoWalkthroughModal({
             : 'bg-[#f8f7f4] border-black/[0.08] text-[#111113]'
         }`}
       >
-        {/* Top Bar */}
         <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#e85d2a]" />
@@ -134,7 +119,6 @@ function DemoWalkthroughModal({
           </button>
         </div>
 
-        {/* Content Body */}
         <div className="px-5 pb-5 space-y-4">
           {DEMO_VIDEO_URL ? (
             <div className="space-y-3">
@@ -153,7 +137,6 @@ function DemoWalkthroughModal({
             </div>
           ) : (
             <div className="space-y-3.5">
-              {/* Editorial Headline */}
               <div className="space-y-1 min-h-[76px]">
                 <h2 className="text-2xl font-bold tracking-tight leading-tight">
                   {slide.headline}
@@ -161,7 +144,6 @@ function DemoWalkthroughModal({
                 <p className={`text-xs leading-relaxed ${mutedText}`}>{slide.sub}</p>
               </div>
 
-              {/* Animated Gradient Stage */}
               <div
                 className="relative rounded-[22px] p-4 overflow-hidden shadow-inner"
                 style={{
@@ -169,7 +151,6 @@ function DemoWalkthroughModal({
                     'linear-gradient(135deg, #e85d2a 0%, #f09b6e 48%, #c9b9f0 100%)',
                 }}
               >
-                {/* Step Badge & Progress Dots */}
                 <div className="flex items-center justify-between mb-3">
                   <span className="px-2 py-0.5 rounded-md bg-black/20 backdrop-blur-md text-[9px] font-bold uppercase tracking-widest text-white">
                     {slide.tag}
@@ -189,7 +170,6 @@ function DemoWalkthroughModal({
                   </div>
                 </div>
 
-                {/* Dark Floating Interactive Card */}
                 <div
                   key={slide.step}
                   className="rounded-2xl bg-[#141417]/95 border border-white/10 p-3.5 text-white shadow-xl space-y-2.5 animate-[t24PopIn_380ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
@@ -206,8 +186,7 @@ function DemoWalkthroughModal({
                       <span className="font-medium text-white/85 flex items-center gap-1.5">
                         {slideIdx === 0 && <Radio size={11} className="text-[#f08c62]" />}
                         {slideIdx === 1 && <Sparkles size={11} className="text-[#f08c62]" />}
-                        {slideIdx === 2 && <ShieldCheck size={11} className="text-[#f08c62]" />}
-                        {slideIdx === 3 && <MapPin size={11} className="text-[#f08c62]" />}
+                        {slideIdx === 2 && <MapPin size={11} className="text-[#f08c62]" />}
                         {row.label}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
@@ -223,7 +202,6 @@ function DemoWalkthroughModal({
                 </div>
               </div>
 
-              {/* Caption + Pause Animation Control */}
               <div className="flex items-center justify-between gap-2">
                 <span className={`text-[11px] font-medium ${mutedText}`}>{slide.caption}</span>
                 <button
@@ -242,7 +220,6 @@ function DemoWalkthroughModal({
             </div>
           )}
 
-          {/* Action Buttons */}
           <div className="pt-1 space-y-2">
             <button
               type="button"
@@ -351,7 +328,6 @@ export default function TableApp() {
     };
   }, []);
 
-  // Slow, weighted 3D spring loop (0.018 stiffness / 0.89 damping, max ±4.5deg)
   useEffect(() => {
     if (session?.user || checkingAuth) return;
     let rafId = 0;
@@ -406,7 +382,7 @@ export default function TableApp() {
     const nx = (e.clientX - rect.left) / rect.width;
     const ny = (e.clientY - rect.top) / rect.height;
     const s = springRef.current;
-    s.targetRy = (nx - 0.5) * 9; // max ±4.5deg
+    s.targetRy = (nx - 0.5) * 9;
     s.targetRx = (0.5 - ny) * 9;
     s.targetSheenX = nx * 100;
     s.targetSheenY = ny * 100;
@@ -504,7 +480,6 @@ export default function TableApp() {
     );
   }
 
-  // Authenticated -> Render TABLE 24 standalone + Post-Login Demo Walkthrough
   if (session?.user) {
     return (
       <>
@@ -534,7 +509,6 @@ export default function TableApp() {
     );
   }
 
-  // Unauthenticated -> 3D Spring-Physics Editorial Login / Signup Screen
   const cardClass = isDark
     ? 'bg-[#141417]/92 border-white/[0.09] text-[#f5f5f7] shadow-[0_28px_70px_rgba(0,0,0,0.6)]'
     : 'bg-white/95 border-black/[0.07] text-[#111113] shadow-[0_20px_50px_rgba(17,17,19,0.08)]';
@@ -583,7 +557,6 @@ export default function TableApp() {
           isDark ? 'bg-[#0b0b0d] text-[#f5f5f7]' : 'bg-[#f3f2ee] text-[#111113]'
         }`}
       >
-        {/* Subtle warm halation corner glow */}
         <div
           className="pointer-events-none fixed inset-0 z-0"
           style={{
@@ -593,7 +566,6 @@ export default function TableApp() {
           }}
         />
 
-        {/* Motion-activated analog film grain */}
         <div
           className="pointer-events-none fixed -inset-4 z-[1] transition-opacity duration-700"
           style={{
@@ -603,7 +575,6 @@ export default function TableApp() {
           }}
         />
 
-        {/* Light / Dark Toggle */}
         <button
           type="button"
           onClick={() => setIsDark((d) => !d)}
@@ -617,9 +588,7 @@ export default function TableApp() {
           {isDark ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
-        {/* 3D Spring-Physics Auth Card Container */}
         <div className="relative z-10 w-full max-w-sm t24-card-enter">
-          {/* Submit Halation Ring */}
           {submitHaloKey && (
             <div
               key={submitHaloKey}
@@ -640,13 +609,8 @@ export default function TableApp() {
             style={{ willChange: 'transform', transformStyle: 'preserve-3d' }}
             className={`relative rounded-[28px] border backdrop-blur-2xl p-6 space-y-5 overflow-hidden ${cardClass}`}
           >
-            {/* Spring-lagged cursor sheen */}
-            <div
-              ref={sheenRef}
-              className="pointer-events-none absolute inset-0 z-0 opacity-0"
-            />
+            <div ref={sheenRef} className="pointer-events-none absolute inset-0 z-0 opacity-0" />
 
-            {/* Whisper-soft 6.8s CC Light Sweep */}
             <div
               key={sweepCount}
               className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[28px]"
@@ -661,7 +625,6 @@ export default function TableApp() {
               />
             </div>
 
-            {/* Brand Header */}
             <div className="relative z-10 space-y-3 text-center">
               <div
                 className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto overflow-hidden ${
@@ -695,7 +658,6 @@ export default function TableApp() {
               </div>
             </div>
 
-            {/* Mode Switcher */}
             <div
               className={`relative z-10 grid grid-cols-2 p-1 rounded-full border ${
                 isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-black/[0.05] border-black/[0.04]'
@@ -737,7 +699,6 @@ export default function TableApp() {
               </div>
             )}
 
-            {/* Form */}
             <form onSubmit={handleAuthSubmit} className="relative z-10 space-y-3">
               <div className="relative">
                 <Mail size={14} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${mutedText}`} />
@@ -785,7 +746,6 @@ export default function TableApp() {
               </button>
             </form>
 
-            {/* Luke 24:17 Anchor */}
             <div
               className={`relative z-10 pt-3 border-t text-center space-y-1 ${
                 isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'
