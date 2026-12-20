@@ -40,6 +40,9 @@ import {
 } from 'lucide-react';
 
 const BRAND_NAME = 'TABLE 24';
+const LOGO_MARK = '/table-24-mark.svg';
+const LOGO_WATERMARK_DARK = '/table-24-mark-white.svg';
+const LOGO_WATERMARK_LIGHT = '/table-24-mark-black.svg';
 
 export type MemberRole = 'Host' | 'Guest' | 'Creative' | 'Studio Host';
 
@@ -127,18 +130,7 @@ interface ActivityNotification {
   dmTarget?: { userId: string; name: string };
 }
 
-// ==================== CUSTOM TABLE 24 ARCHITECTURAL BRAND ICONS ====================
-function Table24Mark({ className = 'w-6 h-6' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" fill="none" className={className} aria-label="TABLE 24">
-      <rect x="6" y="6" width="88" height="88" rx="6" stroke="currentColor" strokeWidth="7" />
-      <rect x="6" y="24" width="38" height="10" fill="currentColor" />
-      <rect x="62" y="6" width="10" height="28" fill="currentColor" />
-      <path d="M22 46H78V76H65L78 92L54 76H22V46Z" fill="#e85d2a" />
-    </svg>
-  );
-}
-
+// ==================== CUSTOM TABLE 24 ARCHITECTURAL SECTION ICONS ====================
 function IconDiscover({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className}>
@@ -206,7 +198,11 @@ function SectionDivider({ isDark }: { isDark: boolean }) {
   return (
     <div className="flex items-center gap-4 py-1" aria-hidden="true">
       <div className={`h-px flex-1 ${isDark ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
-      <Table24Mark className={`w-4 h-4 ${isDark ? 'opacity-35 text-white' : 'opacity-35 text-[#111113]'}`} />
+      <img
+        src={isDark ? LOGO_WATERMARK_DARK : LOGO_WATERMARK_LIGHT}
+        alt=""
+        className="w-4 h-4 object-contain opacity-35"
+      />
       <div className={`h-px flex-1 ${isDark ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
     </div>
   );
@@ -1779,14 +1775,14 @@ export default function PodcastNetworkTab({
           isDarkGlass ? 'bg-[#09090b]' : 'bg-[#f5f4f0]'
         }`}
       >
-        {/* SOFT ARCHITECTURAL DOT-GRID PATTERN */}
+        {/* SUBTLE ARCHITECTURAL LINE-GRID PATTERN */}
         <div
           className="pointer-events-none fixed inset-0 z-0"
           style={{
             backgroundImage: isDarkGlass
-              ? 'radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px)'
-              : 'radial-gradient(rgba(17,17,19,0.065) 1px, transparent 1px)',
-            backgroundSize: '26px 26px',
+              ? 'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)'
+              : 'linear-gradient(to right, rgba(17,17,19,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,17,19,0.045) 1px, transparent 1px)',
+            backgroundSize: '32px 32px',
           }}
         />
 
@@ -1834,11 +1830,11 @@ export default function PodcastNetworkTab({
             <div
               className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 p-1 ${
                 isDarkGlass
-                  ? 'bg-white/[0.04] border-white/[0.1] text-white'
-                  : 'bg-white border-black/[0.08] text-[#111113] shadow-2xs'
+                  ? 'bg-white/[0.04] border-white/[0.1]'
+                  : 'bg-white border-black/[0.08] shadow-2xs'
               }`}
             >
-              <Table24Mark className="w-full h-full" />
+              <img src={LOGO_MARK} alt={BRAND_NAME} className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -1922,7 +1918,7 @@ export default function PodcastNetworkTab({
           <div className="max-w-lg mx-auto space-y-12">
             {isLoading ? (
               <div className="py-28 flex flex-col items-center justify-center gap-3">
-                <Table24Mark className={`w-8 h-8 animate-pulse ${isDarkGlass ? 'text-white' : 'text-[#111113]'}`} />
+                <img src={LOGO_MARK} alt={BRAND_NAME} className="w-8 h-8 object-contain animate-pulse" />
                 <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${mutedText}`}>
                   Setting the table...
                 </p>
@@ -1939,9 +1935,12 @@ export default function PodcastNetworkTab({
                     <span className={`pointer-events-none absolute bottom-4 right-4 w-2.5 h-2.5 border-b border-r ${tickColor}`} />
 
                     {/* Faint Oversized TABLE 24 Watermark */}
-                    <div className="pointer-events-none absolute -right-10 -bottom-10 opacity-[0.045] rotate-[-6deg]">
-                      <Table24Mark className="w-48 h-48" />
-                    </div>
+                    <img
+                      src={isDarkGlass ? LOGO_WATERMARK_DARK : LOGO_WATERMARK_LIGHT}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-10 -bottom-10 w-48 h-48 object-contain opacity-[0.045] rotate-[-6deg]"
+                    />
 
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <span
@@ -2796,7 +2795,11 @@ export default function PodcastNetworkTab({
 
                 {/* Minimal Brand Footer */}
                 <div className="pt-6 pb-4 flex flex-col items-center justify-center gap-2 text-center">
-                  <Table24Mark className={`w-5 h-5 opacity-45 ${isDarkGlass ? 'text-white' : 'text-[#111113]'}`} />
+                  <img
+                    src={isDarkGlass ? LOGO_WATERMARK_DARK : LOGO_WATERMARK_LIGHT}
+                    alt={BRAND_NAME}
+                    className="w-5 h-5 object-contain opacity-45"
+                  />
                   <p className={`text-[10px] font-bold uppercase tracking-[0.22em] ${subtleText}`}>
                     {BRAND_NAME} • DFW • LUKE 24:17
                   </p>
@@ -2980,7 +2983,7 @@ export default function PodcastNetworkTab({
           >
             <div className="flex items-center justify-between">
               <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${subtleText}`}>
-                <Table24Mark className="w-4 h-4" /> {BRAND_NAME} • Shared Media Kit
+                <img src={LOGO_MARK} alt={BRAND_NAME} className="w-4 h-4 object-contain" /> {BRAND_NAME} • Shared Media Kit
               </span>
               <button
                 type="button"
@@ -3054,7 +3057,7 @@ export default function PodcastNetworkTab({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${subtleText}`}>
-                  <Table24Mark className="w-4 h-4" /> Set Up Your Kit • Step {wizardStep + 1} of 4
+                  <img src={LOGO_MARK} alt={BRAND_NAME} className="w-4 h-4 object-contain" /> Set Up Your Kit • Step {wizardStep + 1} of 4
                 </span>
                 <button
                   type="button"
