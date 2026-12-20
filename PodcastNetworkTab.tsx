@@ -46,8 +46,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 
-// Swap this anytime once you lock in the official brand name
-const BRAND_NAME = 'TABLE';
+const BRAND_NAME = 'TABLE 24';
+const LOGO_URL = ''; // Paste your logo image URL here later (e.g. '/table24-logo.png')
 
 export type MemberRole = 'Host' | 'Guest' | 'Creative' | 'Studio Host';
 export type BookingFormat = 'In-Person (DFW)' | 'Remote' | '15-Min Coffee / Vibe Check';
@@ -438,7 +438,7 @@ const DEMO_STUDIOS: DfwStudio[] = [
     type: 'Church Media Room',
     mics: 4,
     video_cameras: 2,
-    rate_label: 'Free for TABLE Members',
+    rate_label: 'Free for TABLE 24 Members',
     availability: 'Tue & Thu Afternoons',
     contact_info: 'media@gracecollective.example',
   },
@@ -497,7 +497,7 @@ function createInitialDemoBookings(meId: string, myName: string): EpisodeBooking
         'Pricing creative work with integrity',
         'Avoiding burnout as a bi-vocational creator',
       ],
-      show_title: 'Built on the Rock × TABLE Collab',
+      show_title: 'Built on the Rock × TABLE 24 Collab',
       date_label: 'Thu 2:00 PM CST',
       format: 'In-Person (DFW)',
       status: 'Confirmed',
@@ -2211,18 +2211,24 @@ export default function PodcastNetworkTab({
               </button>
             ) : (
               <div
-                className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 overflow-hidden ${
                   isDarkGlass
                     ? 'bg-white/[0.06] border-white/[0.12] text-white'
                     : 'bg-white border-black/[0.08] text-[#111113] shadow-xs'
                 }`}
               >
-                <Mic size={15} />
+                {LOGO_URL ? (
+                  <img src={LOGO_URL} alt={BRAND_NAME} className="w-full h-full object-contain p-1" />
+                ) : (
+                  <Mic size={15} />
+                )}
               </div>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black tracking-[0.06em] shrink-0">{BRAND_NAME}</span>
+                <span className="text-sm font-extrabold uppercase tracking-[0.14em] shrink-0">
+                  {BRAND_NAME}
+                </span>
                 {demoMode ? (
                   <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-amber-500 text-[8px] font-black uppercase tracking-wider shrink-0">
                     DEMO
