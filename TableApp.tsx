@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Mic,
   Mail,
   Lock,
   ArrowRight,
@@ -20,7 +19,8 @@ import { supabase } from './supabaseClient';
 import PodcastNetworkTab from './PodcastNetworkTab';
 
 const BRAND_NAME = 'TABLE 24';
-const LOGO_URL = ''; // Paste your logo image URL here later (e.g. '/table24-logo.png')
+const LOGO_MARK_DARK = '/table-24-mark-white.svg';
+const LOGO_MARK_LIGHT = '/table-24-mark-black.svg';
 
 // Optional: Paste a real .mp4 URL to use a video file instead of the built-in walkthrough
 const DEMO_VIDEO_URL = '';
@@ -100,7 +100,11 @@ function DemoWalkthroughModal({
       >
         <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#e85d2a]" />
+            <img
+              src={isDark ? LOGO_MARK_DARK : LOGO_MARK_LIGHT}
+              alt={BRAND_NAME}
+              className="w-4 h-4 object-contain"
+            />
             <span className={`text-[10px] font-bold uppercase tracking-[0.16em] ${mutedText}`}>
               How {BRAND_NAME} Works
             </span>
@@ -625,17 +629,18 @@ export default function TableApp() {
               />
             </div>
 
+            {/* Brand Header with TABLE 24 Mark */}
             <div className="relative z-10 space-y-3 text-center">
               <div
-                className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto overflow-hidden ${
+                className={`w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto overflow-hidden p-2.5 ${
                   isDark ? 'bg-white/[0.06] border-white/[0.12]' : 'bg-[#f6f5f2] border-black/[0.08]'
                 }`}
               >
-                {LOGO_URL ? (
-                  <img src={LOGO_URL} alt={BRAND_NAME} className="w-full h-full object-contain p-1.5" />
-                ) : (
-                  <Mic size={19} />
-                )}
+                <img
+                  src={isDark ? LOGO_MARK_DARK : LOGO_MARK_LIGHT}
+                  alt={BRAND_NAME}
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center justify-center gap-2">
