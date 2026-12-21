@@ -196,14 +196,8 @@ function IconScripture({ className = 'w-3.5 h-3.5' }: { className?: string }) {
 
 function SectionDivider({ isDark }: { isDark: boolean }) {
   return (
-    <div className="flex items-center gap-5 py-2" aria-hidden="true">
-      <div className={`h-px flex-1 ${isDark ? 'bg-white/[0.08]' : 'bg-black/[0.08]'}`} />
-      <img
-        src={isDark ? LOGO_WATERMARK_DARK : LOGO_WATERMARK_LIGHT}
-        alt=""
-        className="w-4 h-4 object-contain opacity-35"
-      />
-      <div className={`h-px flex-1 ${isDark ? 'bg-white/[0.08]' : 'bg-black/[0.08]'}`} />
+    <div className="py-2" aria-hidden="true">
+      <div className={`h-px w-full ${isDark ? 'bg-white/[0.08]' : 'bg-black/[0.08]'}`} />
     </div>
   );
 }
@@ -2052,7 +2046,7 @@ export default function PodcastNetworkTab({
                               : 'bg-[#f8f7f4] border-black/[0.06]'
                           }`}
                         >
-                          <p className={`text-[10px] font-bold uppercase tracking-[0.2em] text-[#e85d2a]`}>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#e85d2a]">
                             Why We Exist
                           </p>
                           <p className={`text-base sm:text-lg italic leading-relaxed font-medium ${isDarkGlass ? 'text-white/90' : 'text-black/85'}`}>
@@ -2111,7 +2105,7 @@ export default function PodcastNetworkTab({
                           <IconDiscover className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className={`text-[10px] font-bold uppercase tracking-[0.2em] text-[#e85d2a]`}>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#e85d2a]">
                             01 • Connect
                           </p>
                           <h2 className="text-2xl font-bold tracking-tight leading-tight">Discover DFW</h2>
