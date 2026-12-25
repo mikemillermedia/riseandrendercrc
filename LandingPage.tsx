@@ -5,6 +5,7 @@ import {
   FolderDown, Sparkles, ArrowUpRight
 } from 'lucide-react';
 import BrandLogo from './components/BrandLogo';
+import Table24Promo, { TABLE24_URL } from './Table24Promo';
 
 const BRANDS = [
   "She Bears Fruit Podcast", 
@@ -43,7 +44,7 @@ const LandingPage: React.FC = () => {
     window.scrollTo(0, 0);
     const handleScroll = () => setShowBackToTop(window.scrollY > 300);
     window.addEventListener('scroll', handleScroll);
-    document.title = "Rise & Render | Premium Content Creation Consultancy";
+    document.title = "Rise & Render | Help for Christian creators";
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -72,9 +73,12 @@ const LandingPage: React.FC = () => {
         <div className="flex items-center cursor-pointer" onClick={() => navigate('/')}>
           <BrandLogo className="h-8 md:h-12 w-auto drop-shadow-lg" />
         </div>
-        <div className="flex items-center gap-4 text-sm font-medium">
+        <div className="flex items-center gap-4 sm:gap-6 text-sm font-medium">
+          <a href="#table24" className="text-white/80 hover:text-white font-bold text-xs uppercase tracking-wider whitespace-nowrap">
+            TABLE 24
+          </a>
           <button onClick={() => navigate('/login')} className="bg-[#ff4d00] hover:bg-orange-500 text-black px-6 py-2.5 rounded-full font-bold transition-all shadow-[0_0_20px_rgba(255,77,0,0.3)] text-xs uppercase tracking-wider">
-            Client Login
+            Log in
           </button>
         </div>
       </motion.nav>
@@ -84,15 +88,15 @@ const LandingPage: React.FC = () => {
         <motion.div variants={staggerContainer} initial="hidden" animate="show" className="max-w-5xl w-full flex flex-col items-center">
           
           <motion.div variants={fadeUp} className="inline-flex items-center gap-2 bg-[#ff4d00]/10 border border-[#ff4d00]/30 text-[#ff4d00] text-[10px] font-black uppercase tracking-[0.25em] px-4 py-1.5 rounded-full mb-6">
-            <Sparkles size={14} /> End the struggle. Just press record.
+            <Sparkles size={14} /> For Christian creators
           </motion.div>
 
           <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black mb-6 leading-[0.95] tracking-tighter uppercase text-white drop-shadow-2xl">
-            Broadcast-Ready <br /> Setups.
+            Get your <br /> message heard.
           </motion.h1>
           
           <motion.h2 variants={fadeUp} className="text-base sm:text-lg md:text-xl font-medium mb-10 tracking-tight max-w-2xl text-white/70 mx-auto leading-relaxed">
-            Frictionless, professional studio engineering tailored to your exact space, equipment, and budget.
+            We help Christian creators plan, record and share their podcast. Start with the room and gear you already have.
           </motion.h2>
 
           {/* VSL VIDEO CONTAINER (YOUTUBE PLAYER) */}
@@ -116,12 +120,12 @@ const LandingPage: React.FC = () => {
               onClick={handleBookConsultation}
               className="flex items-center justify-center w-full bg-[#ff4d00] hover:bg-orange-500 text-black py-4 md:py-5 rounded-2xl font-black uppercase tracking-widest text-xs md:text-sm transition-all hover:scale-[1.02] shadow-[0_0_35px_rgba(255,77,0,0.35)]"
             >
-              Book Virtual Consultation — $197
+              Book a virtual consultation, $197
             </button>
             
             <div className="flex items-center justify-between w-full px-2">
               <button onClick={() => navigate('/login')} className="text-xs font-bold uppercase tracking-widest text-white/50 hover:text-white transition-colors flex items-center gap-1.5">
-                <FolderDown size={14} /> Freebie Asset Vault
+                <FolderDown size={14} /> Free studio kit
               </button>
               
               {showPromo ? (
@@ -152,11 +156,14 @@ const LandingPage: React.FC = () => {
             </div>
           </motion.div>
 
+          {/* TABLE 24 */}
+          <Table24Promo />
+
           {/* STREAMLINED FEATURE CARDS */}
           <motion.div variants={fadeUp} className="w-full max-w-7xl mx-auto mb-28 text-left">
             <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white mb-4">Engineered For Creators</h2>
-              <p className="text-white/50 max-w-xl mx-auto text-sm md:text-base">Everything you need from your first remote consultation to fully managed post-production.</p>
+              <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white mb-4">Help at every step</h2>
+              <p className="text-white/50 max-w-xl mx-auto text-sm md:text-base">Start with something free, or have us do it with you.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -165,14 +172,14 @@ const LandingPage: React.FC = () => {
               <div className="bg-[#111] border border-white/10 rounded-3xl p-8 flex flex-col hover:border-[#ff4d00]/30 transition-all">
                 <div className="flex-grow">
                   <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-3">The Asset Vault</h3>
-                  <p className="text-white/60 text-xs md:text-sm leading-relaxed mb-6">
-                    Instant access to our free Content Creator Studio Kit. Create a free account to instantly access the download.
+                  <p className="text-white/75 text-sm md:text-base leading-relaxed mb-6">
+                    Download our free Content Creator Studio Kit. All you need is a free account.
                   </p>
                 </div>
                 <div className="mt-auto pt-4 border-t border-white/5 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-white/40">
                   <span>Free</span>
                   <button onClick={() => navigate('/login')} className="text-[#ff4d00] hover:text-white transition-colors flex items-center gap-1">
-                    Sign Up <ArrowUpRight size={14} />
+                    Get it free <ArrowUpRight size={14} />
                   </button>
                 </div>
               </div>
@@ -181,8 +188,8 @@ const LandingPage: React.FC = () => {
               <div className="bg-[#111] border border-white/10 rounded-3xl p-8 flex flex-col hover:border-[#ff4d00]/30 transition-all">
                 <div className="flex-grow">
                   <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-3">Virtual Consultation</h3>
-                  <p className="text-white/60 text-xs md:text-sm leading-relaxed mb-6">
-                    1-hour Zoom deep-dive into your room layout, acoustics, and gear list to eliminate guesswork.
+                  <p className="text-white/75 text-sm md:text-base leading-relaxed mb-6">
+                    One hour on Zoom. We go over your room, your sound and your gear, so you know what to do next.
                   </p>
                 </div>
                 <div className="mt-auto pt-4 border-t border-white/5 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-white/40">
@@ -197,8 +204,8 @@ const LandingPage: React.FC = () => {
               <div className="bg-[#111] border border-white/10 rounded-3xl p-8 flex flex-col hover:border-[#ff4d00]/30 transition-all">
                 <div className="flex-grow">
                   <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-3">Post-Production Retainer</h3>
-                  <p className="text-white/60 text-xs md:text-sm leading-relaxed mb-6">
-                    Hit record in your space, and we handle 4K edits, vertical social clips, and custom thumbnails.
+                  <p className="text-white/75 text-sm md:text-base leading-relaxed mb-6">
+                    You record. We do the 4K edit, cut vertical clips for social and design your thumbnails.
                   </p>
                 </div>
                 <div className="mt-auto pt-4 border-t border-white/5 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-white/40">
@@ -213,11 +220,11 @@ const LandingPage: React.FC = () => {
               <div className="bg-[#111] border border-white/10 rounded-3xl p-8 flex flex-col hover:border-[#ff4d00]/30 transition-all">
                 <div className="flex-grow">
                   <h3 className="text-xl font-bold text-white uppercase tracking-wider mb-3">The Build-Out</h3>
-                  <p className="text-white/60 text-xs md:text-sm leading-relaxed mb-4">
-                    White-glove on-site DFW studio design, acoustic treatment, mounting, cable management, and training.
+                  <p className="text-white/75 text-sm md:text-base leading-relaxed mb-4">
+                    We come to you in DFW. We design your studio, treat the sound, mount the gear, hide the cables and teach you how to use it.
                   </p>
                   <p className="text-[#ff4d00] text-[9px] font-bold uppercase tracking-widest mb-6">
-                    * Virtual Studio Consultation Required
+                    Starts with a virtual consultation
                   </p>
                 </div>
                 <div className="mt-auto pt-4 border-t border-white/5 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-white/40">
@@ -231,7 +238,7 @@ const LandingPage: React.FC = () => {
           {/* STREAMLINED TESTIMONIALS */}
           <motion.div variants={fadeUp} className="w-full max-w-5xl mx-auto mb-20 text-left">
             <div className="text-center mb-12">
-              <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white mb-2">Trusted By Creators</h2>
+              <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white mb-2">What creators say</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -270,6 +277,7 @@ const LandingPage: React.FC = () => {
       <footer className="relative z-50 w-full p-8 md:p-12 border-t border-white/5 bg-[#080808] text-center">
         <div className="flex flex-wrap justify-center items-center gap-6 md:gap-10 text-[10px] md:text-xs font-bold uppercase tracking-[0.2em] text-white/50 mb-6">
           <a href="https://instagram.com/riseandrenderdfw" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">Instagram</a>
+          <a href={TABLE24_URL} target="_blank" rel="noopener" className="hover:text-white transition-colors">TABLE 24</a>
           <a href="mailto:booking@riseandrenderdfw.com" className="hover:text-white transition-colors">Contact</a>
           <a href="https://mikemillermedia.com" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">Designed by Mike Miller Media</a>
         </div>
@@ -279,7 +287,7 @@ const LandingPage: React.FC = () => {
       </footer>
 
       {showBackToTop && (
-        <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="fixed bottom-6 left-6 z-50 bg-white/10 hover:bg-[#ff4d00] text-white p-3 rounded-full transition-all shadow-xl backdrop-blur-md border border-white/10">
+        <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="fixed bottom-6 right-6 z-50 bg-black/80 hover:bg-[#ff4d00] text-white p-3 rounded-full transition-all shadow-xl backdrop-blur-md border border-white/10">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
         </button>
       )}

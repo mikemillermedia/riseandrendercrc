@@ -1,4 +1,9 @@
 {
+  "redirects": [
+    { "source": "/table24", "destination": "https://table24.vercel.app", "permanent": false },
+    { "source": "/table", "destination": "https://table24.vercel.app", "permanent": false },
+    { "source": "/table-beta", "destination": "https://table24.vercel.app", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/(.*)", "destination": "/" }
   ]

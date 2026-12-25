@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
-import {
-  FolderDown, LayoutDashboard, Film, ArrowRight,
+import { 
+  FolderDown, LayoutDashboard, Film, ArrowRight, 
   Lock, CheckCircle2, ShieldCheck
 } from 'lucide-react';
-import WaitlistGate from './WaitlistGate';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -17,26 +16,12 @@ const supabase = (supabaseUrl && supabaseAnonKey)
 
 export default function Login() {
   const navigate = useNavigate();
-
-  const [isBetaUnlocked, setIsBetaUnlocked] = useState(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('beta')?.toUpperCase() === 'TABLE24DFW') {
-        localStorage.setItem('t24_beta_unlocked', 'true');
-        return true;
-      }
-      return localStorage.getItem('t24_beta_unlocked') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
   const [isSignUp, setIsSignUp] = useState(false);
-
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-
+  
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -50,22 +35,13 @@ export default function Login() {
 
   // If already logged in, skip the sign-in screen and go straight to the target
   useEffect(() => {
-    if (!supabase || !isBetaUnlocked) return;
+    if (!supabase) return;
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         navigate(getRedirectTarget(), { replace: true });
       }
     });
-  }, [navigate, isBetaUnlocked]);
-
-  if (!isBetaUnlocked) {
-    return (
-      <WaitlistGate
-        supabase={supabase}
-        onUnlock={() => setIsBetaUnlocked(true)}
-      />
-    );
-  }
+  }, [navigate]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,7 +105,7 @@ export default function Login() {
 
   return (
     <div className="min-h-[100dvh] bg-[#050505] text-[#F5F5F0] font-sans flex flex-col justify-between relative overflow-x-hidden">
-
+      
       <div className="absolute top-0 left-0 md:left-1/4 w-[300px] md:w-[500px] h-[300px] md:h-[500px] bg-[#ff4d00]/10 rounded-full blur-[80px] md:blur-[150px] pointer-events-none transform-gpu" />
       <div className="absolute bottom-0 right-0 md:right-1/4 w-[300px] md:w-[500px] h-[300px] md:h-[500px] bg-[#ff4d00]/5 rounded-full blur-[80px] md:blur-[150px] pointer-events-none transform-gpu" />
 
@@ -143,8 +119,8 @@ export default function Login() {
             Control Room • Rise & Render
           </p>
         </div>
-        <button
-          onClick={() => navigate('/')}
+        <button 
+          onClick={() => navigate('/')} 
           className="text-xs font-bold uppercase tracking-widest text-white/50 hover:text-white transition-colors"
         >
           Main Site
@@ -154,7 +130,7 @@ export default function Login() {
       {/* MAIN CONTENT GRID */}
       <main className="flex-1 flex items-center justify-center p-5 py-10 md:p-10 relative z-10 my-auto">
         <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-16 items-center">
-
+          
           {/* LEFT COLUMN: WHAT'S POSSIBLE SHOWCASE */}
           <div className="lg:col-span-7 space-y-8">
             <div>
@@ -172,7 +148,7 @@ export default function Login() {
 
             {/* ECOSYSTEM FEATURES */}
             <div className="space-y-4 pt-2">
-
+              
               {/* Feature 1: Asset Vault */}
               <div className="bg-[#111] border border-white/10 rounded-2xl p-4 sm:p-5 flex items-start gap-4 hover:border-[#ff4d00]/30 transition-colors">
                 <div className="p-3 rounded-xl bg-[#ff4d00]/10 border border-[#ff4d00]/20 text-[#ff4d00] shrink-0">
@@ -233,7 +209,7 @@ export default function Login() {
           {/* RIGHT COLUMN: AUTHENTICATION FORM */}
           <div className="lg:col-span-5 w-full">
             <div className="bg-[#131313] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-
+              
               {/* Form Tab Toggles */}
               <div className="flex rounded-xl bg-black p-1 border border-white/10 mb-6">
                 <button
@@ -262,8 +238,8 @@ export default function Login() {
                   {isSignUp ? "Create Your Sanctuary Account" : "Access Control Room"}
                 </h2>
                 <p className="text-white/50 text-xs mt-1">
-                  {isSignUp
-                    ? "Get instant access to the Asset Vault & Digital Resources."
+                  {isSignUp 
+                    ? "Get instant access to the Asset Vault & Digital Resources." 
                     : "Sign in with your registered account email."}
                 </p>
               </div>
@@ -283,19 +259,19 @@ export default function Login() {
 
               {/* Form */}
               <form onSubmit={handleAuth} className="space-y-4">
-
+                
                 {isSignUp && (
                   <div>
                     <label className="block text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5">
                       Full Name
                     </label>
                     <div className="relative">
-                      <input
-                        type="text"
+                      <input 
+                        type="text" 
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Mike Miller"
+                        placeholder="e.g. Mike Miller" 
                         className="w-full bg-black border border-white/10 rounded-xl px-4 py-3.5 text-xs text-white focus:outline-none focus:border-[#ff4d00] transition-colors"
                       />
                     </div>
@@ -307,12 +283,12 @@ export default function Login() {
                     Email Address
                   </label>
                   <div className="relative">
-                    <input
-                      type="email"
+                    <input 
+                      type="email" 
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@example.com"
+                      placeholder="name@example.com" 
                       className="w-full bg-black border border-white/10 rounded-xl px-4 py-3.5 text-xs text-white focus:outline-none focus:border-[#ff4d00] transition-colors"
                     />
                   </div>
@@ -323,19 +299,19 @@ export default function Login() {
                     Password
                   </label>
                   <div className="relative">
-                    <input
-                      type="password"
+                    <input 
+                      type="password" 
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="••••••••" 
                       className="w-full bg-black border border-white/10 rounded-xl px-4 py-3.5 text-xs text-white focus:outline-none focus:border-[#ff4d00] transition-colors"
                     />
                   </div>
                 </div>
 
-                <button
-                  type="submit"
+                <button 
+                  type="submit" 
                   disabled={isLoading}
                   className="w-full bg-[#ff4d00] hover:bg-orange-500 text-black font-black uppercase tracking-widest py-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,77,0,0.25)] transition-all disabled:opacity-50 mt-2"
                 >
