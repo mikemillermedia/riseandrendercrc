@@ -63,7 +63,7 @@ export default function Table24Promo() {
         >
           Join the waitlist <ArrowUpRight size={18} />
         </a>
-        <p className="text-[15px] text-[#5E564C] mt-4">We open when 100 seats are taken.</p>
+        <p className="text-[15px] text-[#5E564C] mt-4">The first 24 seats are by invitation. The waitlist hears next.</p>
       </div>
 
       <ul className="grid grid-cols-2 gap-3 sm:gap-4">
